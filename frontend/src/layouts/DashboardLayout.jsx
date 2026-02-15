@@ -1,0 +1,516 @@
+import { useEffect, useState } from 'react';
+import { Outlet, Link, useLocation } from 'react-router-dom';
+
+const BACKOFFICE = '/backoffice';
+
+export default function DashboardLayout() {
+  const [scriptsLoaded, setScriptsLoaded] = useState(false);
+  const location = useLocation();
+
+  // Charger les assets backoffice (CSS + config) au montage
+  useEffect(() => {
+    // Config theme (data-attributes sur html)
+    const configScript = document.createElement('script');
+    configScript.src = `${BACKOFFICE}/js/config.js`;
+    configScript.onload = () => setScriptsLoaded(true);
+    document.head.appendChild(configScript);
+    return () => configScript.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!scriptsLoaded) return;
+    const links = [];
+    ['vendors.min.css', 'app.min.css'].forEach((file) => {
+      const link = document.createElement('link');
+      link.href = `${BACKOFFICE}/css/${file}`;
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+      links.push(link);
+    });
+    return () => links.forEach((l) => l.remove());
+  }, [scriptsLoaded]);
+
+  // Charger les scripts backoffice en séquence (Bootstrap 5, app, apexcharts, pages)
+  useEffect(() => {
+    if (!scriptsLoaded) return;
+    const scripts = [
+      `${BACKOFFICE}/js/vendors.min.js`,
+      `${BACKOFFICE}/js/app.js`,
+      `${BACKOFFICE}/plugins/apexcharts/apexcharts.min.js`,
+      `${BACKOFFICE}/js/pages/custom-table.js`,
+      `${BACKOFFICE}/js/pages/dashboard-projects.js`,
+      `${BACKOFFICE}/js/spa-init.js`,
+    ];
+    const elements = [];
+    let i = 0;
+    function loadNext() {
+      if (i >= scripts.length) return;
+      const s = document.createElement('script');
+      s.src = scripts[i];
+      s.onload = () => { i++; loadNext(); };
+      document.body.appendChild(s);
+      elements.push(s);
+    }
+    loadNext();
+    return () => elements.forEach((el) => el.remove());
+  }, [scriptsLoaded, location.pathname]);
+
+  return (
+    <div className="wrapper">
+      {/* Topbar */}
+      <header className="app-topbar">
+        <div className="container-fluid topbar-menu d-flex justify-content-between align-items-center flex-wrap">
+          <div className="d-flex align-items-center gap-2">
+            <div className="logo-topbar">
+              <Link to="/" className="logo-light">
+                <span className="logo-lg">
+                  <img src={`${BACKOFFICE}/images/logo.png`} alt="logo" onError={(e) => { e.target.src = '/vite.svg'; }} />
+                </span>
+                <span className="logo-sm">
+                  <img src={`${BACKOFFICE}/images/logo-sm.png`} alt="small logo" onError={(e) => { e.target.src = '/vite.svg'; }} />
+                </span>
+              </Link>
+              <Link to="/" className="logo-dark">
+                <span className="logo-lg">
+                  <img src={`${BACKOFFICE}/images/logo-black.png`} alt="dark logo" onError={(e) => { e.target.src = '/vite.svg'; }} />
+                </span>
+                <span className="logo-sm">
+                  <img src={`${BACKOFFICE}/images/logo-sm.png`} alt="small logo" onError={(e) => { e.target.src = '/vite.svg'; }} />
+                </span>
+              </Link>
+            </div>
+
+            <button className="sidenav-toggle-button btn btn-primary btn-icon" type="button" data-sidenav-toggle>
+              <i className="ti ti-menu-4" />
+            </button>
+
+            <button className="topnav-toggle-button px-2 d-none d-lg-flex" type="button" data-bs-toggle="collapse" data-bs-target="#topnav-menu">
+              <i className="ti ti-menu-4" />
+            </button>
+
+            <div id="search-box-rounded" className="app-search d-none d-xl-flex">
+              <input type="search" className="form-control rounded-pill topbar-search" name="search" placeholder="Quick Search..." />
+              <i className="ti ti-search app-search-icon text-muted" />
+            </div>
+
+            <div id="megamenu-columns" className="topbar-item d-none d-md-flex">
+              <div className="dropdown">
+                <button className="topbar-link btn fw-medium btn-link dropdown-toggle drop-arrow-none px-2" data-bs-toggle="dropdown" type="button">
+                  Mega Menu
+                  <i className="ti ti-chevron-down ms-1" />
+                </button>
+                <div className="dropdown-menu dropdown-menu-xxl p-0">
+                  <div className="row g-0">
+                    <div className="col-md-4">
+                      <div className="p-2">
+                        <h5 className="mb-1 fw-semibold fs-sm dropdown-header">Dashboard &amp; Analytics</h5>
+                        <ul className="list-unstyled megamenu-list">
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-chevron-right align-middle me-1 text-muted" />Sales Dashboard</a></li>
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-chevron-right align-middle me-1 text-muted" />Marketing Dashboard</a></li>
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-chevron-right align-middle me-1 text-muted" />Finance Overview</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div className="col-md-4">
+                      <div className="p-2">
+                        <h5 className="mb-1 fw-semibold fs-sm dropdown-header">Project Management</h5>
+                        <ul className="list-unstyled megamenu-list">
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-minus align-middle me-1 text-muted" />Kanban Workflow</a></li>
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-minus align-middle me-1 text-muted" />Project Timeline</a></li>
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-minus align-middle me-1 text-muted" />Task Management</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div className="col-md-4">
+                      <div className="p-2 bg-light bg-opacity-50">
+                        <h5 className="mb-1 fw-semibold fs-sm dropdown-header">User Management</h5>
+                        <ul className="list-unstyled megamenu-list">
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-chevron-right align-middle me-1 text-muted" />User Profiles</a></li>
+                          <li><a href="#!" className="dropdown-item"><i className="ti ti-chevron-right align-middle me-1 text-muted" />Access Control</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="megamenu-apps" className="topbar-item d-none d-md-flex">
+              <div className="dropdown">
+                <button className="topbar-link btn fw-medium btn-link dropdown-toggle drop-arrow-none px-2" data-bs-toggle="dropdown" type="button">
+                  Apps
+                  <i className="ti ti-chevron-down ms-1" />
+                </button>
+                <div className="dropdown-menu dropdown-menu-xxl p-0">
+                  <div className="row g-0">
+                    <div className="col-sm-6">
+                      <div className="p-2">
+                        <Link to="/dashboard" className="dropdown-item my-2">
+                          <span className="d-flex align-items-center">
+                            <span className="avatar-md me-2">
+                              <span className="avatar-title bg-primary-subtle text-primary border border-light rounded">
+                                <i className="ti ti-briefcase fs-22" />
+                              </span>
+                            </span>
+                            <span>
+                              <h5 className="fs-base mb-0 lh-base">Projects</h5>
+                              <span className="text-muted fs-12">Tasks &amp; timelines</span>
+                            </span>
+                          </span>
+                        </Link>
+                        <a href="#!" className="dropdown-item my-2">
+                          <span className="d-flex align-items-center">
+                            <span className="avatar-md me-2">
+                              <span className="avatar-title text-success border border-light bg-light bg-opacity-50 rounded">
+                                <i className="ti ti-message fs-22" />
+                              </span>
+                            </span>
+                            <span>
+                              <h5 className="fs-base mb-0 lh-base">Chat</h5>
+                              <span className="text-muted fs-12">Team conversations</span>
+                            </span>
+                          </span>
+                        </a>
+                        <a href="#!" className="dropdown-item my-2">
+                          <span className="d-flex align-items-center">
+                            <span className="avatar-md me-2">
+                              <span className="avatar-title text-warning border border-light bg-light bg-opacity-50 rounded">
+                                <i className="ti ti-calendar fs-22" />
+                              </span>
+                            </span>
+                            <span>
+                              <h5 className="fs-base mb-0 lh-base">Calendar</h5>
+                              <span className="text-muted fs-12">Events and reminders</span>
+                            </span>
+                          </span>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="d-flex align-items-center gap-2">
+              <div id="theme-dropdown" className="topbar-item d-none d-sm-flex">
+                <div className="dropdown">
+                  <button className="topbar-link" data-bs-toggle="dropdown" type="button" aria-haspopup="false" aria-expanded="false">
+                    <i className="ti ti-sun topbar-link-icon" />
+                  </button>
+                  <div className="dropdown-menu dropdown-menu-end">
+                    <label className="dropdown-item cursor-pointer">
+                      <input className="form-check-input" type="radio" name="data-bs-theme" value="light" style={{ display: 'none' }} />
+                      <i className="ti ti-sun align-middle me-1 fs-16" />
+                      <span className="align-middle">Light</span>
+                    </label>
+                    <label className="dropdown-item cursor-pointer">
+                      <input className="form-check-input" type="radio" name="data-bs-theme" value="dark" style={{ display: 'none' }} />
+                      <i className="ti ti-moon align-middle me-1 fs-16" />
+                      <span className="align-middle">Dark</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div id="apps-dropdown-grid" className="topbar-item d-none d-xl-flex">
+                <div className="dropdown">
+                  <button className="topbar-link dropdown-toggle drop-arrow-none" data-bs-toggle="dropdown" type="button" data-bs-auto-close="outside" aria-haspopup="false" aria-expanded="false">
+                    <i className="ti ti-apps topbar-link-icon" />
+                  </button>
+                  <div className="dropdown-menu dropdown-menu-lg p-2 dropdown-menu-end">
+                    <div className="row align-items-center g-1">
+                      <div className="col-4">
+                        <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
+                          <span className="avatar-sm d-block mx-auto mb-1">
+                            <span className="avatar-title text-bg-light rounded-circle">
+                              <i className="ti ti-shopping-cart fs-18" />
+                            </span>
+                          </span>
+                          <span className="align-middle fw-medium d-block">Ecommerce</span>
+                        </a>
+                      </div>
+                      <div className="col-4">
+                        <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
+                          <span className="avatar-sm d-block mx-auto mb-1">
+                            <span className="avatar-title text-bg-light rounded-circle">
+                              <i className="ti ti-message fs-18" />
+                            </span>
+                          </span>
+                          <span className="align-middle fw-medium d-block">Chat</span>
+                        </a>
+                      </div>
+                      <div className="col-4">
+                        <Link to="/dashboard" className="dropdown-item border border-dashed rounded text-center py-2">
+                          <span className="avatar-sm d-block mx-auto mb-1">
+                            <span className="avatar-title text-bg-light rounded-circle">
+                              <i className="ti ti-briefcase fs-18" />
+                            </span>
+                          </span>
+                          <span className="align-middle fw-medium d-block">Projects</span>
+                        </Link>
+                      </div>
+                      <div className="col-4">
+                        <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
+                          <span className="avatar-sm d-block mx-auto mb-1">
+                            <span className="avatar-title text-bg-light rounded-circle">
+                              <i className="ti ti-calendar fs-18" />
+                            </span>
+                          </span>
+                          <span className="align-middle fw-medium d-block">Calendar</span>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="notification-dropdown-people" className="topbar-item">
+                <div className="dropdown">
+                  <button className="topbar-link dropdown-toggle drop-arrow-none" data-bs-toggle="dropdown" type="button">
+                    <i className="ti ti-bell topbar-link-icon" />
+                    <span className="badge text-bg-danger badge-circle topbar-badge">5</span>
+                  </button>
+                  <div className="dropdown-menu dropdown-menu-end p-0 dropdown-menu-lg">
+                    <div className="px-3 py-2 border-bottom">
+                      <h6 className="m-0 fs-md fw-semibold">Notifications</h6>
+                    </div>
+                    <a href="#!" className="dropdown-item py-2">You have 5 new notifications</a>
+                  </div>
+                </div>
+              </div>
+
+              <div id="fullscreen-toggler" className="topbar-item d-none d-md-flex">
+                <button className="topbar-link" type="button" data-toggle="fullscreen">
+                  <i className="ti ti-maximize topbar-link-icon" />
+                </button>
+              </div>
+
+              <div id="monochrome-toggler" className="topbar-item d-none d-xl-flex">
+                <button id="monochrome-mode" className="topbar-link" type="button" data-toggle="monochrome">
+                  <i className="ti ti-palette topbar-link-icon" />
+                </button>
+              </div>
+
+              <div className="topbar-item d-none d-sm-flex">
+                <button className="topbar-link btn-theme-setting position-relative" data-bs-toggle="offcanvas" data-bs-target="#theme-settings-offcanvas" type="button">
+                  <i className="ti ti-settings topbar-link-icon" />
+                  <span className="position-absolute top-0 end-0 p-1 bg-danger border border-light rounded-circle" />
+                </button>
+              </div>
+
+              <div id="language-selector-rounded" className="topbar-item">
+                <div className="dropdown">
+                  <button className="topbar-link fw-bold" data-bs-toggle="dropdown" type="button" aria-haspopup="false" aria-expanded="false">
+                    <img src={`${BACKOFFICE}/images/flags/us.svg`} alt="EN" className="rounded-circle me-2" height="18" />
+                    <span>EN</span>
+                  </button>
+                  <div className="dropdown-menu dropdown-menu-end">
+                    <a href="#!" className="dropdown-item">
+                      <img src={`${BACKOFFICE}/images/flags/us.svg`} alt="EN" className="me-1 rounded-circle" height="18" />
+                      <span className="align-middle">English</span>
+                    </a>
+                    <a href="#!" className="dropdown-item">
+                      <img src={`${BACKOFFICE}/images/flags/fr.svg`} alt="FR" className="me-1 rounded-circle" height="18" />
+                      <span className="align-middle">Français</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div className="topbar-item nav-user">
+                <div className="dropdown">
+                  <a className="topbar-link dropdown-toggle drop-arrow-none px-2" data-bs-toggle="dropdown" href="#!" aria-haspopup="false" aria-expanded="false">
+                    <span className="avatar-sm">
+                      <span className="avatar-title bg-primary-subtle text-primary rounded-circle fs-14 fw-bold">DD</span>
+                    </span>
+                    <div className="d-none d-lg-flex align-items-center gap-1">
+                      <span>
+                        <h5 className="my-0 lh-1 pro-username">David Dev</h5>
+                        <span className="fs-xs lh-1">Admin Head</span>
+                      </span>
+                      <i className="ti ti-chevron-down align-middle" />
+                    </div>
+                  </a>
+                  <div className="dropdown-menu dropdown-menu-end">
+                    <div className="dropdown-header noti-title">
+                      <h6 className="text-overflow m-0">Welcome back 👋!</h6>
+                    </div>
+                    <Link to="/dashboard" className="dropdown-item">
+                      <i className="ti ti-dashboard me-1 fs-lg align-middle" />
+                      <span className="align-middle">Dashboard</span>
+                    </Link>
+                    <Link to="/" className="dropdown-item">
+                      <i className="ti ti-home me-1 fs-lg align-middle" />
+                      <span className="align-middle">Back to Site</span>
+                    </Link>
+                    <div className="dropdown-divider" />
+                    <a href="#!" className="dropdown-item fw-semibold">
+                      <i className="ti ti-logout me-1 fs-lg align-middle" />
+                      <span className="align-middle">Log Out</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+      </header>
+
+      {/* Sidebar */}
+      <div className="sidenav-menu">
+        <Link to="/" className="logo">
+          <span className="logo logo-light">
+            <span className="logo-lg"><img src={`${BACKOFFICE}/images/logo.png`} alt="logo" onError={(e) => { e.target.src = '/vite.svg'; }} /></span>
+            <span className="logo-sm"><img src={`${BACKOFFICE}/images/logo-sm.png`} alt="small logo" onError={(e) => { e.target.src = '/vite.svg'; }} /></span>
+          </span>
+          <span className="logo logo-dark">
+            <span className="logo-lg"><img src={`${BACKOFFICE}/images/logo-black.png`} alt="dark logo" onError={(e) => { e.target.src = '/vite.svg'; }} /></span>
+            <span className="logo-sm"><img src={`${BACKOFFICE}/images/logo-sm.png`} alt="small logo" onError={(e) => { e.target.src = '/vite.svg'; }} /></span>
+          </span>
+        </Link>
+
+        <button className="button-on-hover" type="button">
+          <i className="ti ti-circle align-middle" />
+        </button>
+        <button className="button-close-offcanvas" type="button">
+          <i className="ti ti-menu-2 align-middle" />
+        </button>
+
+        <div className="scrollbar" data-simplebar>
+          <div className="sidenav-user" style={{ background: `url(${BACKOFFICE}/images/user-bg-pattern.svg)` }}>
+            <div className="d-flex justify-content-between align-items-center">
+              <div>
+                <span className="avatar-md d-inline-block rounded-circle bg-primary-subtle text-primary fw-bold mb-2">DD</span>
+                <span className="sidenav-user-name fw-bold d-block">David Dev</span>
+                <span className="fs-12 fw-semibold">Art Director</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="sidenav-menu">
+            <ul className="side-nav">
+              <li className="side-nav-title mt-2">Main</li>
+              <li className={`side-nav-item ${location.pathname.includes('dashboard') ? 'active' : ''}`}>
+                <a data-bs-toggle="collapse" href="#dashboards" aria-expanded="true" aria-controls="dashboards" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-dashboard" /></span>
+                  <span className="menu-text">Dashboards</span>
+                  <span className="menu-arrow" />
+                </a>
+                <div className="collapse show" id="dashboards" style={{ height: 'auto' }}>
+                  <ul className="sub-menu">
+                    <li className="side-nav-item">
+                      <a href="#!" className="side-nav-link"><span className="menu-text">Ecommerce</span></a>
+                    </li>
+                    <li className="side-nav-item">
+                      <a href="#!" className="side-nav-link"><span className="menu-text">Analytics</span></a>
+                    </li>
+                    <li className="side-nav-item">
+                      <a href="#!" className="side-nav-link"><span className="menu-text">CRM</span></a>
+                    </li>
+                    <li className="side-nav-item">
+                      <a href="#!" className="side-nav-link"><span className="menu-text">Finance</span></a>
+                    </li>
+                    <li className="side-nav-item active">
+                      <Link to="/dashboard" className="side-nav-link"><span className="menu-text">Projects</span></Link>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+              <li className="side-nav-title mt-2">Apps</li>
+              <li className="side-nav-item">
+                <a data-bs-toggle="collapse" href="#ecommerce" aria-expanded="false" aria-controls="ecommerce" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-basket" /></span>
+                  <span className="menu-text">Ecommerce</span>
+                  <span className="menu-arrow" />
+                </a>
+                <div className="collapse" id="ecommerce">
+                  <ul className="sub-menu">
+                    <li className="side-nav-item"><a href="#!" className="side-nav-link"><span className="menu-text">Products</span></a></li>
+                    <li className="side-nav-item"><a href="#!" className="side-nav-link"><span className="menu-text">Orders</span></a></li>
+                    <li className="side-nav-item"><a href="#!" className="side-nav-link"><span className="menu-text">Customers</span></a></li>
+                  </ul>
+                </div>
+              </li>
+              <li className="side-nav-item">
+                <a href="#!" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-message" /></span>
+                  <span className="menu-text">Chat</span>
+                </a>
+              </li>
+              <li className="side-nav-item">
+                <Link to="/dashboard" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-briefcase" /></span>
+                  <span className="menu-text">Projects</span>
+                </Link>
+              </li>
+              <li className="side-nav-item">
+                <a href="#!" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-list-check" /></span>
+                  <span className="menu-text">Tasks</span>
+                </a>
+              </li>
+              <li className="side-nav-item">
+                <a href="#!" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-file-invoice" /></span>
+                  <span className="menu-text">Invoice</span>
+                </a>
+              </li>
+              <li className="side-nav-item">
+                <a href="#!" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-users" /></span>
+                  <span className="menu-text">Users</span>
+                </a>
+              </li>
+              <li className="side-nav-item">
+                <a href="#!" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-wallet" /></span>
+                  <span className="menu-text">Finance</span>
+                </a>
+              </li>
+              <li className="side-nav-item">
+                <a href="#!" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-mail" /></span>
+                  <span className="menu-text">Email</span>
+                </a>
+              </li>
+              <li className="side-nav-item">
+                <a href="#!" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-lifebuoy" /></span>
+                  <span className="menu-text">Support Center</span>
+                </a>
+              </li>
+              <li className="side-nav-title mt-2">Site</li>
+              <li className="side-nav-item">
+                <Link to="/" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-home" /></span>
+                  <span className="menu-text">Back to Home</span>
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <Outlet />
+
+      {/* Theme Settings Offcanvas */}
+      <div className="offcanvas offcanvas-end overflow-hidden" tabIndex={-1} id="theme-settings-offcanvas">
+        <div className="d-flex justify-content-between text-bg-primary gap-2 p-3">
+          <div>
+            <h5 className="mb-1 fw-bold text-white text-uppercase">Admin Customizer</h5>
+            <p className="text-white text-opacity-75 fst-italic fw-medium mb-0">Configure layout and preferences.</p>
+          </div>
+          <div className="flex-grow-0">
+            <button type="button" className="d-block btn btn-sm bg-white bg-opacity-25 text-white rounded-circle btn-icon" data-bs-dismiss="offcanvas">
+              <i className="ti ti-x fs-lg" />
+            </button>
+          </div>
+        </div>
+        <div className="offcanvas-body p-3">
+          <p className="text-muted mb-0">Theme settings panel.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
