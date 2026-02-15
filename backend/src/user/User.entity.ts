@@ -8,7 +8,7 @@ export enum UserRole {
 @Entity()
 export class User {
     @ObjectIdColumn()
-    id: ObjectId;
+    _id: ObjectId;
 
     @Column()
     email: string;

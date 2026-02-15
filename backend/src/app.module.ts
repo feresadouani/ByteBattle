@@ -14,7 +14,7 @@ import { User } from './user/User.entity';
       type: 'mongodb',
       host: 'localhost',
       port: 27017,
-      database: '4TWIN',
+      database: 'LeagueOfCodes',
       entities: [User],
       autoLoadEntities: true,
       synchronize: true,

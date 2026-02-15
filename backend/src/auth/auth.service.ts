@@ -8,12 +8,12 @@ import { AuthDto } from './dto/auth.dto';
 import { RegisterDto } from './dto/register.dto';
 
 function parseExpiresIn(value: string): number {
-  const match = value.match(/^(\d+)([smhd])?$/);
-  if (!match) return 86400;
-  const n = parseInt(match[1], 10);
-  const unit = match[2] || 's';
-  const multipliers: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
-  return n * (multipliers[unit] ?? 1);
+    const match = value.match(/^(\d+)([smhd])?$/);
+    if (!match) return 86400;
+    const n = parseInt(match[1], 10);
+    const unit = match[2] || 's';
+    const multipliers: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
+    return n * (multipliers[unit] ?? 1);
 }
 
 
@@ -39,8 +39,8 @@ export class AuthService {
             res.status(401).send(user?.message ?? 'Invalid credentials');
             return;
         }
-        const payload = { sub: String(user.payload.id), email: user.payload.email, role: user.payload.role };
-        const secret = process.env.JWT_SECRET || 'default-secret-change-in-production';
+        const payload = { sub: String(user.payload._id), email: user.payload.email, role: user.payload.role };
+        const secret = process.env.JWT_SECRET;
         const expiresInSec = parseExpiresIn(process.env.JWT_EXPIRESIN ?? '1d');
         const access_token = await this.jwtService.signAsync(payload, {
             expiresIn: expiresInSec,
@@ -67,8 +67,8 @@ export class AuthService {
             active: true,
             role: UserRole.USER,
         });
-        const payload = { sub: String(user.id), email: user.email, role: user.role };
-        const secret = process.env.JWT_SECRET || 'default-secret-change-in-production';
+        const payload = { sub: String(user._id), email: user.email, role: user.role };
+        const secret = process.env.JWT_SECRET;
         const expiresInSec = parseExpiresIn(process.env.JWT_EXPIRESIN ?? '1d');
         const access_token = await this.jwtService.signAsync(payload, {
             expiresIn: expiresInSec,
@@ -80,6 +80,6 @@ export class AuthService {
             secure: isProduction,
             sameSite: isProduction ? 'strict' : 'lax',
         });
-        res.status(201).send({ message: 'Inscription réussie !', userId: String(user.id) });
+        res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
     }
 }
