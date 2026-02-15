@@ -1,0 +1,24 @@
+import { Column, Entity, ObjectId, ObjectIdColumn } from 'typeorm';
+
+export enum UserRole {
+    ADMIN = 'ADMIN',
+    USER = 'USER',
+}
+
+@Entity()
+export class User {
+    @ObjectIdColumn()
+    id: ObjectId;
+
+    @Column()
+    email: string;
+
+    @Column()
+    password: string;
+
+    @Column({ default: true })
+    active: boolean;
+
+    @Column({ type: 'string', default: UserRole.USER })
+    role: UserRole;
+}
