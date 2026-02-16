@@ -1,8 +1,42 @@
 /* Base reset - le template (assets/css/style.css) gère le reste */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
 * {
   box-sizing: border-box;
 }
-body {
+
+body,
+.body_bg {
+  font-family: 'Poppins', sans-serif;
   margin: 0;
   min-height: 100vh;
+}
+
+/* Poppins sur tout le template home (sections, titres, boutons, textes) */
+.body_bg .banner_part,
+.body_bg .section_padding,
+.body_bg h1,
+.body_bg h2,
+.body_bg h3,
+.body_bg h4,
+.body_bg .btn_1,
+.body_bg .btn_2,
+.body_bg p,
+.body_bg a {
+  font-family: 'Poppins', sans-serif;
+}
+
+/* Latest War / Open War challenge - Poppins */
+.body_bg .Latest_War,
+.body_bg .Latest_War .section_tittle,
+.body_bg .Latest_War .single_war_text,
+.body_bg .Latest_War .single_war_text h2,
+.body_bg .Latest_War .single_war_text h4,
+.body_bg .Latest_War .single_war_text p,
+.body_bg .Latest_War .single_war_text a,
+.body_bg .Latest_War .war_text_item,
+.body_bg .Latest_War .war_date,
+.body_bg .Latest_War .war_date p,
+.body_bg .Latest_War .latest_war_list {
+  font-family: 'Poppins', sans-serif;
 }

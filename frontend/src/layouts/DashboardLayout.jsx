@@ -1,15 +1,51 @@
 import { useEffect, useState } from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import './Dashboard.css';
 
 const BACKOFFICE = '/backoffice';
 
 export default function DashboardLayout() {
   const [scriptsLoaded, setScriptsLoaded] = useState(false);
+  const [assetsReady, setAssetsReady] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, loading, logout } = useAuth();
 
-  // Charger les assets backoffice (CSS + config) au montage
   useEffect(() => {
-    // Config theme (data-attributes sur html)
+    if (!loading && !user) {
+      navigate('/login', { replace: true });
+    } else if (!loading && user && user.role !== 'ADMIN') {
+      navigate('/', { replace: true });
+    }
+  }, [user, loading, navigate]);
+
+  if (loading || !user || user.role !== 'ADMIN') {
+    return (
+      <div className="d-flex justify-content-center align-items-center min-vh-100">
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading...</span>
+        </div>
+      </div>
+    );
+  }
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  const displayName = user ? `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email : '';
+  const initials = displayName ? displayName.split(/\s+/).map((n) => n[0]).join('').toUpperCase().slice(0, 2) : 'DD';
+
+  // Isolation : marquer le document pour le mode dashboard
+  useEffect(() => {
+    document.documentElement.setAttribute('data-dashboard', 'true');
+    return () => document.documentElement.removeAttribute('data-dashboard');
+  }, []);
+
+  // Charger config + CSS backoffice en parallèle
+  useEffect(() => {
     const configScript = document.createElement('script');
     configScript.src = `${BACKOFFICE}/js/config.js`;
     configScript.onload = () => setScriptsLoaded(true);
@@ -20,10 +56,17 @@ export default function DashboardLayout() {
   useEffect(() => {
     if (!scriptsLoaded) return;
     const links = [];
+    let pending = 2;
+    const onLoad = () => {
+      pending--;
+      if (pending <= 0) setAssetsReady(true);
+    };
     ['vendors.min.css', 'app.min.css'].forEach((file) => {
       const link = document.createElement('link');
       link.href = `${BACKOFFICE}/css/${file}`;
       link.rel = 'stylesheet';
+      link.onload = onLoad;
+      link.onerror = onLoad;
       document.head.appendChild(link);
       links.push(link);
     });
@@ -54,6 +97,16 @@ export default function DashboardLayout() {
     loadNext();
     return () => elements.forEach((el) => el.remove());
   }, [scriptsLoaded, location.pathname]);
+
+  if (!assetsReady) {
+    return (
+      <div className="d-flex justify-content-center align-items-center min-vh-100" style={{ background: '#f3f6f9' }}>
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="wrapper">
@@ -193,167 +246,153 @@ export default function DashboardLayout() {
           </div>
 
           <div className="d-flex align-items-center gap-2">
-              <div id="theme-dropdown" className="topbar-item d-none d-sm-flex">
-                <div className="dropdown">
-                  <button className="topbar-link" data-bs-toggle="dropdown" type="button" aria-haspopup="false" aria-expanded="false">
-                    <i className="ti ti-sun topbar-link-icon" />
-                  </button>
-                  <div className="dropdown-menu dropdown-menu-end">
-                    <label className="dropdown-item cursor-pointer">
-                      <input className="form-check-input" type="radio" name="data-bs-theme" value="light" style={{ display: 'none' }} />
-                      <i className="ti ti-sun align-middle me-1 fs-16" />
-                      <span className="align-middle">Light</span>
-                    </label>
-                    <label className="dropdown-item cursor-pointer">
-                      <input className="form-check-input" type="radio" name="data-bs-theme" value="dark" style={{ display: 'none' }} />
-                      <i className="ti ti-moon align-middle me-1 fs-16" />
-                      <span className="align-middle">Dark</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div id="apps-dropdown-grid" className="topbar-item d-none d-xl-flex">
-                <div className="dropdown">
-                  <button className="topbar-link dropdown-toggle drop-arrow-none" data-bs-toggle="dropdown" type="button" data-bs-auto-close="outside" aria-haspopup="false" aria-expanded="false">
-                    <i className="ti ti-apps topbar-link-icon" />
-                  </button>
-                  <div className="dropdown-menu dropdown-menu-lg p-2 dropdown-menu-end">
-                    <div className="row align-items-center g-1">
-                      <div className="col-4">
-                        <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
-                          <span className="avatar-sm d-block mx-auto mb-1">
-                            <span className="avatar-title text-bg-light rounded-circle">
-                              <i className="ti ti-shopping-cart fs-18" />
-                            </span>
-                          </span>
-                          <span className="align-middle fw-medium d-block">Ecommerce</span>
-                        </a>
-                      </div>
-                      <div className="col-4">
-                        <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
-                          <span className="avatar-sm d-block mx-auto mb-1">
-                            <span className="avatar-title text-bg-light rounded-circle">
-                              <i className="ti ti-message fs-18" />
-                            </span>
-                          </span>
-                          <span className="align-middle fw-medium d-block">Chat</span>
-                        </a>
-                      </div>
-                      <div className="col-4">
-                        <Link to="/dashboard" className="dropdown-item border border-dashed rounded text-center py-2">
-                          <span className="avatar-sm d-block mx-auto mb-1">
-                            <span className="avatar-title text-bg-light rounded-circle">
-                              <i className="ti ti-briefcase fs-18" />
-                            </span>
-                          </span>
-                          <span className="align-middle fw-medium d-block">Projects</span>
-                        </Link>
-                      </div>
-                      <div className="col-4">
-                        <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
-                          <span className="avatar-sm d-block mx-auto mb-1">
-                            <span className="avatar-title text-bg-light rounded-circle">
-                              <i className="ti ti-calendar fs-18" />
-                            </span>
-                          </span>
-                          <span className="align-middle fw-medium d-block">Calendar</span>
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div id="notification-dropdown-people" className="topbar-item">
-                <div className="dropdown">
-                  <button className="topbar-link dropdown-toggle drop-arrow-none" data-bs-toggle="dropdown" type="button">
-                    <i className="ti ti-bell topbar-link-icon" />
-                    <span className="badge text-bg-danger badge-circle topbar-badge">5</span>
-                  </button>
-                  <div className="dropdown-menu dropdown-menu-end p-0 dropdown-menu-lg">
-                    <div className="px-3 py-2 border-bottom">
-                      <h6 className="m-0 fs-md fw-semibold">Notifications</h6>
-                    </div>
-                    <a href="#!" className="dropdown-item py-2">You have 5 new notifications</a>
-                  </div>
-                </div>
-              </div>
-
-              <div id="fullscreen-toggler" className="topbar-item d-none d-md-flex">
-                <button className="topbar-link" type="button" data-toggle="fullscreen">
-                  <i className="ti ti-maximize topbar-link-icon" />
+            <div id="theme-dropdown" className="topbar-item d-none d-sm-flex">
+              <div className="dropdown">
+                <button className="topbar-link" data-bs-toggle="dropdown" type="button" aria-haspopup="false" aria-expanded="false">
+                  <i className="ti ti-sun topbar-link-icon" />
                 </button>
-              </div>
-
-              <div id="monochrome-toggler" className="topbar-item d-none d-xl-flex">
-                <button id="monochrome-mode" className="topbar-link" type="button" data-toggle="monochrome">
-                  <i className="ti ti-palette topbar-link-icon" />
-                </button>
-              </div>
-
-              <div className="topbar-item d-none d-sm-flex">
-                <button className="topbar-link btn-theme-setting position-relative" data-bs-toggle="offcanvas" data-bs-target="#theme-settings-offcanvas" type="button">
-                  <i className="ti ti-settings topbar-link-icon" />
-                  <span className="position-absolute top-0 end-0 p-1 bg-danger border border-light rounded-circle" />
-                </button>
-              </div>
-
-              <div id="language-selector-rounded" className="topbar-item">
-                <div className="dropdown">
-                  <button className="topbar-link fw-bold" data-bs-toggle="dropdown" type="button" aria-haspopup="false" aria-expanded="false">
-                    <img src={`${BACKOFFICE}/images/flags/us.svg`} alt="EN" className="rounded-circle me-2" height="18" />
-                    <span>EN</span>
-                  </button>
-                  <div className="dropdown-menu dropdown-menu-end">
-                    <a href="#!" className="dropdown-item">
-                      <img src={`${BACKOFFICE}/images/flags/us.svg`} alt="EN" className="me-1 rounded-circle" height="18" />
-                      <span className="align-middle">English</span>
-                    </a>
-                    <a href="#!" className="dropdown-item">
-                      <img src={`${BACKOFFICE}/images/flags/fr.svg`} alt="FR" className="me-1 rounded-circle" height="18" />
-                      <span className="align-middle">Français</span>
-                    </a>
-                  </div>
+                <div className="dropdown-menu dropdown-menu-end">
+                  <label className="dropdown-item cursor-pointer">
+                    <input className="form-check-input" type="radio" name="data-bs-theme" value="light" style={{ display: 'none' }} />
+                    <i className="ti ti-sun align-middle me-1 fs-16" />
+                    <span className="align-middle">Light</span>
+                  </label>
+                  <label className="dropdown-item cursor-pointer">
+                    <input className="form-check-input" type="radio" name="data-bs-theme" value="dark" style={{ display: 'none' }} />
+                    <i className="ti ti-moon align-middle me-1 fs-16" />
+                    <span className="align-middle">Dark</span>
+                  </label>
                 </div>
               </div>
+            </div>
 
-              <div className="topbar-item nav-user">
-                <div className="dropdown">
-                  <a className="topbar-link dropdown-toggle drop-arrow-none px-2" data-bs-toggle="dropdown" href="#!" aria-haspopup="false" aria-expanded="false">
-                    <span className="avatar-sm">
-                      <span className="avatar-title bg-primary-subtle text-primary rounded-circle fs-14 fw-bold">DD</span>
-                    </span>
-                    <div className="d-none d-lg-flex align-items-center gap-1">
-                      <span>
-                        <h5 className="my-0 lh-1 pro-username">David Dev</h5>
-                        <span className="fs-xs lh-1">Admin Head</span>
-                      </span>
-                      <i className="ti ti-chevron-down align-middle" />
+            <div id="apps-dropdown-grid" className="topbar-item d-none d-xl-flex">
+              <div className="dropdown">
+                <button className="topbar-link dropdown-toggle drop-arrow-none" data-bs-toggle="dropdown" type="button" data-bs-auto-close="outside" aria-haspopup="false" aria-expanded="false">
+                  <i className="ti ti-apps topbar-link-icon" />
+                </button>
+                <div className="dropdown-menu dropdown-menu-lg p-2 dropdown-menu-end">
+                  <div className="row align-items-center g-1">
+                    <div className="col-4">
+                      <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
+                        <span className="avatar-sm d-block mx-auto mb-1">
+                          <span className="avatar-title text-bg-light rounded-circle">
+                            <i className="ti ti-shopping-cart fs-18" />
+                          </span>
+                        </span>
+                        <span className="align-middle fw-medium d-block">Ecommerce</span>
+                      </a>
                     </div>
-                  </a>
-                  <div className="dropdown-menu dropdown-menu-end">
-                    <div className="dropdown-header noti-title">
-                      <h6 className="text-overflow m-0">Welcome back 👋!</h6>
+                    <div className="col-4">
+                      <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
+                        <span className="avatar-sm d-block mx-auto mb-1">
+                          <span className="avatar-title text-bg-light rounded-circle">
+                            <i className="ti ti-message fs-18" />
+                          </span>
+                        </span>
+                        <span className="align-middle fw-medium d-block">Chat</span>
+                      </a>
                     </div>
-                    <Link to="/dashboard" className="dropdown-item">
-                      <i className="ti ti-dashboard me-1 fs-lg align-middle" />
-                      <span className="align-middle">Dashboard</span>
-                    </Link>
-                    <Link to="/" className="dropdown-item">
-                      <i className="ti ti-home me-1 fs-lg align-middle" />
-                      <span className="align-middle">Back to Site</span>
-                    </Link>
-                    <div className="dropdown-divider" />
-                    <a href="#!" className="dropdown-item fw-semibold">
-                      <i className="ti ti-logout me-1 fs-lg align-middle" />
-                      <span className="align-middle">Log Out</span>
-                    </a>
+                    <div className="col-4">
+                      <Link to="/dashboard" className="dropdown-item border border-dashed rounded text-center py-2">
+                        <span className="avatar-sm d-block mx-auto mb-1">
+                          <span className="avatar-title text-bg-light rounded-circle">
+                            <i className="ti ti-briefcase fs-18" />
+                          </span>
+                        </span>
+                        <span className="align-middle fw-medium d-block">Projects</span>
+                      </Link>
+                    </div>
+                    <div className="col-4">
+                      <a href="#!" className="dropdown-item border border-dashed rounded text-center py-2">
+                        <span className="avatar-sm d-block mx-auto mb-1">
+                          <span className="avatar-title text-bg-light rounded-circle">
+                            <i className="ti ti-calendar fs-18" />
+                          </span>
+                        </span>
+                        <span className="align-middle fw-medium d-block">Calendar</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
+
+            <div id="notification-dropdown-people" className="topbar-item">
+              <div className="dropdown">
+                <button className="topbar-link dropdown-toggle drop-arrow-none" data-bs-toggle="dropdown" type="button">
+                  <i className="ti ti-bell topbar-link-icon" />
+                  <span className="badge text-bg-danger badge-circle topbar-badge">5</span>
+                </button>
+                <div className="dropdown-menu dropdown-menu-end p-0 dropdown-menu-lg">
+                  <div className="px-3 py-2 border-bottom">
+                    <h6 className="m-0 fs-md fw-semibold">Notifications</h6>
+                  </div>
+                  <a href="#!" className="dropdown-item py-2">You have 5 new notifications</a>
+                </div>
+              </div>
+            </div>
+
+            <div id="fullscreen-toggler" className="topbar-item d-none d-md-flex">
+              <button className="topbar-link" type="button" data-toggle="fullscreen">
+                <i className="ti ti-maximize topbar-link-icon" />
+              </button>
+            </div>
+            <div id="language-selector-rounded" className="topbar-item">
+              <div className="dropdown">
+                <button className="topbar-link fw-bold" data-bs-toggle="dropdown" type="button" aria-haspopup="false" aria-expanded="false">
+                  <img src={`${BACKOFFICE}/images/flags/us.svg`} alt="EN" className="rounded-circle me-2" height="18" />
+                  <span>EN</span>
+                </button>
+                <div className="dropdown-menu dropdown-menu-end">
+                  <a href="#!" className="dropdown-item">
+                    <img src={`${BACKOFFICE}/images/flags/us.svg`} alt="EN" className="me-1 rounded-circle" height="18" />
+                    <span className="align-middle">English</span>
+                  </a>
+                  <a href="#!" className="dropdown-item">
+                    <img src={`${BACKOFFICE}/images/flags/fr.svg`} alt="FR" className="me-1 rounded-circle" height="18" />
+                    <span className="align-middle">Français</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="topbar-item nav-user">
+              <div className="dropdown">
+                <a className="topbar-link dropdown-toggle drop-arrow-none px-2" data-bs-toggle="dropdown" href="#!" aria-haspopup="false" aria-expanded="false">
+                  <span className="avatar-sm">
+                    <span className="avatar-title bg-primary-subtle text-primary rounded-circle fs-14 fw-bold">{initials}</span>
+                  </span>
+                  <div className="d-none d-lg-flex align-items-center gap-1">
+                    <span>
+                      <h5 className="my-0 lh-1 pro-username">{displayName || user?.email || 'User'}</h5>
+                      <span className="fs-xs lh-1">{user?.role === 'ADMIN' ? 'Admin' : 'User'}</span>
+                    </span>
+                    <i className="ti ti-chevron-down align-middle" />
+                  </div>
+                </a>
+                <div className="dropdown-menu dropdown-menu-end">
+                  <div className="dropdown-header noti-title">
+                    <h6 className="text-overflow m-0">Welcome back 👋!</h6>
+                  </div>
+                  <Link to="/dashboard" className="dropdown-item">
+                    <i className="ti ti-dashboard me-1 fs-lg align-middle" />
+                    <span className="align-middle">Dashboard</span>
+                  </Link>
+                  <Link to="/" className="dropdown-item">
+                    <i className="ti ti-home me-1 fs-lg align-middle" />
+                    <span className="align-middle">Back to Site</span>
+                  </Link>
+                  <div className="dropdown-divider" />
+                  <button type="button" onClick={handleLogout} className="dropdown-item fw-semibold w-100 border-0 bg-transparent text-start">
+                    <i className="ti ti-logout me-1 fs-lg align-middle" />
+                    <span className="align-middle">Log Out</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
+        </div>
       </header>
 
       {/* Sidebar */}
@@ -380,9 +419,9 @@ export default function DashboardLayout() {
           <div className="sidenav-user" style={{ background: `url(${BACKOFFICE}/images/user-bg-pattern.svg)` }}>
             <div className="d-flex justify-content-between align-items-center">
               <div>
-                <span className="avatar-md d-inline-block rounded-circle bg-primary-subtle text-primary fw-bold mb-2">DD</span>
-                <span className="sidenav-user-name fw-bold d-block">David Dev</span>
-                <span className="fs-12 fw-semibold">Art Director</span>
+                <span className="avatar-md d-inline-block rounded-circle bg-primary-subtle text-primary fw-bold mb-2">{initials}</span>
+                <span className="sidenav-user-name fw-bold d-block">{displayName || user?.email || 'User'}</span>
+                <span className="fs-12 fw-semibold">{user?.role === 'ADMIN' ? 'Admin' : 'User'}</span>
               </div>
             </div>
           </div>

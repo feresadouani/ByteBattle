@@ -27,7 +27,7 @@ export class AuthService {
     async validateUser(email: string, password: string): Promise<{ status: boolean, payload?: User, message?: string } | null> {
         const user = await this.userService.findByEmail(email);
         if (user && await bcrypt.compare(password, user.password)) {
-            return { "status": true, "payload": user }; // Password matches
+            return { "status": true, "payload": user };
         } else {
             return { "status": false, "message": "Invalid email or password!" };
         }
@@ -62,6 +62,8 @@ export class AuthService {
         }
         const hashedPassword = await bcrypt.hash(registerDto.password, 10);
         const user = await this.userService.create({
+            firstname: registerDto.firstname,
+            lastname: registerDto.lastname,
             email: registerDto.email,
             password: hashedPassword,
             active: true,
@@ -81,5 +83,17 @@ export class AuthService {
             sameSite: isProduction ? 'strict' : 'lax',
         });
         res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
+    }
+
+    async getProfile(userId: string) {
+        const user = await this.userService.findById(userId);
+        if (!user) return null;
+        const { password, ...profile } = user;
+        return profile;
+    }
+
+    async logout(res: Response) {
+        res.clearCookie('access_token');
+        res.status(200).send({ message: 'Déconnexion réussie' });
     }
 }

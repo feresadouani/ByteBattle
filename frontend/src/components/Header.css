@@ -1,7 +1,16 @@
 /* Header : fond transparent en haut, transition au scroll */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
 .main_menu {
+  font-family: 'Poppins', sans-serif;
   background-color: transparent;
   transition: background-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.main_menu .nav-link,
+.main_menu .btn_1,
+.main_menu .btn_2 {
+  font-family: 'Poppins', sans-serif;
 }
 
 /* Au scroll : même tonalité que le body (fond sombre) */

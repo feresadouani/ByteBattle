@@ -21,7 +21,7 @@ export default function DashboardProjects() {
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">
-              <li className="breadcrumb-item"><a href="javascript:void(0);">Paces</a></li>
+              <li className="breadcrumb-item"><a href="javascript:void(0);">League of Codes</a></li>
               <li className="breadcrumb-item"><a href="javascript:void(0);">Dashboard</a></li>
               <li className="breadcrumb-item active">Projects</li>
             </ol>

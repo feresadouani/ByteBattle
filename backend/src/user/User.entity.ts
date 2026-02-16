@@ -11,6 +11,12 @@ export class User {
     _id: ObjectId;
 
     @Column()
+    firstname: string;
+
+    @Column()
+    lastname: string;
+
+    @Column()
     email: string;
 
     @Column()

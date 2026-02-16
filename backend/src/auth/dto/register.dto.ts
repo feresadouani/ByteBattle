@@ -1,6 +1,14 @@
 import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
 
 export class RegisterDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Le prénom est requis' })
+  firstname: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Le nom est requis' })
+  lastname: string;
+
   @IsEmail()
   @IsNotEmpty()
   email: string;
