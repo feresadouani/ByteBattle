@@ -122,9 +122,11 @@ export default function Header() {
                     <div className="dropdown-menu dropdown-menu-right">
                       <div className="dropdown-item-text fw-bold">{displayName || user.email}</div>
                       <div className="dropdown-divider" />
+                      <Link className="dropdown-item" to="/profile">Mon profil</Link>
                       {user.role === 'ADMIN' && (
                         <Link className="dropdown-item" to="/dashboard">Dashboard</Link>
                       )}
+                      <div className="dropdown-divider" />
                       <button type="button" className="dropdown-item" onClick={handleLogout}>
                         Déconnexion
                       </button>

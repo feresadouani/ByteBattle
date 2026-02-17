@@ -1,0 +1,151 @@
+/* Menu d'actions utilisateur - design personnalisé */
+
+.user-actions-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.user-actions-menu__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.user-actions-menu__trigger:hover {
+  background: rgba(64, 81, 137, 0.08);
+}
+
+.user-actions-menu__trigger:active {
+  transform: scale(0.95);
+}
+
+.user-actions-menu__dots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.user-actions-menu__dots span {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #6c757d;
+  transition: background 0.2s ease;
+}
+
+.user-actions-menu__trigger:hover .user-actions-menu__dots span {
+  background: #405189;
+}
+
+/* Panneau flottant (dans le flux = coupé par overflow du tableau) */
+.user-actions-menu__panel {
+  min-width: 200px;
+  padding: 8px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.08),
+    0 10px 25px -5px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(0, 0, 0, 0.04);
+  animation: user-actions-panel-enter 0.2s ease;
+}
+
+/* Panneau en position fixe (hors tableau, toujours visible) */
+.user-actions-menu__panel--fixed {
+  position: fixed;
+  min-width: 200px;
+  z-index: 9999;
+}
+
+@keyframes user-actions-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Items du menu */
+.user-actions-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.user-actions-menu__item:hover {
+  background: #f3f4f6;
+}
+
+.user-actions-menu__item:active {
+  background: #e5e7eb;
+}
+
+.user-actions-menu__item i {
+  width: 20px;
+  font-size: 16px;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.user-actions-menu__item:hover i {
+  color: #405189;
+}
+
+/* Item danger */
+.user-actions-menu__item--danger {
+  border-top: 1px solid #f3f4f6;
+  margin-top: 4px;
+  padding-top: 12px;
+}
+
+.user-actions-menu__item--danger:hover {
+  background: #fef2f2;
+}
+
+.user-actions-menu__item--danger:hover i {
+  color: #dc2626;
+}
+
+.user-actions-menu__item--danger:hover {
+  color: #dc2626;
+}
+
+/* Item success (Activer) */
+.user-actions-menu__item--success {
+  border-top: 1px solid #f3f4f6;
+  margin-top: 4px;
+  padding-top: 12px;
+}
+
+.user-actions-menu__item--success:hover {
+  background: #f0fdf4;
+  color: #16a34a;
+}
+
+.user-actions-menu__item--success:hover i {
+  color: #16a34a;
+}
