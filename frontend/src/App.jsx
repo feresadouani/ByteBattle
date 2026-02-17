@@ -6,6 +6,7 @@ import SignUpPage from './pages/SignUpPage';
 
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
+const DashboardUsers = lazy(() => import('./pages/DashboardUsers'));
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
         >
           <Route index element={<DashboardProjects />} />
           <Route path="projects" element={<DashboardProjects />} />
+          <Route path="users" element={<DashboardUsers />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
 

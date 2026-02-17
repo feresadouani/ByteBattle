@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import './Dashboard.css';
@@ -73,18 +73,20 @@ export default function DashboardLayout() {
     return () => links.forEach((l) => l.remove());
   }, [scriptsLoaded]);
 
-  // Charger les scripts backoffice en séquence (Bootstrap 5, app, apexcharts, pages)
+  const coreScriptsLoadedRef = useRef(false);
+  const projectsScriptLoadedRef = useRef(false);
+
+  // Charger les scripts core une seule fois (évite "Identifier already declared")
   useEffect(() => {
-    if (!scriptsLoaded) return;
+    if (!scriptsLoaded || coreScriptsLoadedRef.current) return;
+    coreScriptsLoadedRef.current = true;
     const scripts = [
       `${BACKOFFICE}/js/vendors.min.js`,
       `${BACKOFFICE}/js/app.js`,
       `${BACKOFFICE}/plugins/apexcharts/apexcharts.min.js`,
       `${BACKOFFICE}/js/pages/custom-table.js`,
-      `${BACKOFFICE}/js/pages/dashboard-projects.js`,
       `${BACKOFFICE}/js/spa-init.js`,
     ];
-    const elements = [];
     let i = 0;
     function loadNext() {
       if (i >= scripts.length) return;
@@ -92,10 +94,18 @@ export default function DashboardLayout() {
       s.src = scripts[i];
       s.onload = () => { i++; loadNext(); };
       document.body.appendChild(s);
-      elements.push(s);
     }
     loadNext();
-    return () => elements.forEach((el) => el.remove());
+  }, [scriptsLoaded]);
+
+  // Charger dashboard-projects.js uniquement sur la page Projects (une seule fois)
+  useEffect(() => {
+    const isProjectsPage = location.pathname === '/dashboard' || location.pathname.includes('projects');
+    if (!isProjectsPage || !scriptsLoaded || projectsScriptLoadedRef.current) return;
+    projectsScriptLoadedRef.current = true;
+    const s = document.createElement('script');
+    s.src = `${BACKOFFICE}/js/pages/dashboard-projects.js`;
+    document.body.appendChild(s);
   }, [scriptsLoaded, location.pathname]);
 
   if (!assetsReady) {
@@ -494,11 +504,11 @@ export default function DashboardLayout() {
                   <span className="menu-text">Invoice</span>
                 </a>
               </li>
-              <li className="side-nav-item">
-                <a href="#!" className="side-nav-link">
+              <li className={`side-nav-item ${location.pathname.includes('users') ? 'active' : ''}`}>
+                <Link to="/dashboard/users" className="side-nav-link">
                   <span className="menu-icon"><i className="ti ti-users" /></span>
-                  <span className="menu-text">Users</span>
-                </a>
+                  <span className="menu-text">Utilisateurs</span>
+                </Link>
               </li>
               <li className="side-nav-item">
                 <a href="#!" className="side-nav-link">

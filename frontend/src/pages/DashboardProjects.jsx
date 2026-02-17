@@ -318,9 +318,9 @@ export default function DashboardProjects() {
                     <input data-table-search type="text" className="form-control" placeholder="Search project..." />
                     <i className="ti ti-search app-search-icon text-muted" />
                   </div>
-                  <select data-table-set-rows-per-page className="form-select form-control my-1 my-md-0">
+                  <select data-table-set-rows-per-page className="form-select form-control my-1 my-md-0" defaultValue={10}>
                     <option value="5">5 rows</option>
-                    <option value="10" selected>10 rows</option>
+                    <option value="10">10 rows</option>
                     <option value="15">15 rows</option>
                     <option value="20">20 rows</option>
                     <option value="50">50 rows</option>
@@ -402,9 +402,9 @@ export default function DashboardProjects() {
                     <input data-table-search type="text" className="form-control" placeholder="Search task..." />
                     <i className="ti ti-search app-search-icon text-muted" />
                   </div>
-                  <select data-table-set-rows-per-page className="form-select form-control my-1 my-md-0">
+                  <select data-table-set-rows-per-page className="form-select form-control my-1 my-md-0" defaultValue={10}>
                     <option value="5">5 rows</option>
-                    <option value="10" selected>10 rows</option>
+                    <option value="10">10 rows</option>
                     <option value="15">15 rows</option>
                     <option value="20">20 rows</option>
                     <option value="50">50 rows</option>

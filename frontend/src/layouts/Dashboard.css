@@ -42,3 +42,24 @@ html[data-dashboard="true"] .logo img {
   background: none !important;
   background-image: none !important;
 }
+
+/* Content page et footer */
+html[data-dashboard="true"] .content-page {
+  min-height: calc(100vh - 180px);
+}
+
+html[data-dashboard="true"] .content-page .card {
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+}
+
+html[data-dashboard="true"] .content-page .table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-dashboard="true"] .footer {
+  margin-top: auto;
+  padding: 1rem 0;
+  border-top: 1px solid #e9ecef;
+}
