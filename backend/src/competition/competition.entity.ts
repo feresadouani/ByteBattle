@@ -1,0 +1,76 @@
+import { Column, Entity, ObjectId, ObjectIdColumn } from 'typeorm';
+
+export enum CompetitionStatus {
+    WAITING = 'WAITING',
+    IN_PROGRESS = 'IN_PROGRESS',
+    FINISHED = 'FINISHED',
+}
+
+export enum Difficulty {
+    EASY = 'EASY',
+    MEDIUM = 'MEDIUM',
+    HARD = 'HARD',
+}
+
+export interface TestCase {
+    input: string;
+    expectedOutput: string;
+}
+
+export interface PlayerScore {
+    userId: string;
+    score: number;
+    submittedAt?: Date;
+    solution?: string;
+}
+
+@Entity()
+export class Competition {
+    @ObjectIdColumn()
+    _id: ObjectId;
+
+    @Column()
+    joinCode: string; // 4-digit unique code
+
+    @Column()
+    name: string;
+
+    @Column()
+    hostId: string;
+
+    @Column()
+    participants: string[]; // Array of user IDs (max 2 for 1v1)
+
+    @Column({ type: 'string', default: CompetitionStatus.WAITING })
+    status: CompetitionStatus;
+
+    @Column({ type: 'string', default: Difficulty.MEDIUM })
+    difficulty: Difficulty;
+
+    @Column({ default: 30 })
+    timeLimit: number; // in minutes
+
+    @Column()
+    problemStatement: string;
+
+    @Column({ type: 'json', default: [] })
+    testCases: TestCase[];
+
+    @Column({ default: 'javascript' })
+    language: string;
+
+    @Column({ nullable: true })
+    winnerId?: string;
+
+    @Column({ type: 'json', default: [] })
+    scores: PlayerScore[];
+
+    @Column()
+    createdAt: Date;
+
+    @Column({ nullable: true })
+    startedAt?: Date;
+
+    @Column({ nullable: true })
+    endedAt?: Date;
+}
