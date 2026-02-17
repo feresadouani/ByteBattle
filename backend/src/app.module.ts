@@ -12,23 +12,13 @@ import { Competition } from './competition/competition.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forRootAsync({
-      useFactory: async () => {
-        const { MongoMemoryServer } = await import('mongodb-memory-server');
-        const mongod = await MongoMemoryServer.create();
-        const uri = mongod.getUri();
-        console.log('MongoDB Memory Server started at:', uri);
-        return {
-          type: 'mongodb',
-          url: uri,
-          database: 'LeagueOfCodes',
-          entities: [User, Competition],
-          autoLoadEntities: true,
-          synchronize: true,
-          useNewUrlParser: true,
-          useUnifiedTopology: true,
-        };
-      },
+    TypeOrmModule.forRoot({
+      type: 'mongodb',
+      host: 'localhost',
+      port: 27017,
+      database: 'LeagueOfCodes',
+      entities: [User, Competition],
+      synchronize: true,
     }),
     AuthModule,
     UserModule,
