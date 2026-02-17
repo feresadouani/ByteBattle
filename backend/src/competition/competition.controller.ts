@@ -1,0 +1,96 @@
+import { Body, Controller, Post, Param, UseGuards, Request, Get } from '@nestjs/common';
+import { CompetitionService } from './competition.service';
+import { AuthGuard } from '../auth/auth.guard';
+import { CreateCompetitionDto } from './dto/create-competition.dto';
+import { JoinByCodeDto } from './dto/join-by-code.dto';
+import { SubmitSolutionDto } from './dto/submit-solution.dto';
+
+@Controller('competitions')
+export class CompetitionController {
+    constructor(private competitionService: CompetitionService) { }
+
+    /**
+     * Create a new competition with full details
+     */
+    @UseGuards(AuthGuard)
+    @Post()
+    async createCompetition(@Request() req, @Body() createDto: CreateCompetitionDto) {
+        return this.competitionService.createCompetition(req.user.sub, createDto);
+    }
+
+    /**
+     * Join a competition by 4-digit code
+     */
+    @UseGuards(AuthGuard)
+    @Post('join-code')
+    async joinByCode(@Request() req, @Body() joinDto: JoinByCodeDto) {
+        return this.competitionService.joinByCode(req.user.sub, joinDto.joinCode);
+    }
+
+    /**
+     * Get competition by join code
+     */
+    @UseGuards(AuthGuard)
+    @Get('code/:code')
+    async getCompetitionByCode(@Param('code') code: string) {
+        return this.competitionService.getCompetitionByCode(code);
+    }
+
+    /**
+     * Get competition by ID
+     */
+    @UseGuards(AuthGuard)
+    @Get(':id')
+    async getCompetition(@Param('id') id: string) {
+        return this.competitionService.getCompetition(id);
+    }
+
+    /**
+     * Start the competition (host only)
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/start')
+    async startCompetition(@Param('id') id: string, @Request() req) {
+        return this.competitionService.startCompetition(id, req.user.sub);
+    }
+
+    /**
+     * Submit a solution
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/submit')
+    async submitSolution(@Param('id') id: string, @Request() req, @Body() submitDto: SubmitSolutionDto) {
+        return this.competitionService.submitSolution(id, req.user.sub, submitDto.solution);
+    }
+
+    /**
+     * End the competition (host only)
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/end')
+    async endCompetition(@Param('id') id: string, @Request() req) {
+        return this.competitionService.endCompetition(id, req.user.sub);
+    }
+
+    /**
+     * Get user's competitions
+     */
+    @UseGuards(AuthGuard)
+    @Get('my/all')
+    async getMyCompetitions(@Request() req) {
+        return this.competitionService.getMyCompetitions(req.user.sub);
+    }
+
+    // Legacy endpoints for backward compatibility
+    @UseGuards(AuthGuard)
+    @Post('legacy/create')
+    async createLobby(@Request() req) {
+        return this.competitionService.createLobby(req.user.sub);
+    }
+
+    @UseGuards(AuthGuard)
+    @Post('legacy/:id/join')
+    async joinLobby(@Param('id') id: string, @Request() req) {
+        return this.competitionService.joinLobby(id, req.user.sub);
+    }
+}

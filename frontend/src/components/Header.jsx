@@ -37,14 +37,14 @@ export default function Header() {
             <nav className="navbar navbar-expand-lg navbar-light">
               <a className="navbar-brand" href="/">
                 <img
-                src={logoImg}
-                alt="logo"
-                className="header-logo"
-                width={200}
-                height={42}
-                fetchPriority="high"
-                decoding="async"
-              />
+                  src={logoImg}
+                  alt="logo"
+                  className="header-logo"
+                  width={200}
+                  height={42}
+                  fetchPriority="high"
+                  decoding="async"
+                />
               </a>
               <button
                 className="navbar-toggler"
@@ -63,6 +63,9 @@ export default function Header() {
                 <ul className="navbar-nav">
                   <li className="nav-item">
                     <a className="nav-link" href="/">Home</a>
+                  </li>
+                  <li className="nav-item">
+                    <a className="nav-link" href="/competitions">Competitions</a>
                   </li>
                   <li className="nav-item">
                     <a className="nav-link" href="/fighter">Fighter</a>
