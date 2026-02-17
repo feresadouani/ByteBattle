@@ -1,0 +1,146 @@
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import logoImg from '../assets/img/logo.png';
+import { useAuth } from '../context/AuthContext';
+import './Header.css';
+
+export default function Header() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isFixed, setIsFixed] = useState(false);
+  const { user, loading, logout } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsFixed(window.scrollY > 50);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/');
+  };
+
+  const displayName = user ? `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email : '';
+  const initials = displayName ? displayName.split(/\s+/).map((n) => n[0]).join('').toUpperCase().slice(0, 2) : '';
+
+  const headerClass = `main_menu single_page_menu${isFixed ? ' menu_fixed animated fadeInDown' : ''}`;
+
+  return (
+    <header className={headerClass}>
+      <div className="container">
+        <div className="row align-items-center">
+          <div className="col-lg-12">
+            <nav className="navbar navbar-expand-lg navbar-light">
+              <a className="navbar-brand" href="/">
+                <img
+                src={logoImg}
+                alt="logo"
+                className="header-logo"
+                width={200}
+                height={42}
+                fetchPriority="high"
+                decoding="async"
+              />
+              </a>
+              <button
+                className="navbar-toggler"
+                type="button"
+                onClick={() => setMenuOpen(!menuOpen)}
+                aria-expanded={menuOpen}
+                aria-label="Toggle navigation"
+              >
+                <span className="menu_icon"><i className="fas fa-bars" /></span>
+              </button>
+
+              <div
+                className={`collapse navbar-collapse main-menu-item ${menuOpen ? 'show' : ''}`}
+                id="navbarSupportedContent"
+              >
+                <ul className="navbar-nav">
+                  <li className="nav-item">
+                    <a className="nav-link" href="/">Home</a>
+                  </li>
+                  <li className="nav-item">
+                    <a className="nav-link" href="/fighter">Fighter</a>
+                  </li>
+                  <li className="nav-item">
+                    <a className="nav-link" href="/team">Team</a>
+                  </li>
+                  <li className="nav-item dropdown">
+                    <a className="nav-link dropdown-toggle" href="/blog" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                      Blog
+                    </a>
+                    <div className="dropdown-menu" aria-labelledby="navbarDropdown">
+                      <a className="dropdown-item" href="/blog">Blog</a>
+                      <a className="dropdown-item" href="/single-blog">Single blog</a>
+                    </div>
+                  </li>
+                  <li className="nav-item dropdown">
+                    <a className="nav-link dropdown-toggle" href="/pages" id="navbarDropdown1" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                      Pages
+                    </a>
+                    <div className="dropdown-menu" aria-labelledby="navbarDropdown1">
+                      <a className="dropdown-item" href="/elements">Elements</a>
+                      {user?.role === 'ADMIN' && (
+                        <Link className="dropdown-item" to="/dashboard">Dashboard Projects</Link>
+                      )}
+                    </div>
+                  </li>
+                  <li className="nav-item">
+                    <a className="nav-link" href="/contact">Contact</a>
+                  </li>
+                  {!user && (
+                    <>
+                      <li className="nav-item d-sm-none">
+                        <Link className="nav-link" to="/login">Login</Link>
+                      </li>
+                      <li className="nav-item d-sm-none">
+                        <Link className="nav-link" to="/signup">Sign up</Link>
+                      </li>
+                    </>
+                  )}
+                </ul>
+              </div>
+              <div className="d-flex align-items-center">
+                {loading ? (
+                  <span className="btn_2 d-none d-sm-inline-block mr-2" style={{ opacity: 0.6 }}>...</span>
+                ) : user ? (
+                  <div className="dropdown d-none d-sm-block">
+                    <button
+                      className="btn_1 dropdown-toggle"
+                      type="button"
+                      data-toggle="dropdown"
+                      aria-haspopup="true"
+                      aria-expanded="false"
+                    >
+                      {initials || user.email}
+                    </button>
+                    <div className="dropdown-menu dropdown-menu-right">
+                      <div className="dropdown-item-text fw-bold">{displayName || user.email}</div>
+                      <div className="dropdown-divider" />
+                      {user.role === 'ADMIN' && (
+                        <Link className="dropdown-item" to="/dashboard">Dashboard</Link>
+                      )}
+                      <button type="button" className="dropdown-item" onClick={handleLogout}>
+                        Déconnexion
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <Link to="/signup" className="btn_2 d-none d-sm-inline-block mr-2">Sign up</Link>
+                    <Link to="/login" className="btn_1 d-none d-sm-block">Login</Link>
+                  </>
+                )}
+              </div>
+            </nav>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}

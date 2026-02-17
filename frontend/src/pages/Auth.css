@@ -1,0 +1,110 @@
+/* Auth pages - aligné sur le template (variables: primary #ff0000, section_bg #f7f7f7, heading #1a1a1a) */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+.auth_section {
+  padding: 100px 0 140px;
+  min-height: 60vh;
+  font-family: 'Poppins', sans-serif;
+}
+
+@media (max-width: 991px) {
+  .auth_section {
+    padding: 70px 0 100px;
+  }
+}
+
+@media (max-width: 576px) {
+  .auth_section {
+    padding: 60px 15px 80px;
+  }
+}
+
+.auth_card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 45px 40px 40px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+  border: 1px solid #edeff2;
+  font-family: 'Poppins', sans-serif;
+}
+
+@media (max-width: 576px) {
+  .auth_card {
+    padding: 30px 20px 28px;
+  }
+}
+
+.auth_title {
+  font-family: 'Poppins', sans-serif;
+  font-size: 27px;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin-bottom: 8px;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.auth_subtitle {
+  font-size: 14px;
+  color: #7f7f7f;
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.auth_form .form-group {
+  margin-bottom: 22px;
+}
+
+.auth_form label {
+  font-size: 14px;
+  color: #1a1a1a;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.auth_form .form-control {
+  border: 1px solid #f0e9ff;
+  border-radius: 5px;
+  height: 48px;
+  padding-left: 18px;
+  font-size: 14px;
+  font-family: 'Poppins', sans-serif;
+  background: transparent;
+  width: 100%;
+}
+
+.auth_form .form-control:focus {
+  outline: 0;
+  box-shadow: none;
+  border-color: #ff0000;
+}
+
+.auth_form .form-control::placeholder {
+  font-weight: 300;
+  color: #999999;
+}
+
+.auth_btn {
+  width: 100%;
+  text-align: center;
+  margin-top: 8px;
+  margin-bottom: 0;
+  font-family: 'Poppins', sans-serif;
+}
+
+.auth_footer_text {
+  text-align: center;
+  margin-top: 24px;
+  margin-bottom: 0;
+  font-size: 14px;
+  color: #666666;
+}
+
+.auth_footer_text a {
+  color: #ff0000;
+  font-weight: 500;
+}
+
+.auth_footer_text a:hover {
+  color: #c6019a;
+}

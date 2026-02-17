@@ -1,0 +1,97 @@
+/* Dropdown du tableau utilisateurs */
+
+.users-table-dropdown {
+  position: relative;
+}
+
+.users-table-dropdown .users-table-dropdown__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  background: #fff;
+  color: #6c757d;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.users-table-dropdown .users-table-dropdown__trigger:focus,
+.users-table-dropdown.show .users-table-dropdown__trigger {
+  background: #405189;
+  color: #fff;
+  border-color: #405189;
+  outline: none;
+  box-shadow: 0 2px 8px rgba(64, 81, 137, 0.35);
+}
+
+.users-table-dropdown .users-table-dropdown__trigger i {
+  font-size: 18px;
+}
+
+.users-table-dropdown .dropdown-menu {
+  min-width: 220px;
+  padding: 8px;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  margin-top: 6px;
+  z-index: 1050;
+}
+
+.users-table-dropdown .dropdown-menu li {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.users-table-dropdown .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #495057;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.users-table-dropdown .dropdown-item:focus {
+  background: #f0f4ff;
+  color: #405189;
+}
+
+.users-table-dropdown .dropdown-item:active {
+  background: #e8ecf9;
+}
+
+.users-table-dropdown .dropdown-item .users-table-dropdown__icon {
+  width: 20px;
+  text-align: center;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.users-table-dropdown .dropdown-item:focus .users-table-dropdown__icon {
+  opacity: 1;
+}
+
+.users-table-dropdown .dropdown-item--danger {
+  border-top: 1px solid #e9ecef;
+  margin-top: 4px;
+  padding-top: 12px;
+}
+
+.users-table-dropdown .dropdown-item--danger:focus {
+  background: #fff5f5;
+  color: #c64848;
+}

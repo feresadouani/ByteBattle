@@ -1,0 +1,43 @@
+/* Header : fond transparent en haut, transition au scroll */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+.main_menu {
+  font-family: 'Poppins', sans-serif;
+  background-color: transparent;
+  transition: background-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.main_menu .nav-link,
+.main_menu .btn_1,
+.main_menu .btn_2 {
+  font-family: 'Poppins', sans-serif;
+}
+
+/* Au scroll : même tonalité que le body (fond sombre) */
+.menu_fixed {
+  background-color: #1a1a1a !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Logo : taille cohérente avec le header */
+.main_menu .navbar-brand .header-logo,
+.main_menu .navbar-brand img {
+  max-height: 42px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transition: filter 0.3s ease;
+}
+
+/* Au scroll (header fixe) : logo en blanc pour contraste */
+.menu_fixed .navbar-brand .header-logo,
+.menu_fixed .navbar-brand img {
+  filter: brightness(0) invert(1);
+}
+
+@media (max-width: 991px) {
+  .main_menu .navbar-brand .header-logo,
+  .main_menu .navbar-brand img {
+    max-height: 38px;
+  }
+}
