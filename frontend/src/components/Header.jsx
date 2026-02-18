@@ -37,14 +37,14 @@ export default function Header() {
             <nav className="navbar navbar-expand-lg navbar-light">
               <a className="navbar-brand" href="/">
                 <img
-                src={logoImg}
-                alt="logo"
-                className="header-logo"
-                width={200}
-                height={42}
-                fetchPriority="high"
-                decoding="async"
-              />
+                  src={logoImg}
+                  alt="logo"
+                  className="header-logo"
+                  width={200}
+                  height={42}
+                  fetchPriority="high"
+                  decoding="async"
+                />
               </a>
               <button
                 className="navbar-toggler"
@@ -65,18 +65,20 @@ export default function Header() {
                     <a className="nav-link" href="/">Home</a>
                   </li>
                   <li className="nav-item">
+                    <a className="nav-link" href="/competitions">Competitions</a>
+                  </li>
+                  <li className="nav-item">
                     <a className="nav-link" href="/fighter">Fighter</a>
                   </li>
                   <li className="nav-item">
                     <a className="nav-link" href="/team">Team</a>
                   </li>
                   <li className="nav-item dropdown">
-                    <a className="nav-link dropdown-toggle" href="/blog" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                      Blog
+                    <a className="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                      Mode
                     </a>
                     <div className="dropdown-menu" aria-labelledby="navbarDropdown">
-                      <a className="dropdown-item" href="/blog">Blog</a>
-                      <a className="dropdown-item" href="/single-blog">Single blog</a>
+                      <Link className="dropdown-item" to="/mode/solo">Solo</Link>
                     </div>
                   </li>
                   <li className="nav-item dropdown">
@@ -122,9 +124,11 @@ export default function Header() {
                     <div className="dropdown-menu dropdown-menu-right">
                       <div className="dropdown-item-text fw-bold">{displayName || user.email}</div>
                       <div className="dropdown-divider" />
+                      <Link className="dropdown-item" to="/profile">Mon profil</Link>
                       {user.role === 'ADMIN' && (
                         <Link className="dropdown-item" to="/dashboard">Dashboard</Link>
                       )}
+                      <div className="dropdown-divider" />
                       <button type="button" className="dropdown-item" onClick={handleLogout}>
                         Déconnexion
                       </button>

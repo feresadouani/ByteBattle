@@ -7,6 +7,12 @@ import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { User } from './user/User.entity';
+import { CompetitionModule } from './competition/competition.module';
+import { Competition } from './competition/competition.entity';
+import { ChallengeModule } from './challenge/challenge.module';
+import { Challenge } from './challenge/challenge.entity';
+import { LanguageModule } from './language/language.module';
+import { Language } from './language/language.entity';
 
 @Module({
   imports: [
@@ -15,12 +21,14 @@ import { User } from './user/User.entity';
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User],
-      autoLoadEntities: true,
+      entities: [User, Competition, Challenge, Language],
       synchronize: true,
     }),
     AuthModule,
     UserModule,
+    CompetitionModule,
+    ChallengeModule,
+    LanguageModule,
   ],
   controllers: [AppController],
   providers: [

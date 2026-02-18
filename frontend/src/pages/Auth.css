@@ -38,7 +38,7 @@
   font-family: 'Poppins', sans-serif;
   font-size: 27px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: black;
   margin-bottom: 8px;
   text-align: center;
   text-transform: capitalize;
@@ -46,7 +46,7 @@
 
 .auth_subtitle {
   font-size: 14px;
-  color: #7f7f7f;
+  color: white;
   margin-bottom: 28px;
   text-align: center;
 }
@@ -107,4 +107,44 @@
 
 .auth_footer_text a:hover {
   color: #c6019a;
+}
+
+/* Page profil utilisateur */
+.profile_card {
+  margin-bottom: 0;
+}
+
+.profile_section_title {
+  font-family: 'Poppins', sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edeff2;
+}
+
+.profile_message {
+  padding: 12px 16px;
+  border-radius: 5px;
+  margin-bottom: 20px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+}
+
+.profile_message i {
+  margin-right: 8px;
+}
+
+.profile_message--error {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.profile_message--success {
+  background: #f0fdf4;
+  color: #16a34a;
+  border: 1px solid #bbf7d0;
 }
