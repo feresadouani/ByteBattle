@@ -7,6 +7,7 @@ import CompetitionPage from './pages/CompetitionPage';
 import BattleArena from './pages/BattleArena';
 import ProfilePage from './pages/ProfilePage';
 import SoloModePage from './pages/SoloModePage';
+import QueueModePage from './pages/QueueModePage';
 
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
@@ -25,6 +26,7 @@ function App() {
         <Route path="/battle/:id" element={<BattleArena />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/mode/solo" element={<SoloModePage />} />
+        <Route path="/mode/queue" element={<QueueModePage />} />
         <Route
           path="/dashboard"
           element={

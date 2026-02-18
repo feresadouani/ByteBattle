@@ -79,6 +79,7 @@ export default function Header() {
                     </a>
                     <div className="dropdown-menu" aria-labelledby="navbarDropdown">
                       <Link className="dropdown-item" to="/mode/solo">Solo</Link>
+                      <Link className="dropdown-item" to="/mode/queue">Queue</Link>
                     </div>
                   </li>
                   <li className="nav-item dropdown">
