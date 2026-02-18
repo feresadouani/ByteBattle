@@ -13,6 +13,8 @@ import { ChallengeModule } from './challenge/challenge.module';
 import { Challenge } from './challenge/challenge.entity';
 import { LanguageModule } from './language/language.module';
 import { Language } from './language/language.entity';
+import { RankModule } from './rank/rank.module';
+import { Rank } from './rank/rank.entity';
 
 @Module({
   imports: [
@@ -21,7 +23,7 @@ import { Language } from './language/language.entity';
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language],
+      entities: [User, Competition, Challenge, Language, Rank],
       synchronize: true,
     }),
     AuthModule,
@@ -29,6 +31,7 @@ import { Language } from './language/language.entity';
     CompetitionModule,
     ChallengeModule,
     LanguageModule,
+    RankModule,
   ],
   controllers: [AppController],
   providers: [

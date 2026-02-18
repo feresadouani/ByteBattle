@@ -93,7 +93,7 @@ export default function Header() {
                     </div>
                   </li>
                   <li className="nav-item">
-                    <a className="nav-link" href="/contact">Contact</a>
+                    <Link className="nav-link" to="/leaderboard">LeaderBoard</Link>
                   </li>
                   {!user && (
                     <>

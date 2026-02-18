@@ -1,8 +1,10 @@
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ObjectId } from 'mongodb';
-import { MongoRepository } from 'typeorm';
-import { User } from './User.entity';
+import { MongoRepository, Repository } from 'typeorm';
+import { User, UserRank } from './User.entity';
+import { Language } from '../language/language.entity';
+import { Rank } from '../rank/rank.entity';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -10,6 +12,10 @@ export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: MongoRepository<User>,
+    @InjectRepository(Language)
+    private readonly languageRepository: Repository<Language>,
+    @InjectRepository(Rank)
+    private readonly rankRepository: Repository<Rank>,
   ) { }
 
   async findAll(): Promise<User[]> {
@@ -103,5 +109,129 @@ export class UserService {
   async create(user: Partial<User>): Promise<User> {
     const created = this.userRepository.create(user);
     return this.userRepository.save(created);
+  }
+
+  /**
+   * Add or update a rank for a user in a specific language
+   * Automatically fetches language and rank data from collections
+   */
+  async addRankToUser(userId: string, languageId: string, rankId: string): Promise<User> {
+    if (!ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid user ID');
+    }
+    if (!ObjectId.isValid(languageId)) {
+      throw new BadRequestException('Invalid language ID');
+    }
+    if (!ObjectId.isValid(rankId)) {
+      throw new BadRequestException('Invalid rank ID');
+    }
+
+    const user = await this.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const language = await this.languageRepository.findOne({
+      where: { _id: new ObjectId(languageId) },
+    });
+    if (!language) {
+      throw new NotFoundException('Language not found');
+    }
+
+    const rank = await this.rankRepository.findOne({
+      where: { _id: new ObjectId(rankId) },
+    });
+    if (!rank) {
+      throw new NotFoundException('Rank not found');
+    }
+
+    // Initialize ranks array if it doesn't exist
+    if (!user.ranks) {
+      user.ranks = [];
+    }
+
+    // Remove existing rank for this language if it exists
+    user.ranks = user.ranks.filter((r) => r.languageId !== languageId);
+
+    // Add new rank
+    const userRank: UserRank = {
+      languageId,
+      languageName: language.displayName || language.name,
+      rankId,
+      rankName: rank.name_rank,
+    };
+
+    user.ranks.push(userRank);
+    return this.userRepository.save(user);
+  }
+
+  /**
+   * Remove a rank for a user in a specific language
+   */
+  async removeRankFromUser(userId: string, languageId: string): Promise<User> {
+    if (!ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid user ID');
+    }
+
+    const user = await this.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (!user.ranks || user.ranks.length === 0) {
+      return user;
+    }
+
+    user.ranks = user.ranks.filter((r) => r.languageId !== languageId);
+    return this.userRepository.save(user);
+  }
+
+  /**
+   * Get a specific rank for a user in a language
+   */
+  async getRankForUserLanguage(userId: string, languageId: string): Promise<UserRank | null> {
+    if (!ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid user ID');
+    }
+
+    const user = await this.findById(userId);
+    if (!user || !user.ranks) {
+      return null;
+    }
+
+    return user.ranks.find((r) => r.languageId === languageId) || null;
+  }
+
+  /**
+   * Get all ranks for a user
+   */
+  async getUserRanks(userId: string): Promise<UserRank[]> {
+    if (!ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid user ID');
+    }
+
+    const user = await this.findById(userId);
+    if (!user || !user.ranks) {
+      return [];
+    }
+
+    return user.ranks;
+  }
+
+  /**
+   * Clear all ranks for a user
+   */
+  async clearUserRanks(userId: string): Promise<User> {
+    if (!ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid user ID');
+    }
+
+    const user = await this.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    user.ranks = [];
+    return this.userRepository.save(user);
   }
 }
