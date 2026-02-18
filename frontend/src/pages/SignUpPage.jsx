@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import axios from 'axios';
@@ -8,6 +9,7 @@ import './Auth.css';
 export default function SignUpPage() {
   const navigate = useNavigate();
   const { refetch } = useAuth();
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -25,7 +27,11 @@ export default function SignUpPage() {
       await refetch();
       navigate("/");
     } catch (err) {
-      console.log(err);
+      console.error(err);
+      const errorMsg = err.response?.data?.message || err.message || 'Une erreur inconnue est survenue';
+      setError(errorMsg);
+      // Temporary: Alert the error so the user can tell us what it is
+      alert(`Debug Error: ${JSON.stringify(err.response?.data || err.message)}`);
     }
   };
 
@@ -48,6 +54,7 @@ export default function SignUpPage() {
               <div className="auth_card">
                 <h2 className="auth_title">Inscription</h2>
                 <p className="auth_subtitle">Créez votre compte</p>
+                {error && <div className="alert alert-danger">{error}</div>}
                 <form className="form-contact auth_form" onSubmit={handleSubmit}>
                   <div className="form-group">
                     <label htmlFor="signup-firstname">First Name</label>
