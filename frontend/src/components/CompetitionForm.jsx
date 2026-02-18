@@ -10,7 +10,6 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         timeLimit: 30,
         problemStatement: '',
         language: 'javascript',
-        testCases: [{ input: '', expectedOutput: '' }],
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -19,31 +18,20 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    const handleTestCaseChange = (index, field, value) => {
-        const newTestCases = [...formData.testCases];
-        newTestCases[index][field] = value;
-        setFormData({ ...formData, testCases: newTestCases });
-    };
-
-    const addTestCase = () => {
-        setFormData({
-            ...formData,
-            testCases: [...formData.testCases, { input: '', expectedOutput: '' }],
-        });
-    };
-
-    const removeTestCase = (index) => {
-        const newTestCases = formData.testCases.filter((_, i) => i !== index);
-        setFormData({ ...formData, testCases: newTestCases });
-    };
-
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         setError('');
 
         try {
-            const { data } = await axios.post(`${API}/competitions`, formData, {
+            const submitData = {
+                ...formData,
+                timeLimit: Number(formData.timeLimit) || 30,
+                aim: 'Quick Match',
+                starterCode: '',
+                testCases: [],
+            };
+            const { data } = await axios.post(`${API}/competitions`, submitData, {
                 withCredentials: true,
             });
             onSuccess(data);
@@ -60,7 +48,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                 <div className="modal-content" style={{ backgroundColor: '#1a1a2e', color: 'white' }}>
                     <div className="modal-header" style={{ borderBottom: '1px solid #4a4a6e' }}>
                         <h5 className="modal-title">Create New Competition</h5>
-                        <button type="button" className="close text-white" onClick={onClose}>
+                        <button type="button" className="close text-white" onClick={onClose} aria-label="Close">
                             <span>&times;</span>
                         </button>
                     </div>
@@ -143,57 +131,6 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                                     placeholder="Describe the coding challenge..."
                                     style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
                                 />
-                            </div>
-
-                            <div className="form-group">
-                                <label>Test Cases *</label>
-                                {formData.testCases.map((testCase, index) => (
-                                    <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }}>
-                                        <div className="card-body">
-                                            <div className="d-flex justify-content-between align-items-center mb-2">
-                                                <h6 className="mb-0">Test Case {index + 1}</h6>
-                                                {formData.testCases.length > 1 && (
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-sm btn-danger"
-                                                        onClick={() => removeTestCase(index)}
-                                                    >
-                                                        Remove
-                                                    </button>
-                                                )}
-                                            </div>
-                                            <div className="form-group">
-                                                <label className="small">Input</label>
-                                                <input
-                                                    type="text"
-                                                    className="form-control form-control-sm"
-                                                    value={testCase.input}
-                                                    onChange={(e) => handleTestCaseChange(index, 'input', e.target.value)}
-                                                    required
-                                                    style={{ backgroundColor: '#1a1a2e', color: 'white', border: '1px solid #4a4a6e' }}
-                                                />
-                                            </div>
-                                            <div className="form-group mb-0">
-                                                <label className="small">Expected Output</label>
-                                                <input
-                                                    type="text"
-                                                    className="form-control form-control-sm"
-                                                    value={testCase.expectedOutput}
-                                                    onChange={(e) => handleTestCaseChange(index, 'expectedOutput', e.target.value)}
-                                                    required
-                                                    style={{ backgroundColor: '#1a1a2e', color: 'white', border: '1px solid #4a4a6e' }}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                                <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-light mt-2"
-                                    onClick={addTestCase}
-                                >
-                                    + Add Test Case
-                                </button>
                             </div>
                         </form>
                     </div>

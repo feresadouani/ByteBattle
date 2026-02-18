@@ -1,6 +1,7 @@
 import { Body, Controller, Post, Param, UseGuards, Request, Get } from '@nestjs/common';
 import { CompetitionService } from './competition.service';
 import { AuthGuard } from '../auth/auth.guard';
+import { AdminGuard } from '../auth/admin.guard';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
 import { JoinByCodeDto } from './dto/join-by-code.dto';
 import { SubmitSolutionDto } from './dto/submit-solution.dto';
@@ -79,6 +80,15 @@ export class CompetitionController {
     @Get('my/all')
     async getMyCompetitions(@Request() req) {
         return this.competitionService.getMyCompetitions(req.user.sub);
+    }
+
+    /**
+     * Get all competitions - Admin only
+     */
+    @UseGuards(AuthGuard, AdminGuard)
+    @Get('admin/all')
+    async getAllCompetitions() {
+        return this.competitionService.getAllCompetitions();
     }
 
     // Legacy endpoints for backward compatibility

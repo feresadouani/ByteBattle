@@ -6,10 +6,13 @@ import SignUpPage from './pages/SignUpPage';
 import CompetitionPage from './pages/CompetitionPage';
 import BattleArena from './pages/BattleArena';
 import ProfilePage from './pages/ProfilePage';
+import SoloModePage from './pages/SoloModePage';
 
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
 const DashboardUsers = lazy(() => import('./pages/DashboardUsers'));
+const DashboardChallenges = lazy(() => import('./pages/DashboardChallenges'));
+const DashboardLanguages = lazy(() => import('./pages/DashboardLanguages'));
 
 function App() {
   return (
@@ -21,6 +24,7 @@ function App() {
         <Route path="/competitions" element={<CompetitionPage />} />
         <Route path="/battle/:id" element={<BattleArena />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/mode/solo" element={<SoloModePage />} />
         <Route
           path="/dashboard"
           element={
@@ -33,6 +37,8 @@ function App() {
           <Route index element={<DashboardProjects />} />
           <Route path="projects" element={<DashboardProjects />} />
           <Route path="users" element={<DashboardUsers />} />
+          <Route path="challenges" element={<DashboardChallenges />} />
+          <Route path="languages" element={<DashboardLanguages />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
 

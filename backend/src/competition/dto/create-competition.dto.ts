@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsEnum, IsNumber, IsArray, ValidateNested, Min, Max } from 'class-validator';
+import { IsString, IsNotEmpty, IsEnum, IsNumber, IsArray, ValidateNested, Min, Max, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
 import { Difficulty } from '../competition.entity';
 
@@ -20,6 +20,7 @@ export class CreateCompetitionDto {
     @IsEnum(Difficulty)
     difficulty: Difficulty;
 
+    @Type(() => Number)
     @IsNumber()
     @Min(5)
     @Max(180)
@@ -32,9 +33,18 @@ export class CreateCompetitionDto {
     @IsArray()
     @ValidateNested({ each: true })
     @Type(() => TestCaseDto)
-    testCases: TestCaseDto[];
+    @IsOptional()
+    testCases?: TestCaseDto[];
 
     @IsString()
     @IsNotEmpty()
     language: string;
+
+    @IsString()
+    @IsNotEmpty()
+    aim: string; // What the competition is about, e.g., "Learn tables", "Learn loops"
+
+    @IsString()
+    @IsOptional()
+    starterCode?: string; // Initial code template, e.g., "main{ ... }"
 }

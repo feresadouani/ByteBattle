@@ -74,12 +74,11 @@ export default function Header() {
                     <a className="nav-link" href="/team">Team</a>
                   </li>
                   <li className="nav-item dropdown">
-                    <a className="nav-link dropdown-toggle" href="/blog" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                      Blog
+                    <a className="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                      Mode
                     </a>
                     <div className="dropdown-menu" aria-labelledby="navbarDropdown">
-                      <a className="dropdown-item" href="/blog">Blog</a>
-                      <a className="dropdown-item" href="/single-blog">Single blog</a>
+                      <Link className="dropdown-item" to="/mode/solo">Solo</Link>
                     </div>
                   </li>
                   <li className="nav-item dropdown">
