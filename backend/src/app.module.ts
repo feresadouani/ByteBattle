@@ -15,6 +15,7 @@ import { LanguageModule } from './language/language.module';
 import { Language } from './language/language.entity';
 import { MatchmakingModule } from './matchmaking/matchmaking.module';
 import { Game } from './matchmaking/game.entity';
+import { PasswordResetToken } from './auth/password-reset-token.entity';
 
 @Module({
   imports: [
@@ -23,7 +24,7 @@ import { Game } from './matchmaking/game.entity';
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language, Game],
+      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken],
       synchronize: true,
     }),
     AuthModule,
