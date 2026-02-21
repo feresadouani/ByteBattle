@@ -39,11 +39,24 @@ export class AuthController {
     return this.authService.logout(res);
   }
 
-  @Public()
   @Post('password-change/initiate')
-  async initiatePasswordChange(@Body() initiateDto: InitiatePasswordChangeDto, @Res() res: Response) {
+  async initiatePasswordChange(
+    @Req() req: Request & { user?: { sub?: string; email?: string } },
+    @Body() initiateDto: InitiatePasswordChangeDto,
+    @Res() res: Response,
+  ) {
     this.logger.log(`Controller received body: ${JSON.stringify(initiateDto)}`);
     this.logger.log(`Email field: ${initiateDto?.email}`);
+
+    const authenticatedEmail = req.user?.email as string | undefined;
+    // If request is authenticated, ensure the email matches the authenticated user's email
+    if (authenticatedEmail && authenticatedEmail !== initiateDto.email) {
+      this.logger.warn(
+        `[INITIATE] Authenticated email ${authenticatedEmail} does not match requested email ${initiateDto.email}`,
+      );
+      return res.status(403).send({ message: 'Authenticated user email does not match the requested email.' });
+    }
+
     return this.authService.initiatePasswordChange(initiateDto, res);
   }
 
