@@ -179,14 +179,7 @@ export default function ProfilePage() {
   const handleRequestVerificationCode = async (e) => {
     e.preventDefault();
     if (!user?._id) return;
-    if (passwordForm.password !== passwordForm.confirmPassword) {
-      setPasswordError('Passwords do not match.');
-      return;
-    }
-    if (passwordForm.password.length < 6) {
-      setPasswordError('Password must be at least 6 characters.');
-      return;
-    }
+    
     setPasswordLoading(true);
     setPasswordError(null);
     setPasswordSuccess(null);
