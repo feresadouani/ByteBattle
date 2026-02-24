@@ -5,6 +5,10 @@
   font-family: 'Poppins', sans-serif;
   background-color: transparent;
   transition: background-color 0.35s ease, box-shadow 0.35s ease;
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
 }
 
 .main_menu .nav-link,
@@ -17,6 +21,19 @@
 .menu_fixed {
   background-color: #1a1a1a !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  /* ensure the sticky header stays above content */
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1035;
+}
+
+/* Reduce vertical spacing inside navbar to prevent elements colliding */
+.main_menu .navbar {
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 
 /* Logo : taille cohérente avec le header */
@@ -40,4 +57,21 @@
   .main_menu .navbar-brand img {
     max-height: 38px;
   }
+}
+
+/* Dropdown icon spacing and alignment */
+.dropdown-menu .dropdown-item,
+.dropdown-menu .dropdown-item-text {
+  display: flex;
+  align-items: center;
+}
+.dropdown-menu .icon {
+  margin-right: 8px;
+  min-width: 18px;
+  text-align: center;
+  opacity: 0.95;
+}
+/* Ensure the top name in dropdown is white for readability */
+.dropdown-menu .dropdown-item-text.fw-bold {
+  color: #ffffff;
 }
