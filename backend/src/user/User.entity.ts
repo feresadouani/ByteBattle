@@ -27,4 +27,10 @@ export class User {
 
     @Column({ type: 'string', default: UserRole.USER })
     role: UserRole;
+
+    @Column({ default: 0 })
+    xp: number;
+
+    @Column({ default: 1 })
+    level: number;
 }

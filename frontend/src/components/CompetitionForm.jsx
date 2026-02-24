@@ -37,7 +37,32 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         setFormData({ ...formData, testCases: newTestCases });
     };
 
+    const handleGenerateAI = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const { data } = await axios.get(`${API}/competitions/ai/generate`, {
+                params: {
+                    language: formData.language,
+                    difficulty: formData.difficulty,
+                },
+                withCredentials: true,
+            });
+            setFormData({
+                ...formData,
+                name: data.name,
+                problemStatement: data.problemStatement,
+                testCases: data.testCases,
+            });
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to generate AI problem');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const handleSubmit = async (e) => {
+
         e.preventDefault();
         setLoading(true);
         setError('');
@@ -132,7 +157,17 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
-                                <label>Problem Statement *</label>
+                                <div className="d-flex justify-content-between align-items-center mb-2">
+                                    <label className="mb-0">Problem Statement *</label>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-info"
+                                        onClick={handleGenerateAI}
+                                        disabled={loading}
+                                    >
+                                        ✨ Generate with AI
+                                    </button>
+                                </div>
                                 <textarea
                                     name="problemStatement"
                                     className="form-control"
@@ -144,6 +179,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                                     style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
                                 />
                             </div>
+
 
                             <div className="form-group">
                                 <label>Test Cases *</label>

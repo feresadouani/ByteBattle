@@ -5,12 +5,21 @@ import { Competition, CompetitionStatus, PlayerScore } from './competition.entit
 import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
 
+import { AiService } from '../ai/ai.service';
+
+import { User } from '../user/User.entity';
+
 @Injectable()
 export class CompetitionService {
     constructor(
         @InjectRepository(Competition)
         private competitionRepository: Repository<Competition>,
+        @InjectRepository(User)
+        private userRepository: Repository<User>,
+        private aiService: AiService,
     ) { }
+
+
 
     /**
      * Generate a unique 4-digit code
@@ -160,24 +169,21 @@ export class CompetitionService {
             throw new BadRequestException('Competition is not in progress');
         }
 
-        // Simple scoring: count passed test cases
-        let passedTests = 0;
-        for (const testCase of competition.testCases) {
-            // In a real implementation, you'd execute the code
-            // For now, we'll do a simple string comparison
-            if (solution.includes(testCase.expectedOutput)) {
-                passedTests++;
-            }
-        }
+        // Invoke AI evaluation
+        const evaluation = await this.aiService.evaluateSolution(
+            competition.problemStatement,
+            competition.testCases,
+            solution
+        );
 
         const score: PlayerScore = {
             userId,
-            score: passedTests,
+            score: evaluation.accuracy,
             submittedAt: new Date(),
             solution,
         };
 
-        // Update or add score
+        // Update score
         const existingScoreIndex = competition.scores.findIndex(s => s.userId === userId);
         if (existingScoreIndex >= 0) {
             competition.scores[existingScoreIndex] = score;
@@ -185,12 +191,76 @@ export class CompetitionService {
             competition.scores.push(score);
         }
 
+        // ROUND END LOGIC: Check if both participants have submitted
+        if (competition.scores.length === competition.participants.length) {
+            const finalVerdict = await this.aiService.determineWinner(competition);
+            competition.winnerId = finalVerdict.winnerId || undefined;
+            competition.aiVerdict = finalVerdict.verdict;
+
+            competition.status = CompetitionStatus.FINISHED;
+            competition.endedAt = new Date();
+
+            if (competition.winnerId) {
+                await this.awardXP(competition.winnerId, 100);
+            }
+        }
+
         return this.competitionRepository.save(competition);
+    }
+
+
+    private async awardXP(userId: string, amount: number) {
+        const user = await this.userRepository.findOne({ where: { _id: new ObjectId(userId) } });
+        if (user) {
+            user.xp = (user.xp || 0) + amount;
+            // Simple level up logic
+            user.level = Math.floor(user.xp / 1000) + 1;
+            await this.userRepository.save(user);
+        }
+    }
+
+
+    /**
+     * Give up on a competition
+     */
+    async giveUp(competitionId: string, userId: string): Promise<Competition> {
+        const competition = await this.getCompetition(competitionId);
+
+        if (!competition.participants.includes(userId)) {
+            throw new ForbiddenException('You are not a participant in this competition');
+        }
+
+        if (competition.status !== CompetitionStatus.IN_PROGRESS) {
+            throw new BadRequestException('Competition is not in progress');
+        }
+
+        // The other participant wins
+        const otherParticipantId = competition.participants.find(p => p !== userId);
+        competition.winnerId = otherParticipantId;
+        competition.status = CompetitionStatus.FINISHED;
+        competition.endedAt = new Date();
+        competition.aiVerdict = `🏳️ <@${userId}> has laid down their sword. The arena clears, and <@${otherParticipantId}> stands victorious by forfeit. Honor remains, but the battle is over.`;
+
+        // Award XP to the winner
+        if (otherParticipantId) {
+            await this.awardXP(otherParticipantId, 100);
+        }
+
+        return this.competitionRepository.save(competition);
+    }
+
+
+    /**
+     * Generate an AI problem
+     */
+    async generateAIProblem(language: string, difficulty: any) {
+        return this.aiService.generateProblem(language, difficulty);
     }
 
     /**
      * End the competition and determine winner
      */
+
     async endCompetition(competitionId: string, userId: string): Promise<Competition> {
         const competition = await this.getCompetition(competitionId);
 
