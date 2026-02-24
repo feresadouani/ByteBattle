@@ -9,9 +9,6 @@ import ProfilePage from './pages/ProfilePage';
 import SoloModePage from './pages/SoloModePage';
 import Leaderboard from './pages/Leaderboard';
 import QueueModePage from './pages/QueueModePage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import VerifyCodePage from './pages/VerifyCodePage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
 
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
@@ -30,9 +27,6 @@ function App() {
         <Route path="/competitions" element={<CompetitionPage />} />
         <Route path="/battle/:id" element={<BattleArena />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/verify-code" element={<VerifyCodePage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/mode/solo" element={<SoloModePage />} />
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/mode/queue" element={<QueueModePage />} />
