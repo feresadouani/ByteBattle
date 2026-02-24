@@ -348,7 +348,7 @@ export default function ProfilePage() {
 
               {/* Formulaire profil */}
               <div className="auth_card profile_card">
-                <h3 className="profile_section_title">Personal Information</h3>
+                
                 <h3 className="profile_section_title">Personal Information</h3>
 
                 {/* Profile Picture Display and Upload */}
