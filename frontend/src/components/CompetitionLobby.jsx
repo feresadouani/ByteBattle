@@ -19,6 +19,28 @@ export default function CompetitionLobby({ competition, onLeave }) {
         setTimeout(() => setCopied(false), 2000);
     };
 
+    // POLLING: Check for changes in the lobby every 3 seconds
+    useEffect(() => {
+        const interval = setInterval(async () => {
+            try {
+                const { data } = await axios.get(`${API}/competitions/code/${currentComp.joinCode}`, {
+                    withCredentials: true
+                });
+                setCurrentComp(data);
+
+                // If competition started, navigate to battle arena
+                if (data.status === 'IN_PROGRESS') {
+                    navigate(`/battle/${data._id}`);
+                }
+            } catch (err) {
+                console.error('Polling error:', err);
+            }
+        }, 3000);
+
+        return () => clearInterval(interval);
+    }, [currentComp.joinCode, navigate]);
+
+
     const handleStart = async () => {
         try {
             const { data } = await axios.post(

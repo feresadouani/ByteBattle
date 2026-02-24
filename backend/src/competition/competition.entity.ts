@@ -22,7 +22,9 @@ export interface PlayerScore {
     score: number;
     submittedAt?: Date;
     solution?: string;
+    feedback?: string;
 }
+
 
 @Entity()
 export class Competition {
@@ -68,8 +70,12 @@ export class Competition {
     @Column({ nullable: true })
     winnerId?: string;
 
+    @Column({ nullable: true })
+    aiVerdict?: string;
+
     @Column({ type: 'json', default: [] })
     scores: PlayerScore[];
+
 
     @Column()
     createdAt: Date;

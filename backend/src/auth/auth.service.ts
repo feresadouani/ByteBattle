@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Response } from 'express';
 import * as bcrypt from 'bcrypt';
@@ -6,6 +6,9 @@ import { User, UserRole } from '../user/User.entity';
 import { UserService } from '../user/user.service';
 import { AuthDto } from './dto/auth.dto';
 import { RegisterDto } from './dto/register.dto';
+import { EmailService } from './email.service';
+import { PasswordResetService } from './password-reset.service';
+import { InitiatePasswordChangeDto, VerifyAndChangePasswordDto, VerifyCodeDto, ChangePasswordAfterVerificationDto } from './dto/password-change.dto';
 
 function parseExpiresIn(value: string): number {
     const match = value.match(/^(\d+)([smhd])?$/);
@@ -19,9 +22,13 @@ function parseExpiresIn(value: string): number {
 
 @Injectable()
 export class AuthService {
+    private logger = new Logger('AuthService');
+
     constructor(
         private readonly userService: UserService,
         private jwtService: JwtService,
+        private readonly emailService: EmailService,
+        private readonly passwordResetService: PasswordResetService,
     ) { }
 
     async validateUser(email: string, password: string): Promise<{ status: boolean, payload?: User, message?: string } | null> {
@@ -41,11 +48,11 @@ export class AuthService {
         }
         const payload = { sub: String(user.payload._id), email: user.payload.email, role: user.payload.role };
         const secret = process.env.JWT_SECRET;
-        const expiresInSec = parseExpiresIn(process.env.JWT_EXPIRESIN ?? '1d');
-        const access_token = await this.jwtService.signAsync(payload, {
-            expiresIn: expiresInSec,
-            secret,
-        });
+        const signOptions: any = { secret };
+        if (process.env.JWT_EXPIRESIN) {
+            signOptions.expiresIn = parseExpiresIn(process.env.JWT_EXPIRESIN);
+        }
+        const access_token = await this.jwtService.signAsync(payload, signOptions);
         const isProduction = process.env.NODE_ENV === 'production';
         res.cookie('access_token', access_token, {
             httpOnly: true,
@@ -71,11 +78,11 @@ export class AuthService {
         });
         const payload = { sub: String(user._id), email: user.email, role: user.role };
         const secret = process.env.JWT_SECRET;
-        const expiresInSec = parseExpiresIn(process.env.JWT_EXPIRESIN ?? '1d');
-        const access_token = await this.jwtService.signAsync(payload, {
-            expiresIn: expiresInSec,
-            secret,
-        });
+        const signOptions: any = { secret };
+        if (process.env.JWT_EXPIRESIN) {
+            signOptions.expiresIn = parseExpiresIn(process.env.JWT_EXPIRESIN);
+        }
+        const access_token = await this.jwtService.signAsync(payload, signOptions);
         const isProduction = process.env.NODE_ENV === 'production';
         res.cookie('access_token', access_token, {
             httpOnly: true,
@@ -95,5 +102,226 @@ export class AuthService {
     async logout(res: Response) {
         res.clearCookie('access_token');
         res.status(200).send({ message: 'Déconnexion réussie' });
+    }
+
+    /**
+     * Initiate password change - send verification code to email
+     */
+    async initiatePasswordChange(initiateDto: InitiatePasswordChangeDto, res: Response) {
+        try {
+            this.logger.log(`Step 1: Received password change request for email: ${initiateDto.email}`);
+
+            const user = await this.userService.findByEmail(initiateDto.email);
+            
+            if (!user) {
+                this.logger.warn(`Step 2: User not found for email: ${initiateDto.email}`);
+                // Don't reveal if email exists (security best practice)
+                return res.status(200).send({
+                    message: 'If an account exists with this email, a verification code will be sent shortly.',
+                });
+            }
+
+            this.logger.log(`Step 2: User found: ${user.email}, ID: ${user._id}`);
+
+            // Generate and store verification code
+            this.logger.log(`Step 3: Creating verification token...`);
+            const code = await this.passwordResetService.createVerificationToken(String(user._id), user.email);
+            this.logger.log(`Step 3: Verification token created: ${code}`);
+
+            // Send verification code via email
+            this.logger.log(`Step 4: Sending verification email to ${user.email}...`);
+            await this.emailService.sendVerificationCode(
+                user.email,
+                code,
+                user.firstname || user.email,
+            );
+            this.logger.log(`Step 4: Verification email sent successfully`);
+
+            // Log the password change request
+            this.logger.log(`[AUDIT] Password change initiated for user: ${user.email}`);
+
+            return res.status(200).send({
+                message: 'Verification code sent to your email. Please check your inbox.',
+            });
+        } catch (error) {
+            this.logger.error(`Error initiating password change: ${error.message}`, error.stack);
+            console.error(error);
+            return res.status(500).send({
+                message: 'An error occurred while processing your request. Please try again.',
+                error: error.message,
+            });
+        }
+    }
+
+    /**
+     * Verify code and change password
+     */
+    async verifyAndChangePassword(verifyDto: VerifyAndChangePasswordDto, res: Response) {
+        try {
+            // Validate password strength
+            if (verifyDto.newPassword.length < 6) {
+                return res.status(400).send({
+                    message: 'Password must be at least 6 characters long.',
+                });
+            }
+
+            const user = await this.userService.findById(verifyDto.userId);
+            if (!user) {
+                return res.status(404).send({ message: 'User not found.' });
+            }
+
+            // Verify the code
+            const isCodeValid = await this.passwordResetService.verifyCode(
+                verifyDto.userId,
+                verifyDto.email,
+                verifyDto.verificationCode,
+            );
+
+            if (!isCodeValid) {
+                console.log(
+                    `[AUDIT] Failed verification attempt for user: ${verifyDto.email}`,
+                );
+                return res.status(400).send({
+                    message: 'Invalid or expired verification code.',
+                });
+            }
+
+            // Update the password
+            await this.userService.updatePassword(verifyDto.userId, verifyDto.newPassword);
+
+            console.log(`[AUDIT] Password successfully changed for user: ${verifyDto.email}`);
+
+            return res.status(200).send({
+                message: 'Password changed successfully.',
+            });
+        } catch (error) {
+            if (error instanceof BadRequestException) {
+                return res.status(400).send({ message: error.message });
+            }
+            console.error('Error changing password:', error);
+            return res.status(500).send({
+                message: 'An error occurred while changing your password.',
+            });
+        }
+    }
+
+    /**
+     * Verify code only (Step 2 of password change)
+     * This endpoint ONLY checks if the code is correct without changing the password
+     */
+    async verifyCodeOnly(verifyDto: VerifyCodeDto, res: Response) {
+        try {
+            this.logger.log(`[VERIFY CODE] Verifying code for user: ${verifyDto.email}`);
+
+            // Find user to ensure they exist
+            const user = await this.userService.findById(verifyDto.userId);
+            if (!user) {
+                return res.status(404).send({ message: 'User not found.' });
+            }
+
+            // Verify the code
+            const isCodeValid = await this.passwordResetService.verifyCode(
+                verifyDto.userId,
+                verifyDto.email,
+                verifyDto.verificationCode,
+            );
+
+            if (!isCodeValid) {
+                this.logger.warn(`[VERIFY CODE] Failed verification attempt for user: ${verifyDto.email}`);
+                return res.status(400).send({
+                    message: 'Invalid or expired verification code.',
+                });
+            }
+
+            this.logger.log(`[VERIFY CODE] Code verified successfully for user: ${verifyDto.email}`);
+            return res.status(200).send({
+                message: 'Verification code is correct. You can now change your password.',
+            });
+        } catch (error) {
+            this.logger.error(`Error verifying code: ${error.message}`, error.stack);
+            if (error instanceof BadRequestException) {
+                return res.status(400).send({ message: error.message });
+            }
+            return res.status(500).send({
+                message: 'An error occurred while verifying the code.',
+                error: error.message,
+            });
+        }
+    }
+
+    /**
+     * Change password after code verification (Step 3 of password change)
+     * This endpoint assumes code is already verified, just changes the password
+     */
+    async changePasswordAfterVerification(changeDto: ChangePasswordAfterVerificationDto, res: Response) {
+        try {
+            this.logger.log(`[CHANGE PASSWORD] Changing password for user: ${changeDto.email}`);
+
+            // Validate password strength
+            if (changeDto.newPassword.length < 6) {
+                return res.status(400).send({
+                    message: 'Password must be at least 6 characters long.',
+                });
+            }
+
+            const user = await this.userService.findById(changeDto.userId);
+            if (!user) {
+                return res.status(404).send({ message: 'User not found.' });
+            }
+
+            // Update the password
+            await this.userService.updatePassword(changeDto.userId, changeDto.newPassword);
+
+            this.logger.log(`[AUDIT] Password successfully changed for user: ${changeDto.email}`);
+            return res.status(200).send({
+                message: 'Password changed successfully.',
+            });
+        } catch (error) {
+            this.logger.error(`Error changing password: ${error.message}`, error.stack);
+            if (error instanceof BadRequestException) {
+                return res.status(400).send({ message: error.message });
+            }
+            return res.status(500).send({
+                message: 'An error occurred while changing your password.',
+                error: error.message,
+            });
+        }
+    }
+
+    /**
+     * Test email service (for debugging)
+     */
+    async testEmailService(res: Response) {
+        try {
+            const testEmail = 'test@example.com';
+            const testCode = 'TEST123';
+            const testName = 'Test User';
+
+            console.log(`[TEST] Starting email test...`);
+            console.log(`[TEST] EMAIL_USER: ${process.env.EMAIL_USER}`);
+            console.log(`[TEST] EMAIL_PASSWORD: ${process.env.EMAIL_PASSWORD ? '***HIDDEN***' : 'NOT SET'}`);
+
+            await this.emailService.sendVerificationCode(testEmail, testCode, testName);
+
+            console.log(`[TEST] Email test completed successfully`);
+            return res.status(200).send({
+                message: 'Test email sent successfully. Check your email or spam folder.',
+                details: {
+                    emailUser: process.env.EMAIL_USER,
+                    testEmail: testEmail,
+                    timestamp: new Date(),
+                },
+            });
+        } catch (error) {
+            console.error(`[TEST] Email test failed:`, error);
+            return res.status(500).send({
+                message: 'Email test failed.',
+                error: error.message || error,
+                emailConfig: {
+                    emailUser: process.env.EMAIL_USER || 'NOT SET',
+                    emailPassword: process.env.EMAIL_PASSWORD ? '***HIDDEN***' : 'NOT SET',
+                },
+            });
+        }
     }
 }

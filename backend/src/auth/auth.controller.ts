@@ -1,12 +1,15 @@
-import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, Res, Logger } from '@nestjs/common';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
 import { AuthDto } from './dto/auth.dto';
 import { RegisterDto } from './dto/register.dto';
+import { InitiatePasswordChangeDto, VerifyAndChangePasswordDto, VerifyCodeDto, ChangePasswordAfterVerificationDto } from './dto/password-change.dto';
 import { Public } from './public.decorator';
 
 @Controller('auth')
 export class AuthController {
+  private logger = new Logger('AuthController');
+
   constructor(private readonly authService: AuthService) { }
 
   @Public()
@@ -34,5 +37,54 @@ export class AuthController {
   @Post('logout')
   async logout(@Res() res: Response) {
     return this.authService.logout(res);
+  }
+
+  @Public()
+  @Post('password-change/initiate')
+  async initiatePasswordChange(
+    @Req() req: Request & { user?: { sub?: string; email?: string } },
+    @Body() initiateDto: InitiatePasswordChangeDto,
+    @Res() res: Response,
+  ) {
+    this.logger.log(`Controller received body: ${JSON.stringify(initiateDto)}`);
+    this.logger.log(`Email field: ${initiateDto?.email}`);
+
+    const authenticatedEmail = req.user?.email as string | undefined;
+    // If request is authenticated, ensure the email matches the authenticated user's email
+    if (authenticatedEmail && authenticatedEmail !== initiateDto.email) {
+      this.logger.warn(
+        `[INITIATE] Authenticated email ${authenticatedEmail} does not match requested email ${initiateDto.email}`,
+      );
+      return res.status(403).send({ message: 'Authenticated user email does not match the requested email.' });
+    }
+
+    return this.authService.initiatePasswordChange(initiateDto, res);
+  }
+
+  @Public()
+  @Post('password-change/verify')
+  async verifyPasswordChange(@Body() verifyDto: VerifyAndChangePasswordDto, @Res() res: Response) {
+    this.logger.log(`Controller received body: ${JSON.stringify(verifyDto)}`);
+    return this.authService.verifyAndChangePassword(verifyDto, res);
+  }
+
+  @Public()
+  @Post('password-change/verify-code')
+  async verifyCodeOnly(@Body() verifyDto: VerifyCodeDto, @Res() res: Response) {
+    this.logger.log(`[VERIFY CODE] Received: ${JSON.stringify(verifyDto)}`);
+    return this.authService.verifyCodeOnly(verifyDto, res);
+  }
+
+  @Public()
+  @Post('password-change/change-password')
+  async changePasswordAfterVerification(@Body() changeDto: ChangePasswordAfterVerificationDto, @Res() res: Response) {
+    this.logger.log(`[CHANGE PASSWORD] Received: ${JSON.stringify(changeDto)}`);
+    return this.authService.changePasswordAfterVerification(changeDto, res);
+  }
+
+  @Public()
+  @Get('test-email')
+  async testEmail(@Res() res: Response) {
+    return this.authService.testEmailService(res);
   }
 }

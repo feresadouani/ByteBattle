@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { Editor } from '@monaco-editor/react';
 import { useAuth } from '../context/AuthContext';
+
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 
@@ -32,6 +34,26 @@ export default function BattleArena() {
         }
     }, [competition]);
 
+    // POLLING: Check for competition updates (opponent submission or end)
+    useEffect(() => {
+        if (competition && competition.status === 'IN_PROGRESS') {
+            const interval = setInterval(async () => {
+                try {
+                    const { data } = await axios.get(`${API}/competitions/${id}`, {
+                        withCredentials: true
+                    });
+                    if (data.status === 'FINISHED') {
+                        setCompetition(data);
+                    }
+                } catch (err) {
+                    console.error('Battle polling error:', err);
+                }
+            }, 5000);
+            return () => clearInterval(interval);
+        }
+    }, [competition, id]);
+
+
     const loadCompetition = async () => {
         try {
             const { data } = await axios.get(`${API}/competitions/${id}`, {
@@ -58,8 +80,9 @@ export default function BattleArena() {
                 { withCredentials: true }
             );
             setCompetition(data);
-            setMessage('Solution submitted successfully!');
+            setMessage('Solution submitted! Waiting for opponent to finish their ritual...');
         } catch (error) {
+
             setMessage('Error: ' + (error.response?.data?.message || error.message));
         }
     };
@@ -77,6 +100,23 @@ export default function BattleArena() {
             setMessage('Error: ' + (error.response?.data?.message || error.message));
         }
     };
+
+    const handleGiveUp = async () => {
+        if (!window.confirm('Are you sure you want to give up? Your opponent will win.')) return;
+
+        try {
+            const { data } = await axios.post(
+                `${API}/competitions/${id}/give-up`,
+                {},
+                { withCredentials: true }
+            );
+            setCompetition(data);
+            setMessage('You gave up. Competition ended.');
+        } catch (error) {
+            setMessage('Error: ' + (error.response?.data?.message || error.message));
+        }
+    };
+
 
     const formatTime = (seconds) => {
         const mins = Math.floor(seconds / 60);
@@ -198,37 +238,75 @@ export default function BattleArena() {
                             <div className="card-header" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
                                 <h5>💻 Your Solution</h5>
                             </div>
-                            <div className="card-body d-flex flex-column">
-                                <textarea
-                                    className="form-control flex-grow-1"
+                            <div className="card-body d-flex flex-column p-0" style={{ height: '500px', position: 'relative' }}>
+                                <Editor
+                                    height="100%"
+                                    defaultLanguage={competition.language === 'cpp' ? 'cpp' : (competition.language === 'python' ? 'python' : 'javascript')}
+                                    language={competition.language === 'cpp' ? 'cpp' : (competition.language === 'python' ? 'python' : 'javascript')}
+                                    theme="vs-dark"
                                     value={solution}
-                                    onChange={(e) => setSolution(e.target.value)}
-                                    placeholder="Write your solution here..."
-                                    disabled={isFinished}
-                                    style={{
-                                        backgroundColor: '#0d1117',
-                                        color: '#c9d1d9',
-                                        border: '1px solid #4a4a6e',
-                                        fontFamily: 'monospace',
-                                        fontSize: '14px',
-                                        resize: 'none',
+                                    onChange={(value) => setSolution(value)}
+                                    options={{
+                                        fontSize: 14,
+                                        minimap: { enabled: false },
+                                        scrollBeyondLastLine: false,
+                                        automaticLayout: true,
+                                        readOnly: isFinished || message.includes('Waiting')
                                     }}
                                 />
+                                {message.includes('Waiting') && !isFinished && (
+                                    <div className="position-absolute w-100 h-100 d-flex flex-column align-items-center justify-content-center" style={{ top: 0, left: 0, backgroundColor: 'rgba(13, 17, 23, 0.8)', zIndex: 10, backdropFilter: 'blur(2px)' }}>
+                                        <div className="spinner-border text-info mb-3" role="status"></div>
+                                        <h4 className="text-white">Transmitting Data...</h4>
+                                        <p className="text-info">Waiting for your opponent to complete their logic sequence.</p>
+                                    </div>
+                                )}
+                            </div>
 
+                            <div className="card-footer" style={{ backgroundColor: '#2a2a3e', borderTop: '2px solid #4a4a6e' }}>
+                                {isFinished && competition.aiVerdict && (
+                                    <div className="ai-verdict-box p-4 mb-4" style={{ backgroundColor: '#1e1e2d', borderRadius: '12px', borderLeft: '4px solid #00cfd5', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
+                                        <h4 className="text-info mb-3">✨ AI Oracle Verdict</h4>
+                                        <p className="lead text-white" style={{ fontStyle: 'italic', lineHeight: '1.6' }}>
+                                            {competition.aiVerdict.split('<@').map((part, i) => {
+                                                if (i === 0) return part;
+                                                const [userId, ...rest] = part.split('>');
+                                                return <><span key={i} className="badge badge-info">{userId === user._id ? 'YOU' : 'Opponent'}</span>{rest.join('>')}</>;
+                                            })}
+                                        </p>
+                                        <hr style={{ borderColor: '#4a4a6e' }} />
+                                        <div className="d-flex align-items-center">
+                                            <div className="badge badge-success p-2 mr-3">Winning Strategy ID: {competition.winnerId?.slice(-6).toUpperCase()}</div>
+                                            {competition.winnerId === user._id && <div className="text-warning font-weight-bold">💎 +100 XP Gained!</div>}
+                                        </div>
+                                    </div>
+                                )}
                                 {message && (
-                                    <div className={`alert mt-3 mb-0 ${message.includes('Error') ? 'alert-danger' : 'alert-success'}`}>
+                                    <div className={`alert mb-3 ${message.includes('Error') ? 'alert-danger' : (message.includes('gave up') || message.includes('Waiting') ? 'alert-warning' : 'alert-success')}`}>
                                         {message}
                                     </div>
                                 )}
 
+
+
                                 <div className="mt-3 d-flex justify-content-between">
-                                    <button
-                                        className="btn btn_1"
-                                        onClick={handleSubmit}
-                                        disabled={isFinished}
-                                    >
-                                        🚀 Submit Solution
-                                    </button>
+                                    <div className="d-flex">
+                                        <button
+                                            className="btn btn_1 mr-2"
+                                            onClick={handleSubmit}
+                                            disabled={isFinished}
+                                        >
+                                            🚀 Submit Solution
+                                        </button>
+                                        {!isFinished && (
+                                            <button
+                                                className="btn btn-outline-warning"
+                                                onClick={handleGiveUp}
+                                            >
+                                                🏳️ Give Up
+                                            </button>
+                                        )}
+                                    </div>
                                     {isHost && !isFinished && (
                                         <button
                                             className="btn btn-danger"
@@ -246,6 +324,7 @@ export default function BattleArena() {
                                         </button>
                                     )}
                                 </div>
+
                             </div>
                         </div>
                     </div>

@@ -15,6 +15,9 @@ import { ChallengeModule } from './challenge/challenge.module';
 import { Challenge } from './challenge/challenge.entity';
 import { LanguageModule } from './language/language.module';
 import { Language } from './language/language.entity';
+import { MatchmakingModule } from './matchmaking/matchmaking.module';
+import { Game } from './matchmaking/game.entity';
+import { PasswordResetToken } from './auth/password-reset-token.entity';
 import { RankModule } from './rank/rank.module';
 import { Rank } from './rank/rank.entity';
 
@@ -29,7 +32,7 @@ import { Rank } from './rank/rank.entity';
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language, Rank],
+      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank],
       synchronize: true,
     }),
     AuthModule,
@@ -37,6 +40,7 @@ import { Rank } from './rank/rank.entity';
     CompetitionModule,
     ChallengeModule,
     LanguageModule,
+    MatchmakingModule,
     RankModule,
   ],
   controllers: [AppController],
