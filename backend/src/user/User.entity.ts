@@ -35,6 +35,9 @@ export class User {
     @Column({ type: 'string', default: UserRole.USER })
     role: UserRole;
 
-    @Column({ type: 'json', nullable: true, default: null })
-    ranks?: UserRank[] | null;
+    @Column({ default: 0 })
+    xp: number;
+
+    @Column({ default: 1 })
+    level: number;
 }

@@ -1,4 +1,5 @@
-import { Body, Controller, Post, Param, UseGuards, Request, Get } from '@nestjs/common';
+import { Body, Controller, Post, Param, UseGuards, Request, Get, Query } from '@nestjs/common';
+
 import { CompetitionService } from './competition.service';
 import { AuthGuard } from '../auth/auth.guard';
 import { AdminGuard } from '../auth/admin.guard';
@@ -72,6 +73,25 @@ export class CompetitionController {
     async endCompetition(@Param('id') id: string, @Request() req) {
         return this.competitionService.endCompetition(id, req.user.sub);
     }
+
+    /**
+     * Give up on a competition
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/give-up')
+    async giveUp(@Param('id') id: string, @Request() req) {
+        return this.competitionService.giveUp(id, req.user.sub);
+    }
+
+    /**
+     * Generate an AI problem
+     */
+    @UseGuards(AuthGuard)
+    @Get('ai/generate')
+    async generateAIProblem(@Query('language') language: string, @Query('difficulty') difficulty: string) {
+        return this.competitionService.generateAIProblem(language, difficulty);
+    }
+
 
     /**
      * Get user's competitions
