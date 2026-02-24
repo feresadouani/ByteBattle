@@ -74,12 +74,12 @@ export default function Header() {
                     <a className="nav-link" href="/team">Team</a>
                   </li>
                   <li className="nav-item dropdown">
-                    <a className="nav-link dropdown-toggle" href="/blog" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                      Blog
+                    <a className="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                      Mode
                     </a>
                     <div className="dropdown-menu" aria-labelledby="navbarDropdown">
-                      <a className="dropdown-item" href="/blog">Blog</a>
-                      <a className="dropdown-item" href="/single-blog">Single blog</a>
+                      <Link className="dropdown-item" to="/mode/solo">Solo</Link>
+                      <Link className="dropdown-item" to="/mode/queue">Queue</Link>
                     </div>
                   </li>
                   <li className="nav-item dropdown">
@@ -94,7 +94,7 @@ export default function Header() {
                     </div>
                   </li>
                   <li className="nav-item">
-                    <a className="nav-link" href="/contact">Contact</a>
+                    <Link className="nav-link" to="/leaderboard">LeaderBoard</Link>
                   </li>
                   {!user && (
                     <>
@@ -125,11 +125,13 @@ export default function Header() {
                     <div className="dropdown-menu dropdown-menu-right">
                       <div className="dropdown-item-text fw-bold">{displayName || user.email}</div>
                       <div className="dropdown-divider" />
+                      <Link className="dropdown-item" to="/profile"><i className="fas fa-user-circle icon" />My Profile</Link>
                       {user.role === 'ADMIN' && (
-                        <Link className="dropdown-item" to="/dashboard">Dashboard</Link>
+                        <Link className="dropdown-item" to="/dashboard"><i className="fas fa-tachometer-alt icon" />Dashboard</Link>
                       )}
+                      <div className="dropdown-divider" />
                       <button type="button" className="dropdown-item" onClick={handleLogout}>
-                        Déconnexion
+                        <i className="fas fa-sign-out-alt icon" />Logout
                       </button>
                     </div>
                   </div>

@@ -1,97 +1,121 @@
-/* Dropdown du tableau utilisateurs */
+/* Modals formulaire utilisateur */
 
-.users-table-dropdown {
-  position: relative;
+.user-form-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 1rem;
+  animation: user-form-overlay-enter 0.2s ease;
 }
 
-.users-table-dropdown .users-table-dropdown__trigger {
+@keyframes user-form-overlay-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.user-form-modal {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  max-width: 420px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: user-form-modal-enter 0.25s ease;
+}
+
+@keyframes user-form-modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.user-form-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.user-form-modal__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #212529;
+}
+
+.user-form-modal__close {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: none;
   border-radius: 8px;
-  background: #fff;
+  background: transparent;
   color: #6c757d;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.users-table-dropdown .users-table-dropdown__trigger:focus,
-.users-table-dropdown.show .users-table-dropdown__trigger {
-  background: #405189;
-  color: #fff;
-  border-color: #405189;
-  outline: none;
-  box-shadow: 0 2px 8px rgba(64, 81, 137, 0.35);
+.user-form-modal__close:hover {
+  background: #f3f4f6;
+  color: #212529;
 }
 
-.users-table-dropdown .users-table-dropdown__trigger i {
-  font-size: 18px;
+.user-form-modal__body {
+  padding: 1.5rem;
 }
 
-.users-table-dropdown .dropdown-menu {
-  min-width: 220px;
-  padding: 8px;
-  border: 1px solid #e9ecef;
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
-  margin-top: 6px;
-  z-index: 1050;
-}
-
-.users-table-dropdown .dropdown-menu li {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.users-table-dropdown .dropdown-item {
+.user-form-modal__error {
   display: flex;
   align-items: center;
-  gap: 10px;
   padding: 10px 14px;
+  margin-bottom: 1rem;
+  background: #fef2f2;
+  color: #dc2626;
   border-radius: 8px;
   font-size: 14px;
+}
+
+.user-form-modal__body .form-label {
   font-weight: 500;
-  color: #495057;
-  background: transparent;
-  border: none;
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.15s ease;
+  color: #374151;
 }
 
-.users-table-dropdown .dropdown-item:focus {
-  background: #f0f4ff;
-  color: #405189;
+.user-form-modal__body .form-control {
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  padding: 10px 14px;
 }
 
-.users-table-dropdown .dropdown-item:active {
-  background: #e8ecf9;
+.user-form-modal__body .form-control:focus {
+  border-color: #405189;
+  box-shadow: 0 0 0 3px rgba(64, 81, 137, 0.15);
 }
 
-.users-table-dropdown .dropdown-item .users-table-dropdown__icon {
-  width: 20px;
-  text-align: center;
-  opacity: 0.85;
-  flex-shrink: 0;
+.user-form-modal__footer {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 0;
 }
 
-.users-table-dropdown .dropdown-item:focus .users-table-dropdown__icon {
-  opacity: 1;
+.user-form-modal__footer .btn {
+  border-radius: 8px;
+  font-weight: 500;
 }
-
-.users-table-dropdown .dropdown-item--danger {
-  border-top: 1px solid #e9ecef;
-  margin-top: 4px;
-  padding-top: 12px;
-}
-
-.users-table-dropdown .dropdown-item--danger:focus {
-  background: #fff5f5;
-  color: #c64848;
+.m-0 {
+  color: black;
 }

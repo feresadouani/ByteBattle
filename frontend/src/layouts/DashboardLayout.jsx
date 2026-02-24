@@ -510,11 +510,23 @@ export default function DashboardLayout() {
                   <span className="menu-text">Utilisateurs</span>
                 </Link>
               </li>
-              <li className="side-nav-item">
-                <a href="#!" className="side-nav-link">
+              <li className={`side-nav-item ${location.pathname.includes('challenges') ? 'active' : ''}`}>
+                <Link to="/dashboard/challenges" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-code" /></span>
+                  <span className="menu-text">Challenges</span>
+                </Link>
+              </li>
+              <li className={`side-nav-item ${location.pathname.includes('languages') ? 'active' : ''}`}>
+                <Link to="/dashboard/languages" className="side-nav-link">
+                  <span className="menu-icon"><i className="ti ti-code" /></span>
+                  <span className="menu-text">Langages</span>
+                </Link>
+              </li>
+              <li className={`side-nav-item ${location.pathname.includes('ranks') ? 'active' : ''}`}>
+                <Link to="/dashboard/ranks" className="side-nav-link">
                   <span className="menu-icon"><i className="ti ti-wallet" /></span>
-                  <span className="menu-text">Finance</span>
-                </a>
+                  <span className="menu-text">Ranks</span>
+                </Link>
               </li>
               <li className="side-nav-item">
                 <a href="#!" className="side-nav-link">

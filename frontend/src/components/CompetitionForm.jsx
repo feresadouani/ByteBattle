@@ -10,7 +10,6 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         timeLimit: 30,
         problemStatement: '',
         language: 'javascript',
-        testCases: [{ input: '', expectedOutput: '' }],
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -68,7 +67,14 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         setError('');
 
         try {
-            const { data } = await axios.post(`${API}/competitions`, formData, {
+            const submitData = {
+                ...formData,
+                timeLimit: Number(formData.timeLimit) || 30,
+                aim: 'Quick Match',
+                starterCode: '',
+                testCases: [],
+            };
+            const { data } = await axios.post(`${API}/competitions`, submitData, {
                 withCredentials: true,
             });
             onSuccess(data);
@@ -85,7 +91,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                 <div className="modal-content" style={{ backgroundColor: '#1a1a2e', color: 'white' }}>
                     <div className="modal-header" style={{ borderBottom: '1px solid #4a4a6e' }}>
                         <h5 className="modal-title">Create New Competition</h5>
-                        <button type="button" className="close text-white" onClick={onClose}>
+                        <button type="button" className="close text-white" onClick={onClose} aria-label="Close">
                             <span>&times;</span>
                         </button>
                     </div>

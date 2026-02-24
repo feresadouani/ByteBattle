@@ -5,6 +5,13 @@ export enum UserRole {
     USER = 'USER',
 }
 
+export interface UserRank {
+    languageId: string;
+    languageName: string;
+    rankId: string;
+    rankName: string;
+}
+
 @Entity()
 export class User {
     @ObjectIdColumn()

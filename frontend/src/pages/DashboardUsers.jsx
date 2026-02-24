@@ -1,6 +1,7 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import UserActionsMenu from '../components/UserActionsMenu';
 import './DashboardUsers.css';
 
 const API = 'http://localhost:3000';
@@ -14,22 +15,21 @@ export default function DashboardUsers() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const { data } = await axios.get(`${API}/user/all`, { withCredentials: true });
-        setUsers(Array.isArray(data) ? data : []);
-      } catch (err) {
-        setError(err.response?.data?.message || 'Impossible de charger les utilisateurs');
-        setUsers([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchUsers();
+  const fetchUsers = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    setError(null);
+    try {
+      const { data } = await axios.get(`${API}/user/all`, { withCredentials: true });
+      setUsers(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Impossible de charger les utilisateurs');
+      setUsers([]);
+    } finally {
+      if (showLoading) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { fetchUsers(true); }, [fetchUsers]);
 
   useEffect(() => {
     if (loading) return;
@@ -55,6 +55,162 @@ export default function DashboardUsers() {
   const start = (currentPage - 1) * rowsPerPage;
   const paginatedUsers = filteredUsers.slice(start, start + rowsPerPage);
   const activeCount = users.filter((u) => u.active !== false).length;
+
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [changingPasswordUser, setChangingPasswordUser] = useState(null);
+  const [profileForm, setProfileForm] = useState({ firstname: '', lastname: '', email: '' });
+  const [passwordForm, setPasswordForm] = useState({ password: '', confirmPassword: '' });
+  const [submitError, setSubmitError] = useState(null);
+  const [submitLoading, setSubmitLoading] = useState(false);
+
+  // Languages and Ranks for user profile modal
+  const [languages, setLanguages] = useState([]);
+  const [ranks, setRanks] = useState([]);
+  const [loadingLanguages, setLoadingLanguages] = useState(false);
+  const [userRanks, setUserRanks] = useState({});
+
+  const toggleMenu = useCallback((id) => setOpenMenuId((prev) => (prev === id ? null : id)), []);
+  const closeMenu = useCallback(() => setOpenMenuId(null), []);
+
+  const fetchLanguagesAndRanks = useCallback(async () => {
+    try {
+      setLoadingLanguages(true);
+      const [langRes, rankRes] = await Promise.all([
+        axios.get(`${API}/languages`, { withCredentials: true }),
+        axios.get(`${API}/ranks`, { withCredentials: true }),
+      ]);
+      setLanguages(Array.isArray(langRes.data) ? langRes.data : []);
+      setRanks(Array.isArray(rankRes.data) ? rankRes.data : []);
+      setLoadingLanguages(false);
+    } catch (err) {
+      console.error('Error fetching languages/ranks:', err);
+      setLoadingLanguages(false);
+    }
+  }, []);
+
+  const openProfileModal = useCallback(
+    (user) => {
+      closeMenu();
+      setEditingUser(user);
+      setProfileForm({ firstname: user.firstname || '', lastname: user.lastname || '', email: user.email || '' });
+      setSubmitError(null);
+      
+      // Initialize user ranks from existing data
+      const userRanksMap = {};
+      if (user.ranks && Array.isArray(user.ranks)) {
+        user.ranks.forEach((rank) => {
+          userRanksMap[rank.languageId] = rank.rankId;
+        });
+      }
+      setUserRanks(userRanksMap);
+      
+      // Fetch languages and ranks
+      fetchLanguagesAndRanks();
+    },
+    [closeMenu, fetchLanguagesAndRanks]
+  );
+
+  const openPasswordModal = useCallback((user) => {
+    closeMenu();
+    setChangingPasswordUser(user);
+    setPasswordForm({ password: '', confirmPassword: '' });
+    setSubmitError(null);
+  }, [closeMenu]);
+
+  const closeProfileModal = useCallback(() => {
+    setEditingUser(null);
+    setProfileForm({ firstname: '', lastname: '', email: '' });
+    setUserRanks({});
+    setLanguages([]);
+    setRanks([]);
+    setSubmitError(null);
+  }, []);
+
+  const closePasswordModal = useCallback(() => {
+    setChangingPasswordUser(null);
+    setPasswordForm({ password: '', confirmPassword: '' });
+    setSubmitError(null);
+  }, []);
+
+  const handleDisableUser = useCallback(async (user) => {
+    closeMenu();
+    try {
+      await axios.patch(`${API}/user/disable/${user._id}`, {}, { withCredentials: true });
+      await fetchUsers(false);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Erreur lors de la désactivation');
+    }
+  }, [closeMenu, fetchUsers]);
+
+  const handleEnableUser = useCallback(async (user) => {
+    closeMenu();
+    try {
+      await axios.patch(`${API}/user/enable/${user._id}`, {}, { withCredentials: true });
+      await fetchUsers(false);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Erreur lors de l\'activation');
+    }
+  }, [closeMenu, fetchUsers]);
+
+  const handleProfileSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setSubmitLoading(true);
+    setSubmitError(null);
+    try {
+      // Update profile information
+      await axios.patch(`${API}/user/update/${editingUser._id}`, {
+        firstname: profileForm.firstname.trim(),
+        lastname: profileForm.lastname.trim(),
+        email: profileForm.email.trim(),
+      }, { withCredentials: true });
+
+      // Update user ranks
+      for (const [languageId, rankId] of Object.entries(userRanks)) {
+        if (rankId) {
+          await axios.post(
+            `${API}/user/${editingUser._id}/ranks`,
+            { languageId, rankId },
+            { withCredentials: true }
+          );
+        }
+      }
+
+      await fetchUsers(false);
+      closeProfileModal();
+    } catch (err) {
+      setSubmitError(err.response?.data?.message || 'Erreur lors de la mise à jour');
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!changingPasswordUser) return;
+    if (passwordForm.password !== passwordForm.confirmPassword) {
+      setSubmitError('Les mots de passe ne correspondent pas');
+      return;
+    }
+    if (passwordForm.password.length < 6) {
+      setSubmitError('Le mot de passe doit contenir au moins 6 caractères');
+      return;
+    }
+    setSubmitLoading(true);
+    setSubmitError(null);
+    try {
+      await axios.patch(`${API}/user/updatepassword/${changingPasswordUser._id}`, {
+        newPassword: passwordForm.password,
+      }, { withCredentials: true });
+      await fetchUsers(false);
+      closePasswordModal();
+    } catch (err) {
+      setSubmitError(err.response?.data?.message || 'Erreur lors du changement de mot de passe');
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
 
   return (
     <div className="content-page">
@@ -256,38 +412,17 @@ export default function DashboardUsers() {
                               </h5>
                             </td>
                             <td>
-                              <div className="dropdown users-table-dropdown">
-                                <button
-                                  type="button"
-                                  className="users-table-dropdown__trigger"
-                                  data-bs-toggle="dropdown"
-                                  data-bs-boundary="viewport"
-                                  aria-expanded="false"
-                                  aria-haspopup="true"
-                                >
-                                  <i className="ti ti-dots-vertical" />
-                                </button>
-                                <ul className="dropdown-menu dropdown-menu-end">
-                                  <li>
-                                    <button type="button" className="dropdown-item" data-action="edit">
-                                      <i className="ti ti-edit users-table-dropdown__icon" />
-                                      Modifier
-                                    </button>
-                                  </li>
-                                  <li>
-                                    <button type="button" className="dropdown-item" data-action="password">
-                                      <i className="ti ti-lock users-table-dropdown__icon" />
-                                      Changer mot de passe
-                                    </button>
-                                  </li>
-                                  <li>
-                                    <button type="button" className="dropdown-item dropdown-item--danger" data-action="archive">
-                                      <i className="ti ti-archive users-table-dropdown__icon" />
-                                      Archiver
-                                    </button>
-                                  </li>
-                                </ul>
-                              </div>
+                              <UserActionsMenu
+                                userId={u._id}
+                                isOpen={openMenuId === u._id}
+                                onToggle={toggleMenu}
+                                onClose={closeMenu}
+                                onEditProfile={() => openProfileModal(u)}
+                                onEditPassword={() => openPasswordModal(u)}
+                                isActive={u.active}
+                                onEnable={() => handleEnableUser(u)}
+                                onDisable={() => handleDisableUser(u)}
+                              />
                             </td>
                           </tr>
                         ))
@@ -361,6 +496,177 @@ export default function DashboardUsers() {
           </div>
         </div>
       </div>
+
+      {/* Modal Modifier profil */}
+      {editingUser && (
+        <div className="user-form-modal-overlay" onClick={closeProfileModal}>
+          <div className="user-form-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="user-form-modal__header">
+              <h5 className="user-form-modal__title">Modifier le profil</h5>
+              <button type="button" className="user-form-modal__close" onClick={closeProfileModal} aria-label="Fermer">
+                <i className="ti ti-x" />
+              </button>
+            </div>
+            <form onSubmit={handleProfileSubmit} className="user-form-modal__body">
+              {submitError && (
+                <div className="user-form-modal__error">
+                  <i className="ti ti-alert-circle me-2" />
+                  {submitError}
+                </div>
+              )}
+              <div className="mb-3">
+                <label className="form-label">Prénom</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={profileForm.firstname}
+                  onChange={(e) => setProfileForm((f) => ({ ...f, firstname: e.target.value }))}
+                  required
+                />
+              </div>
+              <div className="mb-3">
+                <label className="form-label">Nom</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={profileForm.lastname}
+                  onChange={(e) => setProfileForm((f) => ({ ...f, lastname: e.target.value }))}
+                  required
+                />
+              </div>
+              <div className="mb-4">
+                <label className="form-label">Email</label>
+                <input
+                  type="email"
+                  className="form-control"
+                  value={profileForm.email}
+                  onChange={(e) => setProfileForm((f) => ({ ...f, email: e.target.value }))}
+                  required
+                />
+              </div>
+
+              {/* Ranks Section */}
+              <div className="mb-4">
+                <h6 className="form-label">Rangs par Langage</h6>
+                {loadingLanguages ? (
+                  <div className="text-center py-3">
+                    <div className="spinner-border spinner-border-sm text-primary" role="status">
+                      <span className="visually-hidden">Loading...</span>
+                    </div>
+                  </div>
+                ) : languages.length === 0 ? (
+                  <p className="text-muted mb-0">Aucun langage disponible</p>
+                ) : (
+                  <div className="row g-3">
+                    {languages.map((lang) => (
+                      <div key={lang._id} className="col-12">
+                        <div className="row align-items-end gap-2">
+                          <div className="col-auto">
+                            <label className="form-label mb-2">{lang.displayName || lang.name}</label>
+                          </div>
+                          <div className="col-auto flex-grow-1">
+                            <select
+                              className="form-select form-select-sm"
+                              value={userRanks[lang._id] || ''}
+                              onChange={(e) =>
+                                setUserRanks((prev) => ({
+                                  ...prev,
+                                  [lang._id]: e.target.value,
+                                }))
+                              }
+                            >
+                              <option value="">-- Sélectionner un rang --</option>
+                              {ranks.map((rank) => (
+                                <option key={rank._id} value={rank._id}>
+                                  {rank.name_rank}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="user-form-modal__footer">
+                <button type="button" className="btn btn-light" onClick={closeProfileModal}>
+                  Annuler
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submitLoading}>
+                  {submitLoading ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                      Enregistrement...
+                    </>
+                  ) : (
+                    'Enregistrer'
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Changer mot de passe */}
+      {changingPasswordUser && (
+        <div className="user-form-modal-overlay" onClick={closePasswordModal}>
+          <div className="user-form-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="user-form-modal__header">
+              <h5 className="user-form-modal__title">Changer le mot de passe</h5>
+              <button type="button" className="user-form-modal__close" onClick={closePasswordModal} aria-label="Fermer">
+                <i className="ti ti-x" />
+              </button>
+            </div>
+            <form onSubmit={handlePasswordSubmit} className="user-form-modal__body">
+              {submitError && (
+                <div className="user-form-modal__error">
+                  <i className="ti ti-alert-circle me-2" />
+                  {submitError}
+                </div>
+              )}
+              <div className="mb-3">
+                <label className="form-label">Nouveau mot de passe</label>
+                <input
+                  type="password"
+                  className="form-control"
+                  value={passwordForm.password}
+                  onChange={(e) => setPasswordForm((f) => ({ ...f, password: e.target.value }))}
+                  placeholder="Minimum 6 caractères"
+                  required
+                />
+              </div>
+              <div className="mb-4">
+                <label className="form-label">Confirmer le mot de passe</label>
+                <input
+                  type="password"
+                  className="form-control"
+                  value={passwordForm.confirmPassword}
+                  onChange={(e) => setPasswordForm((f) => ({ ...f, confirmPassword: e.target.value }))}
+                  placeholder="Confirmer le mot de passe"
+                  required
+                />
+              </div>
+              <div className="user-form-modal__footer">
+                <button type="button" className="btn btn-light" onClick={closePasswordModal}>
+                  Annuler
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submitLoading}>
+                  {submitLoading ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                      Enregistrement...
+                    </>
+                  ) : (
+                    'Enregistrer'
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <footer className="footer">
         <div className="container-fluid">

@@ -62,6 +62,12 @@ export class Competition {
     language: string;
 
     @Column({ nullable: true })
+    aim?: string; // What the competition is about, e.g., "Learn tables", "Learn loops"
+
+    @Column({ nullable: true, type: 'text' })
+    starterCode?: string; // Initial code template, e.g., "main{ ... }"
+
+    @Column({ nullable: true })
     winnerId?: string;
 
     @Column({ nullable: true })

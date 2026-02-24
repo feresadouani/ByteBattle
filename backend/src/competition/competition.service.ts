@@ -61,8 +61,10 @@ export class CompetitionService {
         competition.difficulty = createDto.difficulty;
         competition.timeLimit = createDto.timeLimit;
         competition.problemStatement = createDto.problemStatement;
-        competition.testCases = createDto.testCases;
+        competition.testCases = createDto.testCases || [];
         competition.language = createDto.language;
+        competition.aim = createDto.aim;
+        competition.starterCode = createDto.starterCode;
         competition.scores = [];
         competition.createdAt = new Date();
 
@@ -295,6 +297,15 @@ export class CompetitionService {
         });
     }
 
+    /**
+     * Get all competitions - Admin only
+     */
+    async getAllCompetitions(): Promise<Competition[]> {
+        return this.competitionRepository.find({
+            order: { createdAt: 'DESC' },
+        });
+    }
+
     // Legacy methods for backward compatibility
     async createLobby(hostId: string): Promise<Competition> {
         return this.createCompetition(hostId, {
@@ -304,6 +315,7 @@ export class CompetitionService {
             problemStatement: 'Default problem',
             testCases: [],
             language: 'javascript',
+            aim: 'Quick Match',
         });
     }
 
