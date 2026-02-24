@@ -37,4 +37,7 @@ export class User {
 
     @Column({ type: 'json', nullable: true, default: null })
     ranks?: UserRank[] | null;
+
+    @Column({ default: '/public/img/default_user_icon.png' })
+    profilePicture: string;
 }

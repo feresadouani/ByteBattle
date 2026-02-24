@@ -118,8 +118,17 @@ export default function Header() {
                       data-toggle="dropdown"
                       aria-haspopup="true"
                       aria-expanded="false"
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                     >
-                      {initials || user.email}
+                      <img
+                        src={user?.profilePicture ? `http://localhost:3000${user.profilePicture}` : 'http://localhost:3000/public/img/default_user_icon.png'}
+                        alt="Profile"
+                        style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }}
+                        onError={(e) => {
+                          e.target.src = 'http://localhost:3000/public/img/default_user_icon.png';
+                        }}
+                      />
+                      <span>{initials || user.email}</span>
                     </button>
                     <div className="dropdown-menu dropdown-menu-right">
                       <div className="dropdown-item-text fw-bold">{displayName || user.email}</div>

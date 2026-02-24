@@ -361,9 +361,26 @@ export default function Leaderboard() {
                             padding: '16px',
                             fontWeight: '500',
                             color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px',
                           }}>
-                            {index === 0 && <span style={{ color: '#FFD700', marginRight: '8px' }}>👑</span>}
-                            {displayUserName(user)}
+                            {index === 0 && <span style={{ color: '#FFD700', marginRight: '0px', fontSize: '16px' }}>👑</span>}
+                            <img
+                              src={user?.profilePicture ? `${API}${user.profilePicture}` : `${API}/public/img/default_user_icon.png`}
+                              alt="Profile"
+                              style={{
+                                width: '40px',
+                                height: '40px',
+                                borderRadius: '50%',
+                                objectFit: 'cover',
+                                border: '2px solid #4a4a6e',
+                              }}
+                              onError={(e) => {
+                                e.target.src = `${API}/public/img/default_user_icon.png`;
+                              }}
+                            />
+                            <span>{displayUserName(user)}</span>
                           </td>
                           {languages.map((lang) => {
                             const userRank = getRankForUserLanguage(user, lang._id);

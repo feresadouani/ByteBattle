@@ -6,6 +6,9 @@ import { User, UserRank } from './User.entity';
 import { Language } from '../language/language.entity';
 import { Rank } from '../rank/rank.entity';
 import * as bcrypt from 'bcrypt';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as multer from 'multer';
 
 @Injectable()
 export class UserService {
@@ -93,6 +96,55 @@ export class UserService {
       await this.userRepository.save(user);
       return { message: "Profil mis à jour avec succès" };
     } catch (error) {
+      throw new InternalServerErrorException("Erreur lors de la mise à jour du profil");
+    }
+  }
+
+  async updateProfileWithPicture(id: string, profile: Partial<User>, file?: multer.File) {
+    try {
+      const user = await this.findById(id);
+      if (!user) {
+        throw new NotFoundException("Utilisateur non trouvé");
+      }
+
+      // Handle file upload if provided
+      if (file) {
+        try {
+          // Create public/img directory if it doesn't exist
+          const imgDir = path.join(__dirname, '..', '..', 'public', 'img');
+          if (!fs.existsSync(imgDir)) {
+            fs.mkdirSync(imgDir, { recursive: true });
+          }
+
+          // Generate unique filename
+          const timestamp = Date.now();
+          const filename = `${timestamp}-${file.originalname}`;
+          const filepath = path.join(imgDir, filename);
+
+          // Save file
+          fs.writeFileSync(filepath, file.buffer);
+
+          // Update profile with new picture path
+          profile.profilePicture = `/public/img/${filename}`;
+        } catch (fileError) {
+          console.error('File upload error:', fileError);
+          throw new InternalServerErrorException("Erreur lors du téléchargement de l'image");
+        }
+      }
+
+      // Update user with profile data
+      Object.assign(user, profile);
+      const updatedUser = await this.userRepository.save(user);
+
+      return {
+        message: "Profil mis à jour avec succès",
+        user: updatedUser,
+      };
+    } catch (error) {
+      console.error('Profile update error:', error);
+      if (error instanceof NotFoundException || error instanceof InternalServerErrorException) {
+        throw error;
+      }
       throw new InternalServerErrorException("Erreur lors de la mise à jour du profil");
     }
   }
