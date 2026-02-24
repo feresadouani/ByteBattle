@@ -39,6 +39,7 @@ export class AuthController {
     return this.authService.logout(res);
   }
 
+  @Public()
   @Post('password-change/initiate')
   async initiatePasswordChange(
     @Req() req: Request & { user?: { sub?: string; email?: string } },

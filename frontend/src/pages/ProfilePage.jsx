@@ -73,9 +73,9 @@ export default function ProfilePage() {
         { withCredentials: true }
       );
       await refetch();
-      setProfileSuccess('Profil mis à jour avec succès.');
+      setProfileSuccess('Profile updated successfully.');
     } catch (err) {
-      setProfileError(err.response?.data?.message || 'Erreur lors de la mise à jour du profil.');
+      setProfileError(err.response?.data?.message || 'Error updating profile.');
     } finally {
       setProfileLoading(false);
     }
@@ -84,7 +84,7 @@ export default function ProfilePage() {
   const handleRequestVerificationCode = async (e) => {
     e.preventDefault();
     if (!passwordForm.email) {
-      setPasswordError('Veuillez entrer votre adresse email.');
+      setPasswordError('Please enter your email address.');
       return;
     }
     setPasswordLoading(true);
@@ -96,13 +96,13 @@ export default function ProfilePage() {
         { email: passwordForm.email },
         { withCredentials: true }
       );
-      setPasswordSuccess('Code de vérification envoyé à votre adresse email.');
+      setPasswordSuccess('Verification code sent to your email address.');
       setVerificationSent(true);
       setPasswordStep(2);
       setVerificationCountdown(300); // 5 minutes countdown
     } catch (err) {
       setPasswordError(
-        err.response?.data?.message || 'Erreur lors de l\'envoi du code de vérification.'
+        err.response?.data?.message || 'Error sending verification code.'
       );
     } finally {
       setPasswordLoading(false);
@@ -116,7 +116,7 @@ export default function ProfilePage() {
     // Validate and verify code in step 2
     if (passwordStep === 2) {
       if (!passwordForm.verificationCode) {
-        setPasswordError('Veuillez entrer le code de vérification.');
+        setPasswordError('Please enter the verification code.');
         return;
       }
       
@@ -137,11 +137,11 @@ export default function ProfilePage() {
         );
         
         // Code is correct, move to password change step
-        setPasswordSuccess('Code de vérification correct! Entrez votre nouveau mot de passe.');
+        setPasswordSuccess('Verification code is correct! Enter your new password.');
         setPasswordStep(3);
         setPasswordError(null);
       } catch (err) {
-        setPasswordError(err.response?.data?.message || 'Code de vérification invalide ou expiré.');
+        setPasswordError(err.response?.data?.message || 'Invalid or expired verification code.');
       } finally {
         setPasswordLoading(false);
       }
@@ -151,11 +151,11 @@ export default function ProfilePage() {
     // Validate and change password in step 3
     if (passwordStep === 3) {
       if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-        setPasswordError('Les mots de passe ne correspondent pas.');
+        setPasswordError('Passwords do not match.');
         return;
       }
       if (passwordForm.newPassword.length < 6) {
-        setPasswordError('Le mot de passe doit contenir au moins 6 caractères.');
+        setPasswordError('Password must be at least 6 characters.');
         return;
       }
 
@@ -182,12 +182,12 @@ export default function ProfilePage() {
         });
         setPasswordStep(1);
         setVerificationSent(false);
-        setPasswordSuccess('Mot de passe modifié avec succès.');
+        setPasswordSuccess('Password changed successfully.');
         setTimeout(() => {
           setPasswordSuccess(null);
         }, 5000);
       } catch (err) {
-        setPasswordError(err.response?.data?.message || 'Erreur lors du changement de mot de passe.');
+        setPasswordError(err.response?.data?.message || 'Error changing password.');
       } finally {
         setPasswordLoading(false);
       }
@@ -226,7 +226,7 @@ export default function ProfilePage() {
           <div className="container">
             <div className="row justify-content-center">
               <div className="col-lg-6 text-center py-5">
-                <p className="auth_subtitle">Chargement...</p>
+                <p className="auth_subtitle">Loading...</p>
               </div>
             </div>
           </div>
@@ -243,12 +243,12 @@ export default function ProfilePage() {
         <div className="container">
           <div className="row justify-content-center">
             <div className="col-lg-6 col-md-8">
-              <h2 className="auth_title">Mon profil</h2>
-              <p className="auth_subtitle">Modifiez vos informations personnelles</p>
+              <h2 className="auth_title">My Profile</h2>
+              <p className="auth_subtitle">Edit your personal information</p>
 
               {/* Formulaire profil */}
               <div className="auth_card profile_card">
-                <h3 className="profile_section_title">Informations personnelles</h3>
+                <h3 className="profile_section_title">Personal Information</h3>
                 <form className="form-contact auth_form" onSubmit={handleProfileSubmit}>
                   {profileError && (
                     <div className="profile_message profile_message--error">
@@ -263,7 +263,7 @@ export default function ProfilePage() {
                     </div>
                   )}
                   <div className="form-group">
-                    <label htmlFor="profile-firstname">Prénom</label>
+                    <label htmlFor="profile-firstname">First Name</label>
                     <input
                       type="text"
                       id="profile-firstname"
@@ -274,7 +274,7 @@ export default function ProfilePage() {
                     />
                   </div>
                   <div className="form-group">
-                    <label htmlFor="profile-lastname">Nom</label>
+                    <label htmlFor="profile-lastname">Last Name</label>
                     <input
                       type="text"
                       id="profile-lastname"
@@ -296,14 +296,14 @@ export default function ProfilePage() {
                     />
                   </div>
                   <button type="submit" className="btn_1 auth_btn" disabled={profileLoading}>
-                    {profileLoading ? 'Enregistrement...' : 'Enregistrer le profil'}
+                    {profileLoading ? 'Saving...' : 'Save Profile'}
                   </button>
                 </form>
               </div>
 
               {/* Formulaire mot de passe - Nouvelle version avec vérification */}
               <div className="auth_card profile_card mt-4">
-                <h3 className="profile_section_title">Changer le mot de passe</h3>
+                <h3 className="profile_section_title">Change Password</h3>
                 <form className="form-contact auth_form" onSubmit={handlePasswordSubmit}>
                   {passwordError && (
                     <div className="profile_message profile_message--error">
@@ -322,18 +322,18 @@ export default function ProfilePage() {
                   {passwordStep === 1 && (
                     <>
                       <div className="form-group">
-                        <label htmlFor="password-email">Adresse email</label>
+                        <label htmlFor="password-email">Email Address</label>
                         <input
                           type="email"
                           id="password-email"
                           className="form-control"
-                          placeholder="Votre adresse email"
+                          placeholder="Your email address"
                           value={passwordForm.email}
                           onChange={(e) => setPasswordForm((f) => ({ ...f, email: e.target.value }))}
                           required
                         />
                         <small className="form-text text-muted d-block mt-2">
-                          Un code de vérification sera envoyé à cet email.
+                          A verification code will be sent to this email.
                         </small>
                       </div>
                       <button
@@ -342,7 +342,7 @@ export default function ProfilePage() {
                         disabled={passwordLoading}
                         onClick={handleRequestVerificationCode}
                       >
-                        {passwordLoading ? 'Envoi...' : 'Envoyer le code de vérification'}
+                        {passwordLoading ? 'Sending...' : 'Send Verification Code'}
                       </button>
                     </>
                   )}
@@ -351,12 +351,12 @@ export default function ProfilePage() {
                   {passwordStep === 2 && (
                     <>
                       <div className="form-group">
-                        <label htmlFor="password-code">Code de vérification</label>
+                        <label htmlFor="password-code">Verification Code</label>
                         <input
                           type="text"
                           id="password-code"
                           className="form-control"
-                          placeholder="Ex: ABC123"
+                          placeholder="E.g. ABC123"
                           value={passwordForm.verificationCode}
                           onChange={(e) =>
                             setPasswordForm((f) => ({
@@ -367,7 +367,7 @@ export default function ProfilePage() {
                           required
                         />
                         <small className="form-text text-muted d-block mt-2">
-                          Veuillez entrer le code reçu par email. Le code expire dans 10 minutes.
+                          Please enter the code received by email. The code expires in 10 minutes.
                         </small>
                       </div>
                       <div className="form-group">
@@ -376,7 +376,7 @@ export default function ProfilePage() {
                           className="btn_1 auth_btn"
                           disabled={passwordLoading}
                         >
-                          {passwordLoading ? 'Vérification...' : 'Continuer'}
+                          {passwordLoading ? 'Verifying...' : 'Continue'}
                         </button>
                         <button
                           type="button"
@@ -384,12 +384,12 @@ export default function ProfilePage() {
                           onClick={handleBackToEmailStep}
                           style={{ marginLeft: '10px' }}
                         >
-                          Retour
+                          Back
                         </button>
                       </div>
                       {verificationCountdown > 0 && (
                         <small className="form-text text-muted d-block">
-                          Code expire dans: {Math.floor(verificationCountdown / 60)}:{String(verificationCountdown % 60).padStart(2, '0')}
+                          Code expires in: {Math.floor(verificationCountdown / 60)}:{String(verificationCountdown % 60).padStart(2, '0')}
                         </small>
                       )}
                     </>
@@ -399,12 +399,12 @@ export default function ProfilePage() {
                   {passwordStep === 3 && (
                     <>
                       <div className="form-group">
-                        <label htmlFor="password-new">Nouveau mot de passe</label>
+                        <label htmlFor="password-new">New Password</label>
                         <input
                           type="password"
                           id="password-new"
                           className="form-control"
-                          placeholder="Minimum 6 caractères"
+                          placeholder="Minimum 6 characters"
                           value={passwordForm.newPassword}
                           onChange={(e) =>
                             setPasswordForm((f) => ({ ...f, newPassword: e.target.value }))
@@ -413,12 +413,12 @@ export default function ProfilePage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label htmlFor="password-confirm">Confirmer le mot de passe</label>
+                        <label htmlFor="password-confirm">Confirm Password</label>
                         <input
                           type="password"
                           id="password-confirm"
                           className="form-control"
-                          placeholder="Confirmer le mot de passe"
+                          placeholder="Confirm password"
                           value={passwordForm.confirmPassword}
                           onChange={(e) =>
                             setPasswordForm((f) => ({ ...f, confirmPassword: e.target.value }))
@@ -428,7 +428,7 @@ export default function ProfilePage() {
                       </div>
                       <div className="form-group">
                         <button type="submit" className="btn_1 auth_btn" disabled={passwordLoading}>
-                          {passwordLoading ? 'Enregistrement...' : 'Changer le mot de passe'}
+                          {passwordLoading ? 'Saving...' : 'Change Password'}
                         </button>
                         <button
                           type="button"
@@ -436,7 +436,7 @@ export default function ProfilePage() {
                           onClick={handleBackToCodeStep}
                           style={{ marginLeft: '10px' }}
                         >
-                          Retour
+                          Back
                         </button>
                       </div>
                     </>
@@ -445,7 +445,7 @@ export default function ProfilePage() {
               </div>
 
               <p className="auth_footer_text mt-4">
-                <Link to="/">Retour à l'accueil</Link>
+                <Link to="/">Back to Home</Link>
               </p>
             </div>
           </div>
