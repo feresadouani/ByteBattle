@@ -38,7 +38,7 @@
   font-family: 'Poppins', sans-serif;
   font-size: 27px;
   font-weight: 600;
-  color: black;
+  color: #ffffff;
   margin-bottom: 8px;
   text-align: center;
   text-transform: capitalize;
@@ -46,7 +46,7 @@
 
 .auth_subtitle {
   font-size: 14px;
-  color: #666666;
+  color: #ffffff;
   margin-bottom: 28px;
   text-align: center;
 }
