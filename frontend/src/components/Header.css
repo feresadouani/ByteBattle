@@ -58,3 +58,20 @@
     max-height: 38px;
   }
 }
+
+/* Dropdown icon spacing and alignment */
+.dropdown-menu .dropdown-item,
+.dropdown-menu .dropdown-item-text {
+  display: flex;
+  align-items: center;
+}
+.dropdown-menu .icon {
+  margin-right: 8px;
+  min-width: 18px;
+  text-align: center;
+  opacity: 0.95;
+}
+/* Ensure the top name in dropdown is white for readability */
+.dropdown-menu .dropdown-item-text.fw-bold {
+  color: #ffffff;
+}

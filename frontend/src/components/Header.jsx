@@ -125,13 +125,13 @@ export default function Header() {
                     <div className="dropdown-menu dropdown-menu-right">
                       <div className="dropdown-item-text fw-bold">{displayName || user.email}</div>
                       <div className="dropdown-divider" />
-                      <Link className="dropdown-item" to="/profile">My Profile</Link>
+                      <Link className="dropdown-item" to="/profile"><i className="fas fa-user-circle icon" />My Profile</Link>
                       {user.role === 'ADMIN' && (
-                        <Link className="dropdown-item" to="/dashboard">Dashboard</Link>
+                        <Link className="dropdown-item" to="/dashboard"><i className="fas fa-tachometer-alt icon" />Dashboard</Link>
                       )}
                       <div className="dropdown-divider" />
                       <button type="button" className="dropdown-item" onClick={handleLogout}>
-                        Logout
+                        <i className="fas fa-sign-out-alt icon" />Logout
                       </button>
                     </div>
                   </div>
