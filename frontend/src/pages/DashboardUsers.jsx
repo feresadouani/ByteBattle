@@ -64,15 +64,52 @@ export default function DashboardUsers() {
   const [submitError, setSubmitError] = useState(null);
   const [submitLoading, setSubmitLoading] = useState(false);
 
+  // Languages and Ranks for user profile modal
+  const [languages, setLanguages] = useState([]);
+  const [ranks, setRanks] = useState([]);
+  const [loadingLanguages, setLoadingLanguages] = useState(false);
+  const [userRanks, setUserRanks] = useState({});
+
   const toggleMenu = useCallback((id) => setOpenMenuId((prev) => (prev === id ? null : id)), []);
   const closeMenu = useCallback(() => setOpenMenuId(null), []);
 
-  const openProfileModal = useCallback((user) => {
-    closeMenu();
-    setEditingUser(user);
-    setProfileForm({ firstname: user.firstname || '', lastname: user.lastname || '', email: user.email || '' });
-    setSubmitError(null);
-  }, [closeMenu]);
+  const fetchLanguagesAndRanks = useCallback(async () => {
+    try {
+      setLoadingLanguages(true);
+      const [langRes, rankRes] = await Promise.all([
+        axios.get(`${API}/languages`, { withCredentials: true }),
+        axios.get(`${API}/ranks`, { withCredentials: true }),
+      ]);
+      setLanguages(Array.isArray(langRes.data) ? langRes.data : []);
+      setRanks(Array.isArray(rankRes.data) ? rankRes.data : []);
+      setLoadingLanguages(false);
+    } catch (err) {
+      console.error('Error fetching languages/ranks:', err);
+      setLoadingLanguages(false);
+    }
+  }, []);
+
+  const openProfileModal = useCallback(
+    (user) => {
+      closeMenu();
+      setEditingUser(user);
+      setProfileForm({ firstname: user.firstname || '', lastname: user.lastname || '', email: user.email || '' });
+      setSubmitError(null);
+      
+      // Initialize user ranks from existing data
+      const userRanksMap = {};
+      if (user.ranks && Array.isArray(user.ranks)) {
+        user.ranks.forEach((rank) => {
+          userRanksMap[rank.languageId] = rank.rankId;
+        });
+      }
+      setUserRanks(userRanksMap);
+      
+      // Fetch languages and ranks
+      fetchLanguagesAndRanks();
+    },
+    [closeMenu, fetchLanguagesAndRanks]
+  );
 
   const openPasswordModal = useCallback((user) => {
     closeMenu();
@@ -83,6 +120,10 @@ export default function DashboardUsers() {
 
   const closeProfileModal = useCallback(() => {
     setEditingUser(null);
+    setProfileForm({ firstname: '', lastname: '', email: '' });
+    setUserRanks({});
+    setLanguages([]);
+    setRanks([]);
     setSubmitError(null);
   }, []);
 
@@ -118,11 +159,24 @@ export default function DashboardUsers() {
     setSubmitLoading(true);
     setSubmitError(null);
     try {
+      // Update profile information
       await axios.patch(`${API}/user/update/${editingUser._id}`, {
         firstname: profileForm.firstname.trim(),
         lastname: profileForm.lastname.trim(),
         email: profileForm.email.trim(),
       }, { withCredentials: true });
+
+      // Update user ranks
+      for (const [languageId, rankId] of Object.entries(userRanks)) {
+        if (rankId) {
+          await axios.post(
+            `${API}/user/${editingUser._id}/ranks`,
+            { languageId, rankId },
+            { withCredentials: true }
+          );
+        }
+      }
+
       await fetchUsers(false);
       closeProfileModal();
     } catch (err) {
@@ -489,6 +543,51 @@ export default function DashboardUsers() {
                   onChange={(e) => setProfileForm((f) => ({ ...f, email: e.target.value }))}
                   required
                 />
+              </div>
+
+              {/* Ranks Section */}
+              <div className="mb-4">
+                <h6 className="form-label">Rangs par Langage</h6>
+                {loadingLanguages ? (
+                  <div className="text-center py-3">
+                    <div className="spinner-border spinner-border-sm text-primary" role="status">
+                      <span className="visually-hidden">Loading...</span>
+                    </div>
+                  </div>
+                ) : languages.length === 0 ? (
+                  <p className="text-muted mb-0">Aucun langage disponible</p>
+                ) : (
+                  <div className="row g-3">
+                    {languages.map((lang) => (
+                      <div key={lang._id} className="col-12">
+                        <div className="row align-items-end gap-2">
+                          <div className="col-auto">
+                            <label className="form-label mb-2">{lang.displayName || lang.name}</label>
+                          </div>
+                          <div className="col-auto flex-grow-1">
+                            <select
+                              className="form-select form-select-sm"
+                              value={userRanks[lang._id] || ''}
+                              onChange={(e) =>
+                                setUserRanks((prev) => ({
+                                  ...prev,
+                                  [lang._id]: e.target.value,
+                                }))
+                              }
+                            >
+                              <option value="">-- Sélectionner un rang --</option>
+                              {ranks.map((rank) => (
+                                <option key={rank._id} value={rank._id}>
+                                  {rank.name_rank}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="user-form-modal__footer">
                 <button type="button" className="btn btn-light" onClick={closeProfileModal}>
