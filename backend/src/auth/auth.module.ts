@@ -1,7 +1,12 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { EmailService } from './email.service';
+import { PasswordResetService } from './password-reset.service';
+import { PasswordResetToken } from './password-reset-token.entity';
+import { PasswordChangeRateLimitMiddleware, VerificationCodeRateLimitMiddleware } from './rate-limit.middleware';
 import { UserModule } from '../user/user.module';
 
 function parseExpiresIn(value: string): number {
@@ -17,12 +22,26 @@ function parseExpiresIn(value: string): number {
   imports: [
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'default-secret-change-in-production',
-      signOptions: { expiresIn: parseExpiresIn(process.env.JWT_EXPIRESIN ?? '1d') },
+      signOptions: process.env.JWT_EXPIRESIN 
+        ? { expiresIn: parseExpiresIn(process.env.JWT_EXPIRESIN) }
+        : {},
     }),
     UserModule,
+    TypeOrmModule.forFeature([PasswordResetToken]),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, EmailService, PasswordResetService],
   exports: [JwtModule],
 })
-export class AuthModule {}
+export class AuthModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    // Re-enable rate limiting
+    consumer
+      .apply(PasswordChangeRateLimitMiddleware)
+      .forRoutes('auth/password-change/initiate');
+
+    consumer
+      .apply(VerificationCodeRateLimitMiddleware)
+      .forRoutes('auth/password-change/verify-code');
+  }
+}
