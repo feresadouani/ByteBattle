@@ -10,13 +10,32 @@ import { API_BASE_URL } from '../config/api';
 
 const API = API_BASE_URL;
 
+// Floating code particles config
+const PARTICLES = [
+    { symbol: '</>', left: '7%', duration: '20s', delay: '0s', size: 13 },
+    { symbol: '{}', left: '18%', duration: '26s', delay: '4s', size: 11 },
+    { symbol: '=>', left: '32%', duration: '18s', delay: '8s', size: 15 },
+    { symbol: '01', left: '48%', duration: '30s', delay: '1s', size: 10 },
+    { symbol: '();', left: '61%', duration: '22s', delay: '6s', size: 12 },
+    { symbol: '[]', left: '74%', duration: '24s', delay: '10s', size: 11 },
+    { symbol: '&&', left: '87%', duration: '19s', delay: '3s', size: 13 },
+    { symbol: '::', left: '43%', duration: '23s', delay: '13s', size: 12 },
+    { symbol: '??', left: '93%', duration: '17s', delay: '5s', size: 10 },
+];
+
+// Ring circumference for SVG countdown
+const RING_R = 30;
+const RING_CIRC = 2 * Math.PI * RING_R; // ≈188.5
+
+const DEFAULT_LANGUAGES = [
+    'JavaScript', 'Python', 'Java', 'C++', 'C#', 'Go', 'Rust', 'TypeScript', 'Ruby', 'PHP',
+];
+
 export default function QueueModePage() {
     const { user } = useAuth();
     const navigate = useNavigate();
 
     const [challenges, setChallenges] = useState([]);
-    const [loading, setLoading] = useState(true);
-
     const [difficultyFilter, setDifficultyFilter] = useState('ALL');
     const [languageFilter, setLanguageFilter] = useState('ALL');
 
@@ -24,276 +43,226 @@ export default function QueueModePage() {
     const [searching, setSearching] = useState(false);
     const [matched, setMatched] = useState(false);
     const [opponent, setOpponent] = useState(null);
-    const [queueSessionId, setQueueSessionId] = useState(null); // Track current queue session to ignore stale offers
-    
-    // Initialize clientId immediately (not lazy) so it's stable
-    const [clientId] = useState(() => `c_${Date.now()}_${Math.floor(Math.random()*100000)}`);
+
+    const [elapsed, setElapsed] = useState(0); // seconds in queue
+
+    // 1v1 match animation state
+    const [matchAnim, setMatchAnim] = useState(null); // { myName, oppName }
+
+    const [queueSessionId, setQueueSessionId] = useState(null);
+    const [clientId] = useState(() => `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`);
     const bcRef = useRef(null);
     const socketRef = useRef(null);
     const stateRef = useRef({ inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: null });
-    const [offerModal, setOfferModal] = useState(null); // { offerId, opponent, countdown }
-    const acceptancesRef = useRef({});
-    const validOfferIdsRef = useRef(new Set()); // Track which offerIds are valid for current queue session
 
-    // Update state ref whenever these change so the broadcast listener reads the latest values
+    const [offerModal, setOfferModal] = useState(null);
+    const acceptancesRef = useRef({});
+    const validOfferIdsRef = useRef(new Set());
+    const offerTimerRef = useRef(null); // tracks the active countdown interval
+
+    // ── Elapsed timer while in queue ──────────────────────────────
     useEffect(() => {
-        // Setup socket.io connection as a server fallback for cross-device/tab matching
+        if (!inQueue) { setElapsed(0); return; }
+        const t = setInterval(() => setElapsed(s => s + 1), 1000);
+        return () => clearInterval(t);
+    }, [inQueue]);
+
+    const fmtElapsed = (s) => {
+        const m = Math.floor(s / 60);
+        const sec = s % 60;
+        return `${m}:${sec.toString().padStart(2, '0')}`;
+    };
+
+    // ── Socket setup ──────────────────────────────────────────────
+    useEffect(() => {
         try {
-            const socket = io(`${API_BASE_URL}/match`, { query: { clientId, userId: user?.id, name: user?.firstname || user?.email } });
+            const socket = io(`${API_BASE_URL}/match`, {
+                query: { clientId, userId: user?.id, name: user?.firstname || user?.email },
+            });
             socketRef.current = socket;
-            socket.on('connect', () => {
-                console.log('✓ Socket connected to /match namespace, socket.id:', socket.id, 'isConnected:', socket.connected);
-            });
-            socket.on('disconnect', () => {
-                console.log('✗ Socket disconnected from /match namespace');
-            });
+
             socket.on('offer', (payload) => {
-                console.log('Socket OFFER received', payload, 'current inQueue:', stateRef.current.inQueue, 'my clientId:', clientId);
-                // Only show offer if we're currently in queue (not from stale old session)
-                if (!stateRef.current.inQueue) {
-                    console.log('Ignoring offer because not currently in queue');
-                    return;
-                }
-                // Don't match with yourself
-                if (payload?.opponent?.clientId === clientId) {
-                    console.log('Ignoring offer - opponent is same as me');
-                    return;
-                }
-                // Mark this offerId as valid for current session
+                if (!stateRef.current.inQueue) return;
+                if (payload?.opponent?.clientId === clientId) return;
                 validOfferIdsRef.current.add(payload.offerId);
                 showOfferModal({ offerId: payload.offerId, opponent: payload.opponent });
             });
+
             socket.on('offer_cancelled', (p) => {
-                console.log('Socket OFFER cancelled', p);
+                clearOfferTimer();
                 if (p?.reason === 'declined') {
-                    // mark modal as declined so the same popup shows that opponent declined
+                    // Server confirmed a decline — show message briefly then remove both from queue
                     setOfferModal(o => o ? { ...o, declined: true } : o);
+                    setTimeout(() => leaveQueue(), 1800);
                 } else {
+                    // Timed out server-side — just close modal
                     setOfferModal(null);
                 }
             });
-            socket.on('opponent_declined', (p) => {
-                console.log('Socket OPPONENT_DECLINED', p);
-                // show declined state in the same modal
+
+            // opponent_declined arrives alongside offer_cancelled — kept as a redundant safety net
+            socket.on('opponent_declined', () => {
+                clearOfferTimer();
                 setOfferModal(o => o ? { ...o, declined: true } : o);
-                // also leave queue on declined
-                leaveQueue();
+                setTimeout(() => leaveQueue(), 1800);
             });
+
             socket.on('game_created', (p) => {
-                console.log('Socket GAME created', p);
-                const gameId = p?.game?._id || p?.game?.id || (p?.game && typeof p.game === 'string' ? p.game : null);
-                try { alert('Game created: ' + (gameId || '(unknown id)') + ' (server)'); } catch (e) {}
-                // clear modal and leave queue
+                const gameId = p?.game?._id || p?.game?.id || null;
+                const oppName = offerModal?.opponent?.name || opponent?.name || null;
                 setOfferModal(null);
                 leaveQueue();
+                // Show animation then navigate
+                triggerMatchAnimation(gameId, oppName);
             });
         } catch (e) {
             console.warn('Socket init failed', e);
         }
-        stateRef.current = { inQueue, languageFilter, difficultyFilter, user };
-    }, [inQueue, languageFilter, difficultyFilter, user, queueSessionId, socketRef]);
 
+        stateRef.current = { inQueue, languageFilter, difficultyFilter, user };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        return () => {
+            // Disconnect old socket when effect re-runs or component unmounts
+            try { socket.disconnect(); } catch (e) { }
+        };
+    }, [inQueue, languageFilter, difficultyFilter, user, queueSessionId]);
+
+    // ── BroadcastChannel setup ────────────────────────────────────
     useEffect(() => {
-        const fetchChallenges = async () => {
+        if (typeof window === 'undefined' || !('BroadcastChannel' in window)) return;
+
+        if (bcRef.current) bcRef.current.close();
+        bcRef.current = new BroadcastChannel('league_queue_channel');
+        bcRef.current.postMessage({ type: 'ping', clientId, ts: Date.now() });
+
+        bcRef.current.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg) return;
+            if (msg.clientId && msg.clientId === clientId) {
+                if (msg.type === 'ping') return;
+                return;
+            }
+            if (msg.type === 'ping') return;
+
+            const state = stateRef.current;
+
+            if (msg.type === 'join') {
+                if (state.inQueue) {
+                    const langMatch = msg.settings.language === state.languageFilter || state.languageFilter === 'ALL' || msg.settings.language === 'ALL';
+                    const diffMatch = msg.settings.difficulty === state.difficultyFilter || state.difficultyFilter === 'ALL' || msg.settings.difficulty === 'ALL';
+                    if (langMatch && diffMatch) {
+                        const offerId = `offer_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+                        bcRef.current.postMessage({
+                            type: 'offer', offerId,
+                            from: clientId, to: msg.clientId,
+                            opponent: {
+                                name: state.user?.firstname || state.user?.email || 'Opponent',
+                                language: state.languageFilter,
+                                difficulty: state.difficultyFilter,
+                            },
+                        });
+                    }
+                }
+            }
+
+            if (msg.type === 'offer' && msg.to === clientId) {
+                // Double-check language/difficulty compatibility before showing popup
+                const myLang = state.languageFilter;
+                const myDiff = state.difficultyFilter;
+                const offerLang = msg.opponent?.language;
+                const offerDiff = msg.opponent?.difficulty;
+                const langOk = myLang === 'ALL' || offerLang === 'ALL' || myLang === offerLang;
+                const diffOk = myDiff === 'ALL' || offerDiff === 'ALL' || myDiff === offerDiff;
+                if (!langOk || !diffOk) return; // Incompatible — ignore this offer
+                // Cache opponent name for animation (survives leaveQueue)
+                stateRef.current.offerOpponentName = msg.opponent?.name || null;
+                showOfferModal({ offerId: msg.offerId, opponent: msg.opponent });
+                acceptancesRef.current[msg.offerId] = acceptancesRef.current[msg.offerId] || { accepted: new Set(), offer: msg };
+            }
+
+            if (msg.type === 'accept') {
+                const { offerId, from } = msg;
+                acceptancesRef.current[offerId] = acceptancesRef.current[offerId] || { accepted: new Set(), offer: null };
+                acceptancesRef.current[offerId].accepted.add(from);
+                const acc = acceptancesRef.current[offerId].accepted;
+                if (from !== clientId) {
+                    setOfferModal(o => (o && o.offerId === offerId) ? { ...o, opponentAccepted: true } : o);
+                }
+                if (acc.has(clientId) && acc.size >= 2) {
+                    const games = JSON.parse(localStorage.getItem('mock_games') || '[]');
+                    const newGame = {
+                        id: `g_${Date.now()}`, players: Array.from(acc),
+                        offerId, startedAt: Date.now(),
+                        settings: acceptancesRef.current[offerId].offer?.opponent || {},
+                    };
+                    games.push(newGame);
+                    localStorage.setItem('mock_games', JSON.stringify(games));
+                    bcRef.current.postMessage({ type: 'game_created', game: newGame });
+                    const oppNameBC = acceptancesRef.current[offerId].offer?.opponent?.name || null;
+                    setOfferModal(null);
+                    leaveQueue();
+                    triggerMatchAnimation(newGame.id, oppNameBC);
+                }
+            }
+
+            if (msg.type === 'game_created') {
+                const oppNameMsg = msg.game?.opponent?.name
+                    || stateRef.current?.offerOpponentName
+                    || null;
+                setOfferModal(null);
+                leaveQueue();
+                triggerMatchAnimation(msg.game?.id || null, oppNameMsg);
+            }
+
+            if (msg.type === 'decline') {
+                // Show declined state briefly, then remove this player from queue too
+                clearOfferTimer();
+                setOfferModal(o => (o && o.offerId === msg.offerId) ? { ...o, declined: true } : o);
+                setTimeout(() => leaveQueue(), 1800);
+            }
+        };
+
+        return () => {
+            if (bcRef.current) bcRef.current.close();
+            try { socketRef.current?.disconnect(); } catch (e) { }
+        };
+    }, [clientId]);
+
+    // ── Fetch challenges ──────────────────────────────────────────
+    useEffect(() => {
+        const fetch = async () => {
             try {
                 const { data } = await axios.get(`${API}/challenges`, { withCredentials: true });
                 setChallenges(Array.isArray(data) ? data : []);
-            } catch (err) {
-                setChallenges([]);
-            } finally {
-                setLoading(false);
-            }
+            } catch { setChallenges([]); }
         };
-        fetchChallenges();
+        fetch();
     }, []);
-
-    useEffect(() => {
-        // Setup BroadcastChannel for cross-tab queue simulation
-        if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-            console.log('=== Setting up BroadcastChannel with clientId:', clientId);
-            
-            // Close old channel if exists (StrictMode creates effect twice)
-            if (bcRef.current) {
-                bcRef.current.close();
-                console.log('=== Closed old channel');
-            }
-            
-            bcRef.current = new BroadcastChannel('league_queue_channel');
-            console.log('=== Channel created, ready to receive messages', { bcRef: !!bcRef.current });
-
-            // announce presence to help debug cross-tab visibility
-            try {
-                bcRef.current.postMessage({ type: 'ping', clientId, ts: Date.now() });
-                console.log('=== Sent initial ping from', clientId);
-            } catch (e) {
-                console.warn('=== Failed to send initial ping', e);
-            }
-            
-            bcRef.current.onmessage = (ev) => {
-                const msg = ev.data;
-                console.log('✓✓✓ RECEIVED MESSAGE (raw):', ev, 'parsed:', msg);
-                
-                // Ignore empty messages
-                if (!msg) {
-                    console.log('=== Ignoring empty message');
-                    return;
-                }
-                
-                // Ignore own messages when explicitly echoed
-                if (msg.clientId && msg.clientId === clientId) {
-                    console.log('=== Ignoring own message (clientId match)', msg.clientId, 'vs', clientId);
-                    // continue processing pings or diagnostics even if own
-                    if (msg.type === 'ping') return; // skip pings from self
-                    return;
-                }
-
-                // log ping messages for diagnostics
-                if (msg.type === 'ping') {
-                    console.log('=== Received PING from', msg.clientId, 'ts:', msg.ts);
-                    return;
-                }
-                
-                const state = stateRef.current;
-                console.log('=== Current state - inQueue:', state.inQueue, 'lang:', state.languageFilter, 'diff:', state.difficultyFilter);
-
-                if (msg.type === 'join') {
-                    console.log('=== Processing JOIN from', msg.clientId, 'inQueue state:', state.inQueue);
-                    // if I'm in queue and settings match the joiner, send an offer to them
-                    if (state.inQueue) {
-                        console.log('=== I am in queue, checking language match...');
-                        const langMatch = msg.settings.language === state.languageFilter || state.languageFilter === 'ALL' || msg.settings.language === 'ALL';
-                        const diffMatch = msg.settings.difficulty === state.difficultyFilter || state.difficultyFilter === 'ALL' || msg.settings.difficulty === 'ALL';
-                        console.log('=== Lang match:', langMatch, 'Msg lang:', msg.settings.language, 'My lang:', state.languageFilter);
-                        console.log('=== Diff match:', diffMatch, 'Msg diff:', msg.settings.difficulty, 'My diff:', state.difficultyFilter);
-                        
-                        if (langMatch && diffMatch) {
-                            // send offer
-                            const offerId = `offer_${Date.now()}_${Math.floor(Math.random()*100000)}`;
-                            console.log('=== ✓✓✓ SENDING OFFER:', offerId, 'to', msg.clientId);
-                            try {
-                                bcRef.current.postMessage({ 
-                                    type: 'offer', 
-                                    offerId, 
-                                    from: clientId, 
-                                    to: msg.clientId, 
-                                    opponent: { 
-                                        name: state.user?.firstname || state.user?.email || 'Opponent', 
-                                        language: state.languageFilter, 
-                                        difficulty: state.difficultyFilter 
-                                    } 
-                                });
-                                console.log('=== Offer posted', offerId, 'from', clientId, 'to', msg.clientId);
-                            } catch (e) {
-                                console.error('=== Failed posting offer', e, 'offerId', offerId);
-                            }
-                        } else {
-                            console.log('=== NO MATCH - not sending offer');
-                        }
-                    } else {
-                        console.log('=== I am NOT in queue, cannot send offer');
-                    }
-                }
-
-                if (msg.type === 'offer') {
-                    console.log('=== Processing OFFER, directed to me?', msg.to, 'vs my id:', clientId);
-                    if (msg.to === clientId) {
-                        console.log('=== ✓✓✓ SHOWING OFFER MODAL for', msg.opponent.name);
-                        showOfferModal({ offerId: msg.offerId, opponent: msg.opponent });
-                        acceptancesRef.current[msg.offerId] = acceptancesRef.current[msg.offerId] || { accepted: new Set(), offer: msg };
-                    }
-                }
-
-                if (msg.type === 'accept') {
-                    console.log('=== Processing ACCEPT for offer', msg.offerId);
-                    const { offerId, from } = msg;
-                    acceptancesRef.current[offerId] = acceptancesRef.current[offerId] || { accepted: new Set(), offer: null };
-                    acceptancesRef.current[offerId].accepted.add(from);
-                    const acc = acceptancesRef.current[offerId].accepted;
-                    console.log('=== Acceptances for', offerId, ':', Array.from(acc));
-                    // if the accept came from the other player, mark opponentAccepted on the modal so UI updates
-                    if (from !== clientId) {
-                        setOfferModal(o => (o && o.offerId === offerId) ? { ...o, opponentAccepted: true } : o);
-                    }
-                    if (acc.has(clientId) && acc.size >= 2) {
-                        const games = JSON.parse(localStorage.getItem('mock_games') || '[]');
-                        const newGame = { id: `g_${Date.now()}`, players: Array.from(acc), offerId, startedAt: Date.now(), settings: acceptancesRef.current[offerId].offer?.opponent || {} };
-                        games.push(newGame);
-                        localStorage.setItem('mock_games', JSON.stringify(games));
-                        console.log('=== ✓✓✓ GAME CREATED:', newGame.id);
-                        bcRef.current.postMessage({ type: 'game_created', game: newGame });
-                    }
-                }
-
-                if (msg.type === 'game_created') {
-                    console.log('=== ✓✓✓ Game created notification:', msg.game.id);
-                    try { alert('Game created: ' + msg.game.id + '. (Mock)'); } catch (e) {}
-                    leaveQueue();
-                }
-
-                if (msg.type === 'decline') {
-                    if (offerModal && msg.offerId === offerModal.offerId) {
-                        setOfferModal(null);
-                    }
-                }
-            };
-            
-            return () => {
-                console.log('=== Cleaning up BroadcastChannel');
-                if (bcRef.current) {
-                    bcRef.current.close();
-                }
-                try {
-                    socketRef.current?.disconnect();
-                } catch (e) {}
-            };
-        }
-    }, [clientId]);
-
-    const DEFAULT_LANGUAGES = [
-        'JavaScript',
-        'Python',
-        'Java',
-        'C++',
-        'C#',
-        'Go',
-        'Rust',
-        'TypeScript',
-        'Ruby',
-        'PHP',
-    ];
 
     const availableLanguages = useMemo(() => {
         const fetched = new Set(challenges.map(c => c.language).filter(Boolean));
-        const languages = [...DEFAULT_LANGUAGES];
-        fetched.forEach((l) => {
-            if (!languages.includes(l)) languages.push(l);
-        });
-        return ['ALL', ...languages];
+        const langs = [...DEFAULT_LANGUAGES];
+        fetched.forEach(l => { if (!langs.includes(l)) langs.push(l); });
+        return ['ALL', ...langs];
     }, [challenges]);
 
+    // ── Queue actions ─────────────────────────────────────────────
     function joinQueue() {
         if (!user) return navigate('/login');
-        
-        // Create a new queue session ID to ignore stale offers
-        const newSessionId = `session_${Date.now()}_${Math.floor(Math.random()*100000)}`;
+        const newSessionId = `session_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
         setQueueSessionId(newSessionId);
-        
-        // Update state immediately (before async operations)
         setInQueue(true);
         setSearching(true);
         setMatched(false);
-        
-        // Also update stateRef immediately so BroadcastChannel listener sees inQueue=true
-        stateRef.current = { inQueue: true, languageFilter: languageFilter, difficultyFilter: difficultyFilter, user: user };
+        setElapsed(0);
+        stateRef.current = { inQueue: true, languageFilter, difficultyFilter, user };
 
-        // Simulate searching and matching: only match if there exists a challenge with same filters
         const possible = challenges.find(c => {
             const diffMatch = difficultyFilter === 'ALL' || (c.difficulty && c.difficulty.toUpperCase() === difficultyFilter);
             const langMatch = languageFilter === 'ALL' || (c.language && c.language === languageFilter);
             return diffMatch && langMatch;
         });
 
-        // Keep searching for a short while, then either match or keep searching
         const delay = Math.floor(2000 + Math.random() * 4000);
         setTimeout(() => {
             if (possible) {
@@ -301,251 +270,509 @@ export default function QueueModePage() {
                 setMatched(true);
                 setSearching(false);
             } else {
-                // still searching visually, but after some time show a "no opponent yet" state
                 setSearching(true);
             }
         }, delay);
 
-        // Broadcast join to other tabs for cross-tab matching
-        console.log('Broadcasting join from clientId:', clientId, 'with settings:', { language: languageFilter, difficulty: difficultyFilter });
-        try {
-            bcRef.current?.postMessage({ type: 'join', clientId: clientId, settings: { language: languageFilter, difficulty: difficultyFilter }, user: { name: user?.firstname || user?.email } });
-        } catch (err) {
-            console.error('Error posting join message:', err);
-        }
+        try { bcRef.current?.postMessage({ type: 'join', clientId, settings: { language: languageFilter, difficulty: difficultyFilter }, user: { name: user?.firstname || user?.email } }); }
+        catch (e) { }
+        try { socketRef.current?.emit('join_queue', { language: languageFilter, difficulty: difficultyFilter, clientId, queueSessionId: newSessionId, user: { id: user?._id, firstname: user?.firstname, lastname: user?.lastname, email: user?.email } }); }
+        catch (e) { }
+    }
 
-        // Also notify server fallback
-        try {
-            socketRef.current?.emit('join_queue', { language: languageFilter, difficulty: difficultyFilter, clientId, queueSessionId: newSessionId, user: { id: user?.id, firstname: user?.firstname, lastname: user?.lastname, email: user?.email, name: user?.firstname || user?.lastname || user?.email } });
-        } catch (e) { console.warn('socket emit join_queue failed', e); }
+    function clearOfferTimer() {
+        if (offerTimerRef.current) {
+            clearInterval(offerTimerRef.current);
+            offerTimerRef.current = null;
+        }
     }
 
     function leaveQueue() {
+        clearOfferTimer();
         setInQueue(false);
         setSearching(false);
         setMatched(false);
         setOpponent(null);
-        setOfferModal(null); // Clear any open offer modal
-        setQueueSessionId(null); // Clear queue session so stale offers are ignored
-        validOfferIdsRef.current.clear(); // Clear all valid offerIds from previous session
-        acceptancesRef.current = {}; // Clear old acceptances from previous queue session
-
-        try {
-            bcRef.current?.postMessage({ type: 'leave', clientId: clientId });
-        } catch (err) {}
-
-        try {
-            socketRef.current?.emit('leave_queue', { language: languageFilter, difficulty: difficultyFilter, clientId });
-        } catch (e) {}
+        setOfferModal(null);
+        setQueueSessionId(null);
+        validOfferIdsRef.current.clear();
+        acceptancesRef.current = {};
+        stateRef.current = { inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: stateRef.current.user };
+        try { bcRef.current?.postMessage({ type: 'leave', clientId }); } catch (e) { }
+        try { socketRef.current?.emit('leave_queue', { clientId }); } catch (e) { }
     }
 
-    // Accept modal handling
+    // ── 1v1 animation then navigate ───────────────────────────────
+    function triggerMatchAnimation(gameId, resolvedOppName) {
+        const myName = user ? (`${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email) : 'You';
+        // Use explicitly passed name first, then fall back to live state (for local match flow)
+        const oppName = resolvedOppName || opponent?.name || offerModal?.opponent?.name || 'Opponent';
+        setMatchAnim({ myName, oppName, gameId });
+        setTimeout(() => {
+            setMatchAnim(null);
+            if (gameId) {
+                // navigate(`/battle/${gameId}`); // uncomment when 1v1 page is ready
+            }
+        }, 4500);
+    }
+
+    // ── Offer modal ───────────────────────────────────────────────
+    const OFFER_COUNTDOWN = 10;
+
     function showOfferModal(offer) {
-        setOfferModal({ ...offer, countdown: 10, accepted: false, declined: false });
-        // start countdown
-        let remaining = 10;
-        const tick = setInterval(() => {
+        // Always clear any previous running timer before showing a new offer
+        clearOfferTimer();
+
+        setOfferModal({ ...offer, countdown: OFFER_COUNTDOWN, accepted: false, declined: false });
+        let remaining = OFFER_COUNTDOWN;
+
+        offerTimerRef.current = setInterval(() => {
             remaining -= 1;
-            setOfferModal(o => o ? { ...o, countdown: remaining } : o);
+            setOfferModal(o => {
+                // If the modal was already dismissed (null) or belongs to a different offer, stop
+                if (!o || o.offerId !== offer.offerId) {
+                    clearOfferTimer();
+                    return o;
+                }
+                return { ...o, countdown: remaining };
+            });
             if (remaining <= 0) {
-                clearInterval(tick);
-                // auto-decline
-                bcRef.current?.postMessage({ type: 'decline', offerId: offer.offerId, from: clientId });
-                try { socketRef.current?.emit('decline_offer', { offerId: offer.offerId }); } catch (e) {}
-                // mark as declined
-                setOfferModal(o => o ? { ...o, declined: true } : o);
-                leaveQueue();
+                clearOfferTimer();
+                // Only auto-decline if we are still logically in queue
+                if (stateRef.current.inQueue) {
+                    bcRef.current?.postMessage({ type: 'decline', offerId: offer.offerId, from: clientId });
+                    try { socketRef.current?.emit('decline_offer', { offerId: offer.offerId }); } catch (e) { }
+                    // Show timed-out state briefly, then leave queue (timer expired = forfeit spot)
+                    setOfferModal(o => (o && o.offerId === offer.offerId) ? { ...o, declined: true, timedOut: true } : o);
+                    setTimeout(() => leaveQueue(), 1800);
+                }
             }
         }, 1000);
     }
 
     function acceptOffer(offerId) {
-        // Check if this offer is valid for current session
-        if (!validOfferIdsRef.current.has(offerId)) {
-            console.log('Ignoring accept - offerId not valid for current session');
-            return;
-        }
-        console.log('Accept clicked for', offerId, 'clientId:', clientId);
-        // record our own acceptance locally because BroadcastChannel messages from self are ignored
+        // Accept works for both socket-sourced offers (in validOfferIdsRef) and BC-sourced offers
+        clearOfferTimer();
         acceptancesRef.current[offerId] = acceptancesRef.current[offerId] || { accepted: new Set(), offer: null };
         acceptancesRef.current[offerId].accepted.add(clientId);
-
         bcRef.current?.postMessage({ type: 'accept', offerId, from: clientId });
-        // Ensure server receives accept so it can persist the game
-        if (socketRef.current && socketRef.current.connected) {
-            console.log('✓ Socket connected. Emitting accept_offer to server for', offerId, 'with clientId:', clientId);
+        if (socketRef.current?.connected) {
             socketRef.current.emit('accept_offer', { offerId, clientId }, (resp) => {
-                console.log('✓ Server accept_offer response:', resp);
+                console.log('Server accept_offer response:', resp);
             });
-        } else {
-            console.warn('✗ Socket not connected (connected:', socketRef.current?.connected, '), accept_offer not sent to server');
         }
-        // show accepted state in the modal and wait for opponent
         setOfferModal(o => o ? { ...o, accepted: true } : o);
     }
 
     function declineOffer(offerId) {
-        // Check if this offer is valid for current session
-        if (!validOfferIdsRef.current.has(offerId)) {
-            console.log('Ignoring decline - offerId not valid for current session');
-            return;
-        }
+        // Works for both socket and BC offers — no guard on validOfferIdsRef
+        clearOfferTimer();
         bcRef.current?.postMessage({ type: 'decline', offerId, from: clientId });
-        if (socketRef.current && socketRef.current.connected) {
-            console.log('Emitting decline_offer to server for', offerId);
-            socketRef.current.emit('decline_offer', { offerId });
-        }
+        if (socketRef.current?.connected) socketRef.current.emit('decline_offer', { offerId });
         setOfferModal(null);
         leaveQueue();
     }
 
+    // ── Helpers ───────────────────────────────────────────────────
+    const myDisplayName = user
+        ? (`${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email)
+        : 'You';
+    const myInitial = user ? (user.firstname ? user.firstname[0] : user.email[0]).toUpperCase() : 'U';
+
+    // Countdown ring stroke offset
+    const ringOffset = offerModal
+        ? RING_CIRC - (RING_CIRC * (offerModal.countdown / 10))
+        : RING_CIRC;
+
+    // ── Render ────────────────────────────────────────────────────
     return (
-        <div className="body_bg solo-section">
-            <Header />
-            <section className="breadcrumb_part">
-                <div className="container">
-                    <div className="row justify-content-center">
-                        <div className="col-lg-6">
-                            <div className="breadcrumb_iner">
-                                <h2>Queue</h2>
-                                <div className="breadcrumb_iner_item">
-                                    <p>Home <span>//</span> Mode <span>//</span> Queue</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
+        <div className="queue-page">
+            {/* Ambient orbs */}
+            <div className="queue-orb queue-orb--red" aria-hidden="true" />
+            <div className="queue-orb queue-orb--blue" aria-hidden="true" />
+            <div className="queue-orb queue-orb--purple" aria-hidden="true" />
 
-            <section className="section_padding">
-                <div className="container">
-                    <div className="row justify-content-center mb-5">
-                        <div className="col-lg-8">
-                            <div className="section_tittle text-center">
-                                <h2 className="text-white">QUEUE - FIND AN OPPONENT</h2>
-                                <p className="text-muted">Pick language and difficulty, then join the queue.</p>
-                            </div>
-                        </div>
-                    </div>
+            {/* Floating code particles */}
+            <div className="queue-particles" aria-hidden="true">
+                {PARTICLES.map((p, i) => (
+                    <span
+                        key={i}
+                        className="queue-particle"
+                        style={{
+                            left: p.left,
+                            animationDuration: p.duration,
+                            animationDelay: p.delay,
+                            fontSize: `${p.size}px`,
+                            bottom: '-20px',
+                        }}
+                    >
+                        {p.symbol}
+                    </span>
+                ))}
+            </div>
 
-                    <div className="row justify-content-center mb-4">
-                        <div className="col-lg-8">
-                            <div className="filter-section">
-                                <div className="row align-items-end">
-                                    <div className="col-md-5 mb-3 mb-md-0">
-                                        <label className="filter-label">Difficulty</label>
-                                        {!inQueue ? (
-                                            <select className="form-control filter-control" value={difficultyFilter} onChange={(e) => setDifficultyFilter(e.target.value)}>
-                                                <option value="ALL">All Difficulties</option>
-                                                <option value="EASY">Easy</option>
-                                                <option value="MEDIUM">Medium</option>
-                                                <option value="HARD">Hard</option>
-                                            </select>
-                                        ) : (
-                                            <div className="form-control filter-control" style={{ backgroundColor: '#e9ecef', cursor: 'not-allowed', color: '#666' }}>{difficultyFilter}</div>
-                                        )}
-                                    </div>
-                                    <div className="col-md-5">
-                                        <label className="filter-label">Language</label>
-                                        {!inQueue ? (
-                                            <select className="form-control filter-control" value={languageFilter} onChange={(e) => setLanguageFilter(e.target.value)}>
-                                                {availableLanguages.map(lang => (
-                                                    <option key={lang} value={lang}>{lang === 'ALL' ? 'All Languages' : lang}</option>
-                                                ))}
-                                            </select>
-                                        ) : (
-                                            <div className="form-control filter-control" style={{ backgroundColor: '#e9ecef', cursor: 'not-allowed', color: '#666' }}>{languageFilter}</div>
-                                        )}
-                                    </div>
-                                    <div className="col-md-2 text-right">
-                                        {!inQueue ? (
-                                            <button className="btn_1 join-btn" onClick={joinQueue}>Join Queue</button>
-                                        ) : (
-                                            <button className="btn_2 leave-btn" onClick={leaveQueue}>Leave</button>
-                                        )}
+            <div className="queue-content">
+                <Header />
+
+                {/* Breadcrumb */}
+                <section className="breadcrumb_part">
+                    <div className="container">
+                        <div className="row justify-content-center">
+                            <div className="col-lg-6">
+                                <div className="breadcrumb_iner">
+                                    <h2>Queue</h2>
+                                    <div className="breadcrumb_iner_item">
+                                        <p>Home <span>//</span> Mode <span>//</span> Queue</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
+                </section>
 
-                    <div className="row justify-content-center">
-                        <div className="col-lg-10">
-                            {!inQueue && (
-                                <div className="queue-hint text-center py-5 text-muted">
-                                    Pick your settings above, then hit <strong>Join Queue</strong> to find an opponent.
-                                </div>
-                            )}
+                {/* Main section */}
+                <section className="queue-section">
+                    <div className="container">
 
-                            {inQueue && (
-                                <div className="queue-stage">
-                                    <div className="player-card">
-                                        <div className="avatar-circle">{(user && (user.firstname || user.lastname)) ? (user.firstname ? user.firstname[0] : user.email[0]) : 'U'}</div>
-                                        <div className="player-name">{user ? `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email : 'You'}</div>
-                                        <div className="player-meta">{languageFilter} • {difficultyFilter}</div>
+                        {/* Hero title */}
+                        <div className="row justify-content-center mb-4">
+                            <div className="col-lg-8 text-center">
+                                <h2 className="queue-hero-title">Find Your Opponent</h2>
+                                <p className="queue-hero-sub">Select your preferences and enter the queue to battle another coder in real-time.</p>
+                            </div>
+                        </div>
+
+                        {/* Filter panel */}
+                        <div className="row justify-content-center mb-5">
+                            <div className="col-lg-9 col-md-11">
+                                <div className="queue-filter-panel">
+
+                                    {/* Panel header */}
+                                    <div className="queue-filter-panel-header">
+                                        <span className="queue-filter-panel-title">⚙ Match Settings</span>
                                     </div>
 
-                                    <div className="vs-card">
-                                        <div className={`vs-badge ${searching ? 'pulse' : ''}`}>VS</div>
+                                    <div className="row align-items-end g-3">
 
-                                        {!matched && (
-                                            <div className="searching-text">
-                                                <span>Searching for opponents</span>
-                                                <span className="dots"><i className="dot"/> <i className="dot"/> <i className="dot"/></span>
+                                        {/* Difficulty */}
+                                        <div className="col-md-4">
+                                            <label className="queue-filter-label">
+                                                <span className="queue-filter-label-icon">🎯</span> Difficulty
+                                            </label>
+                                            <div className="queue-select-wrap">
+                                                <select
+                                                    className="queue-filter-select"
+                                                    value={difficultyFilter}
+                                                    onChange={e => setDifficultyFilter(e.target.value)}
+                                                    disabled={inQueue}
+                                                >
+                                                    <option value="ALL">All Difficulties</option>
+                                                    <option value="EASY">Easy</option>
+                                                    <option value="MEDIUM">Medium</option>
+                                                    <option value="HARD">Hard</option>
+                                                </select>
                                             </div>
-                                        )}
+                                        </div>
 
-                                        {matched && opponent && (
-                                            <div className="matched-controls">
-                                                <div className="matched-label">Match found with <strong>{opponent.name}</strong></div>
-                                                <button className="btn_1 start-btn" onClick={() => navigate('/battle/queued')}>Start Battle</button>
+                                        {/* Language */}
+                                        <div className="col-md-4">
+                                            <label className="queue-filter-label">
+                                                <span className="queue-filter-label-icon">💻</span> Language
+                                            </label>
+                                            <div className="queue-select-wrap">
+                                                <select
+                                                    className="queue-filter-select"
+                                                    value={languageFilter}
+                                                    onChange={e => setLanguageFilter(e.target.value)}
+                                                    disabled={inQueue}
+                                                >
+                                                    {availableLanguages.map(lang => (
+                                                        <option key={lang} value={lang}>
+                                                            {lang === 'ALL' ? 'All Languages' : lang}
+                                                        </option>
+                                                    ))}
+                                                </select>
                                             </div>
-                                        )}
-                                    </div>
+                                        </div>
 
-                                    <div className="opponent-card">
-                                        <div className="op-avatar-circle">{matched ? (opponent.name[0] || 'R') : '...'}</div>
-                                        <div className="opponent-name">{matched ? opponent.name : 'Searching...'}</div>
-                                        <div className="opponent-meta">{matched ? `${opponent.language} • ${opponent.difficulty}` : 'Looking for match'}</div>
+                                        {/* Action button */}
+                                        <div className="col-md-4 d-flex align-items-end" style={{ paddingBottom: '1px' }}>
+                                            {!inQueue ? (
+                                                <button className="queue-join-btn w-100" onClick={joinQueue}>
+                                                    ⚔️ &nbsp;Join Queue
+                                                </button>
+                                            ) : (
+                                                <button className="queue-leave-btn w-100" onClick={leaveQueue}>
+                                                    Leave Queue
+                                                </button>
+                                            )}
+                                        </div>
+
                                     </div>
                                 </div>
-                            )}
+                            </div>
                         </div>
+
+                        {/* Queue stage area */}
+                        <div className="row justify-content-center">
+                            <div className="col-lg-10 col-md-12">
+
+                                {/* Idle hint */}
+                                {!inQueue && (
+                                    <div className="queue-idle-hint">
+                                        <span className="hint-icon">⚔️</span>
+                                        <p>Select your settings above and hit <strong style={{ color: '#e2eaf4' }}>Join Queue</strong> to find an opponent.</p>
+                                    </div>
+                                )}
+
+                                {/* In-queue stage */}
+                                {inQueue && (
+                                    <div className="queue-stage">
+
+                                        {/* Me card */}
+                                        <div className="q-card q-card--me">
+                                            <span className="q-rank-badge q-rank-badge--me">🔴 You</span>
+                                            <span className="q-level-badge">Lv. 1</span>
+
+                                            <div className="q-avatar q-avatar--me">{myInitial}</div>
+                                            <div className="q-name">{myDisplayName}</div>
+                                            <div className="q-meta">
+                                                {languageFilter === 'ALL' ? 'Any language' : languageFilter}
+                                                &nbsp;•&nbsp;
+                                                {difficultyFilter === 'ALL' ? 'Any difficulty' : difficultyFilter}
+                                            </div>
+
+
+                                        </div>
+
+                                        {/* VS centre */}
+                                        <div className="q-vs-centre">
+                                            <div className={`q-vs-badge ${searching ? 'pulse' : ''}`}>VS</div>
+
+                                            {searching && !matched && (
+                                                <div className="q-searching">
+                                                    <span>Searching</span>
+                                                    <div className="q-dots">
+                                                        <span className="q-dot" />
+                                                        <span className="q-dot" />
+                                                        <span className="q-dot" />
+                                                    </div>
+                                                    <div className="q-timer">{fmtElapsed(elapsed)}</div>
+                                                </div>
+                                            )}
+
+                                            {matched && opponent && (
+                                                <div className="q-searching" style={{ color: '#00e676' }}>
+                                                    <span>✓ Match Found!</span>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Opponent card */}
+                                        <div className={`q-card q-card--opponent ${matched ? 'q-card--matched' : ''}`}>
+                                            <span className="q-rank-badge q-rank-badge--opp">
+                                                {matched ? '🔵 Rival' : '⏳ ???'}
+                                            </span>
+                                            {matched && <span className="q-level-badge">Lv. ?</span>}
+
+                                            <div className={`q-avatar q-avatar--opponent ${matched ? 'found' : ''}`}>
+                                                {matched ? (opponent.name[0] || 'R').toUpperCase() : '?'}
+                                                {matched && <div className="q-avatar-ready">✓</div>}
+                                            </div>
+
+                                            <div className="q-name">{matched ? opponent.name : 'Searching...'}</div>
+                                            <div className="q-meta">
+                                                {matched
+                                                    ? `${opponent.language} • ${opponent.difficulty}`
+                                                    : 'Looking for a match'}
+                                            </div>
+
+
+
+                                            {matched && (
+                                                <button
+                                                    className="queue-join-btn mt-3"
+                                                    style={{ fontSize: '0.85rem', padding: '9px 20px', height: 'auto', width: '100%' }}
+                                                    onClick={() => triggerMatchAnimation(null)}
+                                                >
+                                                    Start Battle ⚔️
+                                                </button>
+                                            )}
+                                        </div>
+
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
                     </div>
-                </div>
-            </section>
+                </section>
 
-            <Footer />
+                <Footer />
+            </div>
 
-            {/* Offer modal (simple) */}
+            {/* ── Offer Modal ── */}
             {offerModal && (
-                <div className="queue-offer-modal">
-                            <div className="queue-offer-card">
-                                <h4>Opponent Found</h4>
-                                <p className="mb-2">{offerModal.opponent.name} — {offerModal.opponent.language} • {offerModal.opponent.difficulty}</p>
-                                {!offerModal.declined ? (
+                <div className="q-modal-overlay">
+                    <div className="q-modal-card">
+                        <div className="q-modal-badge">⚡ Match Request</div>
+
+                        <h3 className="q-modal-title">Opponent Found!</h3>
+                        <p className="q-modal-opp">
+                            <strong>{offerModal.opponent?.name || 'Unknown'}</strong>
+                            {' '}wants to battle&nbsp;—&nbsp;
+                            {offerModal.opponent?.language || '?'} &bull; {offerModal.opponent?.difficulty || '?'}
+                        </p>
+
+                        {!offerModal.declined ? (
+                            <>
+                                {!offerModal.accepted ? (
                                     <>
-                                        {!offerModal.accepted ? (
-                                            <p>Accept within <strong>{offerModal.countdown}s</strong></p>
-                                        ) : (
-                                            <p className="text-success">Accepted — waiting for opponent{offerModal.opponentAccepted ? ' (opponent accepted)' : ''}</p>
-                                        )}
-                                        <div className="d-flex justify-content-center mt-3">
-                                            <button className="btn_1 start-btn mr-2" onClick={() => acceptOffer(offerModal.offerId)} disabled={!!offerModal.accepted}>{offerModal.accepted ? 'Accepted' : 'Accept'}</button>
-                                            <button className="btn_2 leave-btn" onClick={() => declineOffer(offerModal.offerId)} disabled={!!offerModal.accepted}>Decline</button>
+                                        {/* SVG countdown ring */}
+                                        <div className="q-countdown-wrap">
+                                            <div className="q-countdown-ring">
+                                                <svg viewBox="0 0 70 70" width="76" height="76">
+                                                    <circle className="ring-bg" cx="35" cy="35" r={RING_R} />
+                                                    <circle
+                                                        className="ring-fill"
+                                                        cx="35" cy="35" r={RING_R}
+                                                        strokeDasharray={RING_CIRC}
+                                                        strokeDashoffset={RING_CIRC - (RING_CIRC * (offerModal.countdown / OFFER_COUNTDOWN))}
+                                                    />
+                                                </svg>
+                                                <div className="ring-num">{offerModal.countdown}</div>
+                                            </div>
+                                            <div className="q-countdown-label">seconds to accept</div>
+                                        </div>
+
+                                        <div className="q-modal-actions">
+                                            <button
+                                                className="q-btn-accept"
+                                                onClick={() => acceptOffer(offerModal.offerId)}
+                                            >
+                                                ✓ Accept
+                                            </button>
+                                            <button
+                                                className="q-btn-decline"
+                                                onClick={() => declineOffer(offerModal.offerId)}
+                                            >
+                                                Decline
+                                            </button>
                                         </div>
                                     </>
                                 ) : (
                                     <>
-                                        <p className="text-muted">Opponent declined the match.</p>
-                                        <div className="d-flex justify-content-center mt-3">
-                                            <button className="btn_2 leave-btn" onClick={() => setOfferModal(null)}>Close</button>
+                                        <div className={`q-modal-status ${offerModal.opponentAccepted ? 'q-modal-status--both' : 'q-modal-status--waiting'}`}>
+                                            {offerModal.opponentAccepted
+                                                ? '🎮 Both players ready — starting now!'
+                                                : '⏳ Accepted — waiting for opponent...'}
+                                        </div>
+                                        <div className="q-modal-actions">
+                                            <button className="q-btn-accept" disabled>Accepted</button>
                                         </div>
                                     </>
                                 )}
-                            </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="q-modal-status q-modal-status--declined">
+                                    {offerModal.timedOut
+                                        ? '⏱ Time ran out. You left the queue.'
+                                        : '✕ Opponent declined — searching for a new match…'}
+                                </div>
+                                {/* Only show close button if the player is being removed from queue (timed out / they declined) */}
+                                {(offerModal.timedOut || !inQueue) && (
+                                    <div className="q-modal-actions">
+                                        <button className="q-btn-close" onClick={() => setOfferModal(null)}>
+                                            Close
+                                        </button>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
                 </div>
             )}
+
+            {/* ── 1v1 Match Animation Overlay ── */}
+            {matchAnim && (
+                <div className="match-anim-overlay">
+
+                    {/* Dual-tone radial split */}
+                    <div className="match-anim-bg match-anim-bg--red" />
+                    <div className="match-anim-bg match-anim-bg--blue" />
+
+                    {/* Scan-line texture */}
+                    <div className="match-anim-scanlines" aria-hidden="true" />
+
+                    {/* Center energy beam */}
+                    <div className="match-anim-beam" aria-hidden="true" />
+
+                    {/* Floating sparks */}
+                    {[...Array(12)].map((_, i) => (
+                        <div
+                            key={i}
+                            className="match-spark"
+                            style={{
+                                width: `${4 + (i % 4) * 3}px`,
+                                height: `${4 + (i % 4) * 3}px`,
+                                top: `${20 + (i * 37) % 65}%`,
+                                left: `${8 + (i * 53) % 84}%`,
+                                '--tx': `${(i % 2 === 0 ? 1 : -1) * (40 + i * 8)}px`,
+                                '--ty': `${-60 - i * 10}px`,
+                                animationDuration: `${0.8 + (i % 5) * 0.25}s`,
+                                animationDelay: `${0.4 + (i % 6) * 0.15}s`,
+                                background: i % 2 === 0 ? 'rgba(255,82,82,0.9)' : 'rgba(64,196,255,0.9)',
+                            }}
+                        />
+                    ))}
+
+                    {/* MATCH FOUND header */}
+                    <div className="match-anim-header">
+                        <span className="match-anim-header-badge">⚔ Match Found</span>
+                    </div>
+
+                    {/* Players + VS row */}
+                    <div className="match-anim-players">
+
+                        {/* Me */}
+                        <div className="match-anim-player">
+                            <div className="match-anim-player-tag match-anim-player-tag--me">YOU</div>
+                            <div className="match-anim-avatar match-anim-avatar--me">
+                                {myInitial}
+                                <div className="match-anim-avatar-ring match-anim-avatar-ring--me" />
+                            </div>
+                            <div className="match-anim-player-name">{matchAnim.myName}</div>
+                        </div>
+
+                        {/* Centre VS */}
+                        <div className="match-anim-vs-wrap">
+                            <div className="match-anim-vs-badge">VS</div>
+                            <div className="match-anim-label">BATTLE STARTS</div>
+                        </div>
+
+                        {/* Opponent */}
+                        <div className="match-anim-player">
+                            <div className="match-anim-player-tag match-anim-player-tag--opp">RIVAL</div>
+                            <div className="match-anim-avatar match-anim-avatar--opp">
+                                {(matchAnim.oppName?.[0] || 'O').toUpperCase()}
+                                <div className="match-anim-avatar-ring match-anim-avatar-ring--opp" />
+                            </div>
+                            <div className="match-anim-player-name">{matchAnim.oppName}</div>
+                        </div>
+                    </div>
+
+                    {/* Loading bar at bottom */}
+                    <div className="match-anim-bottom">
+                        <div className="match-anim-loading-bar-wrap">
+                            <div className="match-anim-loading-bar" />
+                            <div className="match-anim-loading-bar-shimmer" />
+                        </div>
+                        <div className="match-anim-bottom-text">Preparing the arena…</div>
+                    </div>
+                </div>
+            )}
+
         </div>
     );
 }
