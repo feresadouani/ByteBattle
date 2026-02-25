@@ -36,10 +36,10 @@
   padding-bottom: 8px;
 }
 
-/* Logo : taille cohérente avec le header */
+/* Logo: larger size for better visibility */
 .main_menu .navbar-brand .header-logo,
 .main_menu .navbar-brand img {
-  max-height: 42px;
+  max-height: 56px;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -55,7 +55,7 @@
 @media (max-width: 991px) {
   .main_menu .navbar-brand .header-logo,
   .main_menu .navbar-brand img {
-    max-height: 38px;
+    max-height: 48px;
   }
 }
 

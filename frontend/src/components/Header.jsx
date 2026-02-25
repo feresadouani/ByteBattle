@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import logoImg from '../assets/img/logo.png';
-import { useAuth } from '../context/AuthContext';
-import './Header.css';
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import logoImg from "../assets/img/logo.png";
+import { useAuth } from "../context/AuthContext";
+import { DEFAULT_AVATAR_URL, API_BASE_URL } from "../config/api";
+import "./Header.css";
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -15,19 +16,28 @@ export default function Header() {
       setIsFixed(window.scrollY > 50);
     };
     onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const handleLogout = async () => {
     await logout();
-    navigate('/');
+    navigate("/");
   };
 
-  const displayName = user ? `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email : '';
-  const initials = displayName ? displayName.split(/\s+/).map((n) => n[0]).join('').toUpperCase().slice(0, 2) : '';
+  const displayName = user
+    ? `${user.firstname || ""} ${user.lastname || ""}`.trim() || user.email
+    : "";
+  const initials = displayName
+    ? displayName
+        .split(/\s+/)
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
+    : "";
 
-  const headerClass = `main_menu single_page_menu${isFixed ? ' menu_fixed animated fadeInDown' : ''}`;
+  const headerClass = `main_menu single_page_menu${isFixed ? " menu_fixed animated fadeInDown" : ""}`;
 
   return (
     <header className={headerClass}>
@@ -40,8 +50,8 @@ export default function Header() {
                   src={logoImg}
                   alt="logo"
                   className="header-logo"
-                  width={200}
-                  height={42}
+                  width={260}
+                  height={56}
                   fetchPriority="high"
                   decoding="async"
                 />
@@ -53,56 +63,79 @@ export default function Header() {
                 aria-expanded={menuOpen}
                 aria-label="Toggle navigation"
               >
-                <span className="menu_icon"><i className="fas fa-bars" /></span>
+                <span className="menu_icon">
+                  <i className="fas fa-bars" />
+                </span>
               </button>
 
               <div
-                className={`collapse navbar-collapse main-menu-item ${menuOpen ? 'show' : ''}`}
+                className={`collapse navbar-collapse main-menu-item ${menuOpen ? "show" : ""}`}
                 id="navbarSupportedContent"
               >
                 <ul className="navbar-nav">
                   <li className="nav-item">
-                    <a className="nav-link" href="/">Home</a>
+                    <a className="nav-link" href="/">
+                      Home
+                    </a>
                   </li>
                   <li className="nav-item">
-                    <a className="nav-link" href="/competitions">Competitions</a>
-                  </li>
-                  <li className="nav-item">
-                    <a className="nav-link" href="/fighter">Fighter</a>
-                  </li>
-                  <li className="nav-item">
-                    <a className="nav-link" href="/team">Team</a>
+                    <a className="nav-link" href="/competitions">
+                      Competitions
+                    </a>
                   </li>
                   <li className="nav-item dropdown">
-                    <a className="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <a
+                      className="nav-link dropdown-toggle"
+                      href="#"
+                      id="navbarDropdown"
+                      role="button"
+                      data-toggle="dropdown"
+                      aria-haspopup="true"
+                      aria-expanded="false"
+                    >
                       Mode
                     </a>
-                    <div className="dropdown-menu" aria-labelledby="navbarDropdown">
-                      <Link className="dropdown-item" to="/mode/solo">Solo</Link>
-                      <Link className="dropdown-item" to="/mode/queue">Queue</Link>
+                    <div
+                      className="dropdown-menu"
+                      aria-labelledby="navbarDropdown"
+                    >
+                      <Link className="dropdown-item" to="/mode/solo">
+                        Solo
+                      </Link>
+                      <Link className="dropdown-item" to="/mode/queue">
+                        Queue
+                      </Link>
                     </div>
                   </li>
                   <li className="nav-item dropdown">
-                    <a className="nav-link dropdown-toggle" href="/pages" id="navbarDropdown1" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <a
+                      className="nav-link dropdown-toggle"
+                      href="/pages"
+                      id="navbarDropdown1"
+                      role="button"
+                      data-toggle="dropdown"
+                      aria-haspopup="true"
+                      aria-expanded="false"
+                    >
                       Pages
                     </a>
-                    <div className="dropdown-menu" aria-labelledby="navbarDropdown1">
-                      <a className="dropdown-item" href="/elements">Elements</a>
-                      {user?.role === 'ADMIN' && (
-                        <Link className="dropdown-item" to="/dashboard">Dashboard Projects</Link>
-                      )}
-                    </div>
                   </li>
                   <li className="nav-item">
-                    <Link className="nav-link" to="/leaderboard">LeaderBoard</Link>
+                    <Link className="nav-link" to="/leaderboard">
+                      LeaderBoard
+                    </Link>
                   </li>
                   {!user && (
                     <>
                       <li className="nav-item d-sm-none">
-                        <Link className="nav-link" to="/login">Login</Link>
+                        <Link className="nav-link" to="/login">
+                          Login
+                        </Link>
                       </li>
                       <li className="nav-item d-sm-none">
-                        <Link className="nav-link" to="/signup">Sign up</Link>
+                        <Link className="nav-link" to="/signup">
+                          Sign up
+                        </Link>
                       </li>
                     </>
                   )}
@@ -110,7 +143,12 @@ export default function Header() {
               </div>
               <div className="d-flex align-items-center">
                 {loading ? (
-                  <span className="btn_2 d-none d-sm-inline-block mr-2" style={{ opacity: 0.6 }}>...</span>
+                  <span
+                    className="btn_2 d-none d-sm-inline-block mr-2"
+                    style={{ opacity: 0.6 }}
+                  >
+                    ...
+                  </span>
                 ) : user ? (
                   <div className="dropdown d-none d-sm-block">
                     <button
@@ -119,26 +157,73 @@ export default function Header() {
                       data-toggle="dropdown"
                       aria-haspopup="true"
                       aria-expanded="false"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                      }}
                     >
-                      {initials || user.email}
+                      <img
+                        src={
+                          user?.profilePicture
+                            ? `${API_BASE_URL}${user.profilePicture}`
+                            : DEFAULT_AVATAR_URL
+                        }
+                        alt="Profile"
+                        width={32}
+                        height={32}
+                        loading="lazy"
+                        decoding="async"
+                        style={{
+                          width: "32px",
+                          height: "32px",
+                          borderRadius: "50%",
+                          objectFit: "cover",
+                        }}
+                        onError={(e) => {
+                          if (e.target.src !== DEFAULT_AVATAR_URL)
+                            e.target.src = DEFAULT_AVATAR_URL;
+                        }}
+                      />
+                      <span>{initials || user.email}</span>
                     </button>
                     <div className="dropdown-menu dropdown-menu-right">
-                      <div className="dropdown-item-text fw-bold">{displayName || user.email}</div>
+                      <div className="dropdown-item-text fw-bold">
+                        {displayName || user.email}
+                      </div>
                       <div className="dropdown-divider" />
-                      <Link className="dropdown-item" to="/profile"><i className="fas fa-user-circle icon" />My Profile</Link>
-                      {user.role === 'ADMIN' && (
-                        <Link className="dropdown-item" to="/dashboard"><i className="fas fa-tachometer-alt icon" />Dashboard</Link>
+                      <Link className="dropdown-item" to="/profile">
+                        <i className="fas fa-user-circle icon" />
+                        My Profile
+                      </Link>
+                      {user.role === "ADMIN" && (
+                        <Link className="dropdown-item" to="/dashboard">
+                          <i className="fas fa-tachometer-alt icon" />
+                          Dashboard
+                        </Link>
                       )}
                       <div className="dropdown-divider" />
-                      <button type="button" className="dropdown-item" onClick={handleLogout}>
-                        <i className="fas fa-sign-out-alt icon" />Logout
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={handleLogout}
+                      >
+                        <i className="fas fa-sign-out-alt icon" />
+                        Logout
                       </button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <Link to="/signup" className="btn_2 d-none d-sm-inline-block mr-2">Sign up</Link>
-                    <Link to="/login" className="btn_1 d-none d-sm-block">Login</Link>
+                    <Link
+                      to="/signup"
+                      className="btn_2 d-none d-sm-inline-block mr-2"
+                    >
+                      Sign up
+                    </Link>
+                    <Link to="/login" className="btn_1 d-none d-sm-block">
+                      Login
+                    </Link>
                   </>
                 )}
               </div>

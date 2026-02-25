@@ -47,4 +47,11 @@ export class CreateCompetitionDto {
     @IsString()
     @IsOptional()
     starterCode?: string; // Initial code template, e.g., "main{ ... }"
+
+    @Type(() => Number)
+    @IsNumber()
+    @Min(0)
+    @Max(50)
+    @IsOptional()
+    maxParticipants?: number; // 0 = no limit, default 2
 }

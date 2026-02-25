@@ -42,7 +42,7 @@ export default function GalleryPart() {
                     <div className="single_gallery_item">
                       <div className="single_gallery_item_iner">
                         <div className="gallery_item_text">
-                          <i className="ti-zoom-in" />
+                          <i className="fas fa-search-plus" />
                         </div>
                       </div>
                     </div>

@@ -1,4 +1,4 @@
-/* Menu d'actions utilisateur - design personnalisé */
+/* User actions menu - custom design */
 
 .user-actions-menu {
   position: relative;
@@ -47,7 +47,7 @@
   background: #405189;
 }
 
-/* Panneau flottant (dans le flux = coupé par overflow du tableau) */
+/* Floating panel (in flow = cut by table overflow) */
 .user-actions-menu__panel {
   min-width: 200px;
   padding: 8px;
@@ -60,7 +60,7 @@
   animation: user-actions-panel-enter 0.2s ease;
 }
 
-/* Panneau en position fixe (hors tableau, toujours visible) */
+/* Fixed position panel (outside table, always visible) */
 .user-actions-menu__panel--fixed {
   position: fixed;
   min-width: 200px;
@@ -134,7 +134,7 @@
   color: #dc2626;
 }
 
-/* Item success (Activer) */
+/* Item success (Enable) */
 .user-actions-menu__item--success {
   border-top: 1px solid #f3f4f6;
   margin-top: 4px;

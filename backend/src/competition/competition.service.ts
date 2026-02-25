@@ -5,12 +5,21 @@ import { Competition, CompetitionStatus, PlayerScore } from './competition.entit
 import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
 
+import { AiService } from '../ai/ai.service';
+
+import { User } from '../user/User.entity';
+
 @Injectable()
 export class CompetitionService {
     constructor(
         @InjectRepository(Competition)
         private competitionRepository: Repository<Competition>,
+        @InjectRepository(User)
+        private userRepository: Repository<User>,
+        private aiService: AiService,
     ) { }
+
+
 
     /**
      * Generate a unique 4-digit code
@@ -48,6 +57,8 @@ export class CompetitionService {
         competition.name = createDto.name;
         competition.hostId = hostId;
         competition.participants = [hostId];
+        competition.maxParticipants = createDto.maxParticipants ?? 2;
+        competition.participantReady = { [hostId]: false };
         competition.status = CompetitionStatus.WAITING;
         competition.difficulty = createDto.difficulty;
         competition.timeLimit = createDto.timeLimit;
@@ -82,11 +93,14 @@ export class CompetitionService {
             return competition; // Already joined
         }
 
-        if (competition.participants.length >= 2) {
-            throw new BadRequestException('Competition is full (max 2 players for 1v1)');
+        const max = competition.maxParticipants ?? 2;
+        if (max > 0 && competition.participants.length >= max) {
+            throw new BadRequestException(`Competition is full (max ${max} players)`);
         }
 
         competition.participants.push(userId);
+        if (!competition.participantReady) competition.participantReady = {};
+        competition.participantReady[userId] = false;
         return this.competitionRepository.save(competition);
     }
 
@@ -139,7 +153,13 @@ export class CompetitionService {
         }
 
         if (competition.participants.length < 2) {
-            throw new BadRequestException('Need 2 players to start the competition');
+            throw new BadRequestException('Need at least 2 players to start');
+        }
+
+        const readyMap = competition.participantReady || {};
+        const allReady = competition.participants.every((pid) => readyMap[pid] === true);
+        if (!allReady) {
+            throw new BadRequestException('Everyone in the lobby must be ready before starting');
         }
 
         competition.status = CompetitionStatus.IN_PROGRESS;
@@ -162,24 +182,23 @@ export class CompetitionService {
             throw new BadRequestException('Competition is not in progress');
         }
 
-        // Simple scoring: count passed test cases
-        let passedTests = 0;
-        for (const testCase of competition.testCases) {
-            // In a real implementation, you'd execute the code
-            // For now, we'll do a simple string comparison
-            if (solution.includes(testCase.expectedOutput)) {
-                passedTests++;
-            }
-        }
+        // Invoke AI evaluation (with correction feedback)
+        const evaluation = await this.aiService.evaluateSolution(
+            competition.problemStatement,
+            competition.testCases,
+            solution,
+            competition.language || 'javascript',
+        );
 
         const score: PlayerScore = {
             userId,
-            score: passedTests,
+            score: evaluation.accuracy,
             submittedAt: new Date(),
             solution,
+            feedback: evaluation.feedback,
         };
 
-        // Update or add score
+        // Update score
         const existingScoreIndex = competition.scores.findIndex(s => s.userId === userId);
         if (existingScoreIndex >= 0) {
             competition.scores[existingScoreIndex] = score;
@@ -187,12 +206,183 @@ export class CompetitionService {
             competition.scores.push(score);
         }
 
+        // ROUND END LOGIC: When all participants have submitted
+        if (competition.scores.length === competition.participants.length) {
+            const sorted = [...competition.scores].sort((a, b) => b.score - a.score);
+            competition.winnerId = sorted[0].userId;
+            if (competition.participants.length === 2) {
+                const finalVerdict = await this.aiService.determineWinner(competition);
+                competition.winnerId = finalVerdict.winnerId || undefined;
+                competition.aiVerdict = finalVerdict.verdict;
+            } else {
+                competition.aiVerdict = `🏆 Winner: <@${competition.winnerId}> with ${sorted[0].score}% accuracy (${competition.participants.length} players).`;
+            }
+            competition.status = CompetitionStatus.FINISHED;
+            competition.endedAt = new Date();
+            if (competition.winnerId) {
+                await this.awardXP(competition.winnerId, 100);
+            }
+        }
+
         return this.competitionRepository.save(competition);
+    }
+
+    /**
+     * Get an AI hint for the current challenge (during IN_PROGRESS only).
+     */
+    async getHint(competitionId: string, userId: string, solution?: string): Promise<{ hint: string }> {
+        const competition = await this.getCompetition(competitionId);
+        if (!competition.participants.includes(userId)) {
+            throw new ForbiddenException('You are not a participant in this competition');
+        }
+        if (competition.status !== CompetitionStatus.IN_PROGRESS) {
+            throw new BadRequestException('Hints are only available during an active competition');
+        }
+        const hint = await this.aiService.getHint(
+            competition.problemStatement,
+            competition.testCases || [],
+            competition.language || 'javascript',
+            solution,
+        );
+        return { hint };
+    }
+
+    private async awardXP(userId: string, amount: number) {
+        const user = await this.userRepository.findOne({ where: { _id: new ObjectId(userId) } });
+        if (user) {
+            user.xp = (user.xp || 0) + amount;
+            // Simple level up logic
+            user.level = Math.floor(user.xp / 1000) + 1;
+            await this.userRepository.save(user);
+        }
+    }
+
+
+    /**
+     * Set ready status in lobby (WAITING only)
+     */
+    async setReady(competitionId: string, userId: string, ready: boolean): Promise<Competition> {
+        const competition = await this.getCompetition(competitionId);
+        if (competition.status !== CompetitionStatus.WAITING) {
+            throw new BadRequestException('Competition has already started or finished');
+        }
+        if (!competition.participants.includes(userId)) {
+            throw new ForbiddenException('You are not a participant');
+        }
+        if (!competition.participantReady) competition.participantReady = {};
+        competition.participantReady[userId] = ready;
+        return this.competitionRepository.save(competition);
+    }
+
+    /**
+     * Kick a participant from the lobby (host only, WAITING only)
+     */
+    async kickParticipant(competitionId: string, hostUserId: string, targetUserId: string): Promise<Competition> {
+        const competition = await this.getCompetition(competitionId);
+        if (competition.status !== CompetitionStatus.WAITING) {
+            throw new BadRequestException('Cannot kick once competition has started');
+        }
+        if (competition.hostId !== hostUserId) {
+            throw new ForbiddenException('Only the host can kick participants');
+        }
+        if (targetUserId === hostUserId) {
+            throw new BadRequestException('Cannot kick yourself');
+        }
+        if (!competition.participants.includes(targetUserId)) {
+            throw new BadRequestException('User is not in the lobby');
+        }
+        competition.participants = competition.participants.filter((id) => id !== targetUserId);
+        if (competition.participantReady) {
+            delete competition.participantReady[targetUserId];
+        }
+        return this.competitionRepository.save(competition);
+    }
+
+    /**
+     * Leave lobby (remove self from participants, WAITING only)
+     */
+    async leaveLobby(competitionId: string, userId: string): Promise<{ left: boolean }> {
+        const competition = await this.getCompetition(competitionId);
+        if (competition.status !== CompetitionStatus.WAITING) {
+            throw new BadRequestException('Cannot leave once competition has started');
+        }
+        if (!competition.participants.includes(userId)) {
+            return { left: false };
+        }
+        competition.participants = competition.participants.filter((id) => id !== userId);
+        if (competition.participantReady) {
+            delete competition.participantReady[userId];
+        }
+        await this.competitionRepository.save(competition);
+        return { left: true };
+    }
+
+    /**
+     * Get lobby details with participant info (firstname, lastname, ready)
+     */
+    async getLobbyDetails(competitionId: string): Promise<{
+        competition: Competition;
+        participants: Array<{ userId: string; firstname: string; lastname: string; email: string; ready: boolean; isHost: boolean }>;
+    }> {
+        const competition = await this.getCompetition(competitionId);
+        const readyMap = competition.participantReady || {};
+        const participants = await Promise.all(
+            competition.participants.map(async (userId) => {
+                const user = await this.userRepository.findOne({ where: { _id: new ObjectId(userId) } });
+                return {
+                    userId,
+                    firstname: user?.firstname ?? '',
+                    lastname: user?.lastname ?? '',
+                    email: user?.email ?? '',
+                    ready: !!readyMap[userId],
+                    isHost: competition.hostId === userId,
+                };
+            }),
+        );
+        return { competition, participants };
+    }
+
+    /**
+     * Give up on a competition
+     */
+    async giveUp(competitionId: string, userId: string): Promise<Competition> {
+        const competition = await this.getCompetition(competitionId);
+
+        if (!competition.participants.includes(userId)) {
+            throw new ForbiddenException('You are not a participant in this competition');
+        }
+
+        if (competition.status !== CompetitionStatus.IN_PROGRESS) {
+            throw new BadRequestException('Competition is not in progress');
+        }
+
+        // The other participant wins
+        const otherParticipantId = competition.participants.find(p => p !== userId);
+        competition.winnerId = otherParticipantId;
+        competition.status = CompetitionStatus.FINISHED;
+        competition.endedAt = new Date();
+        competition.aiVerdict = `🏳️ <@${userId}> has laid down their sword. The arena clears, and <@${otherParticipantId}> stands victorious by forfeit. Honor remains, but the battle is over.`;
+
+        // Award XP to the winner
+        if (otherParticipantId) {
+            await this.awardXP(otherParticipantId, 100);
+        }
+
+        return this.competitionRepository.save(competition);
+    }
+
+
+    /**
+     * Generate an AI problem
+     */
+    async generateAIProblem(language: string, difficulty: any) {
+        return this.aiService.generateProblem(language, difficulty);
     }
 
     /**
      * End the competition and determine winner
      */
+
     async endCompetition(competitionId: string, userId: string): Promise<Competition> {
         const competition = await this.getCompetition(competitionId);
 

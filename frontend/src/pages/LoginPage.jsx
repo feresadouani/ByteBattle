@@ -4,6 +4,7 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config/api';
 import './Auth.css';
 
 export default function LoginPage() {
@@ -20,12 +21,14 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [userId, setUserId] = useState('');
+  const [loginError, setLoginError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setLoginError('');
     try {
       await axios.post(
-        "http://localhost:3000/auth/login",
+        `${API_BASE_URL}/auth/login`,
         {
           email: e.target.email.value,
           password: e.target.password.value
@@ -33,11 +36,11 @@ export default function LoginPage() {
         { withCredentials: true }
       );
       await refetch();
-      const { data } = await axios.get("http://localhost:3000/auth/me", { withCredentials: true });
+      const { data } = await axios.get(`${API_BASE_URL}/auth/me`, { withCredentials: true });
       if (data?.role === "ADMIN") navigate("/dashboard");
       else navigate("/");
     } catch (err) {
-      console.log(err);
+      setLoginError(err.response?.data?.message || 'Email or password incorrect.');
     }
   };
 
@@ -56,12 +59,12 @@ export default function LoginPage() {
 
     try {
       const response = await axios.post(
-        "http://localhost:3000/auth/password-change/initiate",
+        `${API_BASE_URL}/auth/password-change/initiate`,
         { email: forgotEmail }
       );
       
       // Get user ID from email
-      const userResponse = await axios.get(`http://localhost:3000/user/by-email/${forgotEmail}`);
+      const userResponse = await axios.get(`${API_BASE_URL}/user/by-email/${forgotEmail}`);
       if (!userResponse.data || !userResponse.data._id) {
         setErrorMessage('User not found.');
         setLoading(false);
@@ -90,7 +93,7 @@ export default function LoginPage() {
 
     try {
       await axios.post(
-        "http://localhost:3000/auth/password-change/verify-code",
+        `${API_BASE_URL}/auth/password-change/verify-code`,
         {
           userId: userId,
           email: forgotEmail,
@@ -130,7 +133,7 @@ export default function LoginPage() {
 
     try {
       await axios.post(
-        "http://localhost:3000/auth/password-change/change-password",
+        `${API_BASE_URL}/auth/password-change/change-password`,
         {
           userId: userId,
           email: forgotEmail,
@@ -187,6 +190,7 @@ export default function LoginPage() {
               <div className="auth_card">
                 <h2 className="auth_title">Sign In</h2>
                 <p className="auth_subtitle">Sign in to your account</p>
+                {loginError && <div className="alert_error" style={{ marginBottom: '20px' }}>{loginError}</div>}
                 <form className="form-contact auth_form" onSubmit={handleSubmit}>
                   <div className="form-group">
                     <label htmlFor="login-email">Email</label>

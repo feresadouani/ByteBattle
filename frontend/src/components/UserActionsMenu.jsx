@@ -1,10 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import './UserActionsMenu.css';
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import "./UserActionsMenu.css";
 
 const PANEL_WIDTH = 200;
 
-export default function UserActionsMenu({ userId, isOpen, onToggle, onClose, onEditProfile, onEditPassword, isActive, onEnable, onDisable }) {
+export default function UserActionsMenu({
+  userId,
+  isOpen,
+  onToggle,
+  onClose,
+  onEditProfile,
+  isActive,
+  onEnable,
+  onDisable,
+}) {
   const triggerRef = useRef(null);
   const [panelPosition, setPanelPosition] = useState({ top: 0, left: 0 });
 
@@ -15,8 +24,10 @@ export default function UserActionsMenu({ userId, isOpen, onToggle, onClose, onE
     let top = rect.bottom + padding;
     let left = rect.right - PANEL_WIDTH;
     if (left < padding) left = padding;
-    if (left + PANEL_WIDTH > window.innerWidth - padding) left = window.innerWidth - PANEL_WIDTH - padding;
-    if (top + 180 > window.innerHeight - padding) top = rect.top - 180 - padding;
+    if (left + PANEL_WIDTH > window.innerWidth - padding)
+      left = window.innerWidth - PANEL_WIDTH - padding;
+    if (top + 180 > window.innerHeight - padding)
+      top = rect.top - 180 - padding;
     setPanelPosition({ top, left });
   }, [isOpen]);
 
@@ -24,13 +35,19 @@ export default function UserActionsMenu({ userId, isOpen, onToggle, onClose, onE
     if (!isOpen) return;
     const handleClickOutside = (e) => {
       const trigger = triggerRef.current;
-      const panel = document.querySelector('.user-actions-menu__panel--fixed');
-      if (trigger && !trigger.contains(e.target) && panel && !panel.contains(e.target)) {
+      const panel = document.querySelector(".user-actions-menu__panel--fixed");
+      if (
+        trigger &&
+        !trigger.contains(e.target) &&
+        panel &&
+        !panel.contains(e.target)
+      ) {
         onClose();
       }
     };
-    document.addEventListener('click', handleClickOutside, true);
-    return () => document.removeEventListener('click', handleClickOutside, true);
+    document.addEventListener("click", handleClickOutside, true);
+    return () =>
+      document.removeEventListener("click", handleClickOutside, true);
   }, [isOpen, onClose]);
 
   const panel = isOpen ? (
@@ -38,19 +55,28 @@ export default function UserActionsMenu({ userId, isOpen, onToggle, onClose, onE
       className="user-actions-menu__panel user-actions-menu__panel--fixed"
       style={{ top: panelPosition.top, left: panelPosition.left }}
     >
-      <button type="button" className="user-actions-menu__item" onClick={onEditProfile}>
-        <i className="ti ti-edit" /> Modifier
-      </button>
-      <button type="button" className="user-actions-menu__item" onClick={onEditPassword}>
-        <i className="ti ti-lock" /> Changer mot de passe
+      <button
+        type="button"
+        className="user-actions-menu__item"
+        onClick={onEditProfile}
+      >
+        <i className="ti ti-edit" /> Edit
       </button>
       {isActive !== false ? (
-        <button type="button" className="user-actions-menu__item user-actions-menu__item--danger" onClick={onDisable}>
-          <i className="ti ti-user-off" /> Désactiver
+        <button
+          type="button"
+          className="user-actions-menu__item user-actions-menu__item--danger"
+          onClick={onDisable}
+        >
+          <i className="ti ti-user-off" /> Disable
         </button>
       ) : (
-        <button type="button" className="user-actions-menu__item user-actions-menu__item--success" onClick={onEnable}>
-          <i className="ti ti-user-check" /> Activer
+        <button
+          type="button"
+          className="user-actions-menu__item user-actions-menu__item--success"
+          onClick={onEnable}
+        >
+          <i className="ti ti-user-check" /> Enable
         </button>
       )}
     </div>

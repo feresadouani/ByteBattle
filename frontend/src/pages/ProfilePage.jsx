@@ -6,18 +6,22 @@ import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import './Auth.css';
 
-const API = 'http://localhost:3000';
+import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../config/api';
+const API = API_BASE_URL;
 
 export default function ProfilePage() {
   const { user, loading: authLoading, refetch } = useAuth();
   const navigate = useNavigate();
-  const [profileForm, setProfileForm] = useState({ firstname: '', lastname: '', email: '' });
+  const [profileForm, setProfileForm] = useState({ firstname: '', lastname: '', email: '', profilePicture: '' });
   const [passwordForm, setPasswordForm] = useState({
     email: '',
     verificationCode: '',
     newPassword: '',
     confirmPassword: '',
   });
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [dragActive, setDragActive] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordStep, setPasswordStep] = useState(1); // 1: email, 2: verification code, 3: new password
@@ -36,17 +40,90 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (user) {
+      const currentPreview = user.profilePicture ? `${API}${user.profilePicture}` : DEFAULT_AVATAR_URL;
       setProfileForm({
         firstname: user.firstname || '',
         lastname: user.lastname || '',
         email: user.email || '',
+        profilePicture: user.profilePicture || '/public/img/default_user_icon.png',
       });
+      setImagePreview(currentPreview);
       setPasswordForm(prev => ({
         ...prev,
         email: user.email || '',
       }));
     }
   }, [user]);
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      setProfileError('Please select a valid image file.');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileError('Image must not exceed 5MB.');
+      return;
+    }
+
+    setSelectedImage(file);
+    setProfileError(null);
+
+    // Create preview
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDrag = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+
+    const files = e.dataTransfer.files;
+    if (files && files[0]) {
+      const file = files[0];
+      
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        setProfileError('Please select a valid image file.');
+        return;
+      }
+
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        setProfileError('Image must not exceed 5MB.');
+        return;
+      }
+
+      setSelectedImage(file);
+      setProfileError(null);
+
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Countdown timer for resending verification code
   useEffect(() => {
@@ -63,19 +140,38 @@ export default function ProfilePage() {
     setProfileError(null);
     setProfileSuccess(null);
     try {
-      await axios.patch(
+      const formData = new FormData();
+      formData.append('firstname', profileForm.firstname.trim());
+      formData.append('lastname', profileForm.lastname.trim());
+      formData.append('email', profileForm.email.trim());
+
+      if (selectedImage) {
+        formData.append('profilePicture', selectedImage);
+      }
+
+      const response = await axios.patch(
         `${API}/user/update/${user._id}`,
+        formData,
         {
-          firstname: profileForm.firstname.trim(),
-          lastname: profileForm.lastname.trim(),
-          email: profileForm.email.trim(),
-        },
-        { withCredentials: true }
+          withCredentials: true,
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        }
       );
+
+      // Update local state with new profile picture if returned
+      if (response.data?.user?.profilePicture) {
+        setProfileForm((f) => ({ ...f, profilePicture: response.data.user.profilePicture }));
+      }
+
+      setSelectedImage(null);
       await refetch();
+      setProfileSuccess('Profile updated successfully.');
       setProfileSuccess('Profile updated successfully.');
     } catch (err) {
       setProfileError(err.response?.data?.message || 'Error updating profile.');
+      setImagePreview(user.profilePicture ? `${API}${user.profilePicture}` : DEFAULT_AVATAR_URL);
     } finally {
       setProfileLoading(false);
     }
@@ -83,10 +179,8 @@ export default function ProfilePage() {
 
   const handleRequestVerificationCode = async (e) => {
     e.preventDefault();
-    if (!passwordForm.email) {
-      setPasswordError('Please enter your email address.');
-      return;
-    }
+    if (!user?._id) return;
+    
     setPasswordLoading(true);
     setPasswordError(null);
     setPasswordSuccess(null);
@@ -246,9 +340,37 @@ export default function ProfilePage() {
               <h2 className="auth_title">My Profile</h2>
               <p className="auth_subtitle">Edit your personal information</p>
 
-              {/* Formulaire profil */}
+              {/* Profile form */}
               <div className="auth_card profile_card">
+                
                 <h3 className="profile_section_title">Personal Information</h3>
+
+                {/* Profile Picture Display and Upload */}
+                <div className="profile_picture_section mb-4">
+                  <div className="text-center mb-3">
+                    <img
+                      src={imagePreview}
+                      alt="Profile"
+                      width={120}
+                      height={120}
+                      decoding="async"
+                      style={{
+                        width: '120px',
+                        height: '120px',
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        border: '3px solid #ddd',
+                      }}
+                      onError={(e) => {
+                        if (e.target.src !== DEFAULT_AVATAR_URL) e.target.src = DEFAULT_AVATAR_URL;
+                      }}
+                    />
+                  </div>
+                  <div className="text-center">
+                    <small className="text-muted d-block mb-2">Current Profile Picture</small>
+                  </div>
+                </div>
+
                 <form className="form-contact auth_form" onSubmit={handleProfileSubmit}>
                   {profileError && (
                     <div className="profile_message profile_message--error">
@@ -295,13 +417,71 @@ export default function ProfilePage() {
                       required
                     />
                   </div>
+                  <div className="form-group">
+                    <label>Profile Picture</label>
+                    <div
+                      onDragEnter={handleDrag}
+                      onDragLeave={handleDrag}
+                      onDragOver={handleDrag}
+                      onDrop={handleDrop}
+                      style={{
+                        border: dragActive ? '2px dashed #4CAF50' : '2px dashed #ccc',
+                        borderRadius: '8px',
+                        padding: '30px',
+                        textAlign: 'center',
+                        backgroundColor: dragActive ? '#f0fff4' : '#f9f9f9',
+                        transition: 'all 0.3s ease',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ fontSize: '48px', marginBottom: '12px' }}>
+                        ☁️
+                      </div>
+                      <h5 style={{ color: '#333', marginBottom: '8px', fontSize: '16px', fontWeight: '600' }}>
+                        Drag and drop your file here
+                      </h5>
+                      <p style={{ color: '#666', marginBottom: '12px', fontSize: '14px' }}>
+                        Files supported: JPG, PNG, GIF
+                      </p>
+                      <p style={{ color: '#999', fontSize: '12px', marginBottom: '12px' }}>or</p>
+                      <label
+                        htmlFor="profile-picture"
+                        style={{
+                          display: 'inline-block',
+                          padding: '8px 20px',
+                          backgroundColor: '#4CAF50',
+                          color: 'white',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          fontSize: '14px',
+                          fontWeight: '500',
+                          border: 'none',
+                          transition: 'background-color 0.3s',
+                        }}
+                        onMouseEnter={(e) => (e.target.style.backgroundColor = '#45a049')}
+                        onMouseLeave={(e) => (e.target.style.backgroundColor = '#4CAF50')}
+                      >
+                        Browse Files
+                      </label>
+                      <p style={{ color: '#999', fontSize: '12px', marginTop: '12px' }}>
+                        Maximum size 5 MB
+                      </p>
+                      <input
+                        type="file"
+                        id="profile-picture"
+                        accept="image/*"
+                        onChange={handleImageChange}
+                        style={{ display: 'none' }}
+                      />
+                    </div>
+                  </div>
                   <button type="submit" className="btn_1 auth_btn" disabled={profileLoading}>
                     {profileLoading ? 'Saving...' : 'Save Profile'}
                   </button>
                 </form>
               </div>
 
-              {/* Formulaire mot de passe - Nouvelle version avec vérification */}
+              {/* Change password form with verification */}
               <div className="auth_card profile_card mt-4">
                 <h3 className="profile_section_title">Change Password</h3>
                 <form className="form-contact auth_form" onSubmit={handlePasswordSubmit}>
