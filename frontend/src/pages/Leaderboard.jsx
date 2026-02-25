@@ -4,7 +4,8 @@ import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 
-const API = 'http://localhost:3000';
+import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../config/api';
+const API = API_BASE_URL;
 
 export default function Leaderboard() {
   const [users, setUsers] = useState([]);
@@ -367,8 +368,12 @@ export default function Leaderboard() {
                           }}>
                             {index === 0 && <span style={{ color: '#FFD700', marginRight: '0px', fontSize: '16px' }}>👑</span>}
                             <img
-                              src={user?.profilePicture ? `${API}${user.profilePicture}` : `${API}/public/img/default_user_icon.png`}
+                              src={user?.profilePicture ? `${API}${user.profilePicture}` : DEFAULT_AVATAR_URL}
                               alt="Profile"
+                              width={40}
+                              height={40}
+                              loading="lazy"
+                              decoding="async"
                               style={{
                                 width: '40px',
                                 height: '40px',
@@ -377,7 +382,7 @@ export default function Leaderboard() {
                                 border: '2px solid #4a4a6e',
                               }}
                               onError={(e) => {
-                                e.target.src = `${API}/public/img/default_user_icon.png`;
+                                if (e.target.src !== DEFAULT_AVATAR_URL) e.target.src = DEFAULT_AVATAR_URL;
                               }}
                             />
                             <span>{displayUserName(user)}</span>

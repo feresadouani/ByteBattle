@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import { API_BASE_URL } from '../config/api';
 import './SoloModePage.css';
 
-const API = 'http://localhost:3000';
+const API = API_BASE_URL;
 
 const getDifficultyClass = (difficulty) => {
     return difficulty ? `difficulty-${difficulty.toUpperCase()}` : '';

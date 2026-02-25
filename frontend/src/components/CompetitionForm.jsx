@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../config/api';
 
-const API = 'http://localhost:3000';
+const API = API_BASE_URL;
 
 export default function CompetitionForm({ onClose, onSuccess }) {
     const [formData, setFormData] = useState({
@@ -10,6 +11,8 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         timeLimit: 30,
         problemStatement: '',
         language: 'javascript',
+        testCases: [{ input: '', expectedOutput: '' }],
+        maxParticipants: 2,
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -19,7 +22,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
     };
 
     const handleTestCaseChange = (index, field, value) => {
-        const newTestCases = [...formData.testCases];
+        const newTestCases = [...(formData.testCases ?? [])];
         newTestCases[index][field] = value;
         setFormData({ ...formData, testCases: newTestCases });
     };
@@ -27,12 +30,12 @@ export default function CompetitionForm({ onClose, onSuccess }) {
     const addTestCase = () => {
         setFormData({
             ...formData,
-            testCases: [...formData.testCases, { input: '', expectedOutput: '' }],
+            testCases: [...(formData.testCases ?? []), { input: '', expectedOutput: '' }],
         });
     };
 
     const removeTestCase = (index) => {
-        const newTestCases = formData.testCases.filter((_, i) => i !== index);
+        const newTestCases = (formData.testCases ?? []).filter((_, i) => i !== index);
         setFormData({ ...formData, testCases: newTestCases });
     };
 
@@ -49,9 +52,9 @@ export default function CompetitionForm({ onClose, onSuccess }) {
             });
             setFormData({
                 ...formData,
-                name: data.name,
-                problemStatement: data.problemStatement,
-                testCases: data.testCases,
+                name: data.name ?? '',
+                problemStatement: data.problemStatement ?? '',
+                testCases: Array.isArray(data.testCases) ? data.testCases : [],
             });
         } catch (err) {
             setError(err.response?.data?.message || 'Failed to generate AI problem');
@@ -73,6 +76,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                 aim: 'Quick Match',
                 starterCode: '',
                 testCases: [],
+                maxParticipants: (formData.maxParticipants === 0 || formData.maxParticipants === '0') ? 0 : (Number(formData.maxParticipants) || 2),
             };
             const { data } = await axios.post(`${API}/competitions`, submitData, {
                 withCredentials: true,
@@ -163,6 +167,24 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
+                                <label>Max Players</label>
+                                <select
+                                    name="maxParticipants"
+                                    className="form-control"
+                                    value={formData.maxParticipants}
+                                    onChange={handleChange}
+                                    style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
+                                >
+                                    <option value={2}>2 (1v1)</option>
+                                    <option value={4}>4</option>
+                                    <option value={6}>6</option>
+                                    <option value={8}>8</option>
+                                    <option value={10}>10</option>
+                                    <option value={0}>No limit</option>
+                                </select>
+                            </div>
+
+                            <div className="form-group">
                                 <div className="d-flex justify-content-between align-items-center mb-2">
                                     <label className="mb-0">Problem Statement *</label>
                                     <button
@@ -189,12 +211,12 @@ export default function CompetitionForm({ onClose, onSuccess }) {
 
                             <div className="form-group">
                                 <label>Test Cases *</label>
-                                {formData.testCases.map((testCase, index) => (
+                                {(formData.testCases ?? []).map((testCase, index) => (
                                     <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }}>
                                         <div className="card-body">
                                             <div className="d-flex justify-content-between align-items-center mb-2">
                                                 <h6 className="mb-0">Test Case {index + 1}</h6>
-                                                {formData.testCases.length > 1 && (
+                                                {(formData.testCases ?? []).length > 1 && (
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-danger"

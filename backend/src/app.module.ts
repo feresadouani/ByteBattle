@@ -26,6 +26,12 @@ import { Rank } from './rank/rank.entity';
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'public'),
       serveRoot: '/public',
+      serveStaticOptions: {
+        maxAge: 86400 * 7, // 7 days in seconds - browser caches and reuses, one request per week
+        setHeaders: (res) => {
+          res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        },
+      },
     }),
     TypeOrmModule.forRoot({
       type: 'mongodb',

@@ -4,6 +4,7 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config/api';
 import './Auth.css';
 
 export default function SignUpPage() {
@@ -15,7 +16,7 @@ export default function SignUpPage() {
     e.preventDefault();
     try {
       await axios.post(
-        "http://localhost:3000/auth/register",
+        `${API_BASE_URL}/auth/register`,
         {
           email: e.target.email.value,
           password: e.target.password.value,
@@ -27,11 +28,13 @@ export default function SignUpPage() {
       await refetch();
       navigate("/");
     } catch (err) {
-      console.error(err);
-      const errorMsg = err.response?.data?.message || err.message || 'Une erreur inconnue est survenue';
-      setError(errorMsg);
       // Temporary: Alert the error so the user can tell us what it is
       alert(`Debug Error: ${JSON.stringify(err.response?.data || err.message)}`);
+      // Temporary: Alert the error so the user can tell us what it is
+      alert(`Debug Error: ${JSON.stringify(err.response?.data || err.message)}`);
+      console.error(err);
+      const errorMsg = err.response?.data?.message || err.message || 'An unknown error occurred';
+      setError(errorMsg);
     }
   };
 
@@ -52,9 +55,9 @@ export default function SignUpPage() {
           <div className="row justify-content-center">
             <div className="col-lg-5 col-md-7">
               <div className="auth_card">
-                <h2 className="auth_title">Inscription</h2>
-                <p className="auth_subtitle">Créez votre compte</p>
-                {error && <div className="alert alert-danger">{error}</div>}
+                <h2 className="auth_title">Sign Up</h2>
+                <p className="auth_subtitle">Create your account</p>
+                {error && <div className="alert alert-danger" style={{ borderRadius: '10px', padding: '12px 16px' }}>{error}</div>}
                 <form className="form-contact auth_form" onSubmit={handleSubmit}>
                   <div className="form-group">
                     <label htmlFor="signup-firstname">First Name</label>
@@ -62,7 +65,7 @@ export default function SignUpPage() {
                       type="text"
                       id="signup-firstname"
                       className="form-control"
-                      placeholder="Votre prénom"
+                      placeholder="Your first name"
                       name="firstname"
                       autoComplete="given-name"
                     />
@@ -73,7 +76,7 @@ export default function SignUpPage() {
                       type="text"
                       id="signup-lastname"
                       className="form-control"
-                      placeholder="Votre nom"
+                      placeholder="Your last name"
                       name="lastname"
                       autoComplete="family-name"
                     />
@@ -84,39 +87,39 @@ export default function SignUpPage() {
                       type="email"
                       id="signup-email"
                       className="form-control"
-                      placeholder="votre@email.com"
+                      placeholder="your@email.com"
                       name="email"
                       autoComplete="email"
                     />
                   </div>
                   <div className="form-group">
-                    <label htmlFor="signup-password">Mot de passe</label>
+                    <label htmlFor="signup-password">Password</label>
                     <input
                       type="password"
                       id="signup-password"
                       className="form-control"
-                      placeholder="Mot de passe"
+                      placeholder="Password"
                       name="password"
                       autoComplete="new-password"
                     />
                   </div>
                   <div className="form-group">
-                    <label htmlFor="signup-confirm">Confirmer le mot de passe</label>
+                    <label htmlFor="signup-confirm">Confirm Password</label>
                     <input
                       type="password"
                       id="signup-confirm"
                       className="form-control"
-                      placeholder="Confirmer le mot de passe"
+                      placeholder="Confirm password"
                       name="confirmPassword"
                       autoComplete="new-password"
                     />
                   </div>
                   <button type="submit" className="btn_1 auth_btn">
-                    S'inscrire
+                    Sign Up
                   </button>
                 </form>
                 <p className="auth_footer_text">
-                  Déjà un compte ? <Link to="/login">Se connecter</Link>
+                  Already have an account? <Link to="/login">Sign In</Link>
                 </p>
               </div>
             </div>

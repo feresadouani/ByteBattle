@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import AdminChallengeForm from '../components/AdminChallengeForm';
 
-const API = 'http://localhost:3000';
+import { API_BASE_URL } from '../config/api';
+const API = API_BASE_URL;
 
 const getDifficultyBadge = (difficulty) => {
   const badges = {

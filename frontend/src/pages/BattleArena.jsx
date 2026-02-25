@@ -7,7 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 
-const API = 'http://localhost:3000';
+import { API_BASE_URL } from '../config/api';
+const API = API_BASE_URL;
 
 export default function BattleArena() {
     const { id } = useParams();
@@ -18,6 +19,8 @@ export default function BattleArena() {
     const [message, setMessage] = useState('');
     const [timeRemaining, setTimeRemaining] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [hint, setHint] = useState('');
+    const [hintLoading, setHintLoading] = useState(false);
 
     useEffect(() => {
         loadCompetition();
@@ -82,8 +85,24 @@ export default function BattleArena() {
             setCompetition(data);
             setMessage('Solution submitted! Waiting for opponent to finish their ritual...');
         } catch (error) {
-
             setMessage('Error: ' + (error.response?.data?.message || error.message));
+        }
+    };
+
+    const handleGetHint = async () => {
+        setHintLoading(true);
+        setHint('');
+        try {
+            const { data } = await axios.post(
+                `${API}/competitions/${id}/hint`,
+                { solution: solution || undefined },
+                { withCredentials: true }
+            );
+            setHint(data.hint || 'No hint available.');
+        } catch (error) {
+            setHint('Could not load hint: ' + (error.response?.data?.message || error.message));
+        } finally {
+            setHintLoading(false);
         }
     };
 
@@ -126,7 +145,12 @@ export default function BattleArena() {
 
     const getMyScore = () => {
         const myScore = competition?.scores?.find(s => s.userId === user?.id);
-        return myScore?.score || 0;
+        return myScore?.score ?? 0;
+    };
+
+    const getMyFeedback = () => {
+        const myScore = competition?.scores?.find(s => s.userId === user?.id);
+        return myScore?.feedback || null;
     };
 
     const getOpponentScore = () => {
@@ -281,30 +305,47 @@ export default function BattleArena() {
                                         </div>
                                     </div>
                                 )}
+                                {getMyFeedback() && (
+                                    <div className="alert mb-3 alert-info" style={{ backgroundColor: '#1e2a3a', border: '1px solid #00cfd5', color: '#e0e0e0' }}>
+                                        <strong>🤖 AI correction:</strong> {getMyFeedback()}
+                                    </div>
+                                )}
+                                {hint && (
+                                    <div className="alert mb-3" style={{ backgroundColor: '#2a2a1e', border: '1px solid #ffc107', color: '#e0e0e0' }}>
+                                        <strong>💡 Hint:</strong> {hint}
+                                    </div>
+                                )}
                                 {message && (
                                     <div className={`alert mb-3 ${message.includes('Error') ? 'alert-danger' : (message.includes('gave up') || message.includes('Waiting') ? 'alert-warning' : 'alert-success')}`}>
                                         {message}
                                     </div>
                                 )}
 
-
-
                                 <div className="mt-3 d-flex justify-content-between">
-                                    <div className="d-flex">
+                                    <div className="d-flex flex-wrap align-items-center gap-2">
                                         <button
-                                            className="btn btn_1 mr-2"
+                                            className="btn btn_1"
                                             onClick={handleSubmit}
                                             disabled={isFinished}
                                         >
                                             🚀 Submit Solution
                                         </button>
                                         {!isFinished && (
-                                            <button
-                                                className="btn btn-outline-warning"
-                                                onClick={handleGiveUp}
-                                            >
-                                                🏳️ Give Up
-                                            </button>
+                                            <>
+                                                <button
+                                                    className="btn btn-outline-info"
+                                                    onClick={handleGetHint}
+                                                    disabled={hintLoading}
+                                                >
+                                                    {hintLoading ? '…' : '💡 Get hint'}
+                                                </button>
+                                                <button
+                                                    className="btn btn-outline-warning"
+                                                    onClick={handleGiveUp}
+                                                >
+                                                    🏳️ Give Up
+                                                </button>
+                                            </>
                                         )}
                                     </div>
                                     {isHost && !isFinished && (

@@ -6,7 +6,8 @@ import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import './Auth.css';
 
-const API = 'http://localhost:3000';
+import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../config/api';
+const API = API_BASE_URL;
 
 export default function ProfilePage() {
   const { user, loading: authLoading, refetch } = useAuth();
@@ -39,7 +40,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (user) {
-      const currentPreview = user.profilePicture ? `${API}${user.profilePicture}` : `${API}/public/img/default_user_icon.png`;
+      const currentPreview = user.profilePicture ? `${API}${user.profilePicture}` : DEFAULT_AVATAR_URL;
       setProfileForm({
         firstname: user.firstname || '',
         lastname: user.lastname || '',
@@ -170,7 +171,7 @@ export default function ProfilePage() {
       setProfileSuccess('Profile updated successfully.');
     } catch (err) {
       setProfileError(err.response?.data?.message || 'Error updating profile.');
-      setImagePreview(user.profilePicture ? `${API}${user.profilePicture}` : `${API}/public/img/default_user_icon.png`);
+      setImagePreview(user.profilePicture ? `${API}${user.profilePicture}` : DEFAULT_AVATAR_URL);
     } finally {
       setProfileLoading(false);
     }
@@ -339,7 +340,7 @@ export default function ProfilePage() {
               <h2 className="auth_title">My Profile</h2>
               <p className="auth_subtitle">Edit your personal information</p>
 
-              {/* Formulaire profil */}
+              {/* Profile form */}
               <div className="auth_card profile_card">
                 
                 <h3 className="profile_section_title">Personal Information</h3>
@@ -350,6 +351,9 @@ export default function ProfilePage() {
                     <img
                       src={imagePreview}
                       alt="Profile"
+                      width={120}
+                      height={120}
+                      decoding="async"
                       style={{
                         width: '120px',
                         height: '120px',
@@ -358,7 +362,7 @@ export default function ProfilePage() {
                         border: '3px solid #ddd',
                       }}
                       onError={(e) => {
-                        e.target.src = `${API}/public/img/default_user_icon.png`;
+                        if (e.target.src !== DEFAULT_AVATAR_URL) e.target.src = DEFAULT_AVATAR_URL;
                       }}
                     />
                   </div>
@@ -477,7 +481,7 @@ export default function ProfilePage() {
                 </form>
               </div>
 
-              {/* Formulaire mot de passe - Nouvelle version avec vérification */}
+              {/* Change password form with verification */}
               <div className="auth_card profile_card mt-4">
                 <h3 className="profile_section_title">Change Password</h3>
                 <form className="form-contact auth_form" onSubmit={handlePasswordSubmit}>
