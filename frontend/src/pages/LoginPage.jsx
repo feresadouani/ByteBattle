@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import './AuthGame.css';
+import logo from '../assets/img/logo.png';
 
 // Floating code particles config
 const PARTICLES = [
@@ -83,7 +84,9 @@ export default function LoginPage() {
         {/* ── Left Brand Panel ── */}
         <div className="game-auth-brand">
           <div className="game-auth-logo">
-            <div className="game-auth-logo-icon">⚔️</div>
+            <div className="game-auth-logo-icon">
+              <img src={logo} alt="League of Code" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </div>
             <div className="game-auth-logo-text">
               League <span>of</span> Code
             </div>

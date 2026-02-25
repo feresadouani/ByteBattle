@@ -1,0 +1,136 @@
+/* CompetitionLobby – card & header */
+.lobby-card {
+    background-color: #1a1a2e;
+    color: white;
+    border: 2px solid #4a4a6e;
+}
+
+.lobby-card-header {
+    background-color: #2a2a3e;
+    border-bottom: 2px solid #4a4a6e;
+}
+
+.lobby-difficulty-badge {
+    font-size: 14px;
+}
+
+/* Invite: join code box */
+.lobby-join-code {
+    background-color: #2a2a3e;
+    border: 3px solid #6c63ff;
+    border-radius: 12px;
+    font-size: 48px;
+    font-weight: bold;
+    letter-spacing: 10px;
+    font-family: monospace;
+    display: inline-block;
+}
+
+/* Share buttons (Copy code, Copy link, Show QR) */
+.lobby-btn-share {
+    color: white;
+    border: 1px solid #6c63ff;
+    border-radius: 8px;
+    padding: 10px 16px;
+}
+
+.lobby-btn-share-default {
+    background-color: #2a2a3e;
+}
+
+.lobby-btn-share-copied {
+    background-color: #4CAF50;
+}
+
+.lobby-btn-share-qr {
+    background-color: #2a2a3e;
+}
+
+.lobby-btn-share-qr.active {
+    background-color: #6c63ff;
+}
+
+/* QR code container */
+.lobby-qr-container {
+    display: inline-block;
+    padding: 24px;
+    background-color: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(108, 99, 255, 0.25);
+    border: 2px solid #6c63ff;
+}
+
+.lobby-qr-title {
+    font-size: 14px;
+}
+
+/* Problem preview */
+.lobby-problem-box {
+    background-color: #2a2a3e;
+    border-radius: 5px;
+    max-height: 120px;
+    overflow-y: auto;
+}
+
+/* Participant cards */
+.lobby-participant-card {
+    background-color: #2a2a3e;
+    border-radius: 8px;
+    border: 1px solid #4a4a6e;
+}
+
+.lobby-participant-card.is-host {
+    border: 2px solid #FFD700;
+}
+
+.lobby-participant-actions {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+}
+
+.lobby-dropdown-trigger {
+    background-color: transparent;
+    color: #888;
+    border: none;
+    padding: 4px 8px;
+}
+
+.lobby-dropdown-overlay {
+    inset: 0;
+    z-index: 10;
+}
+
+.lobby-dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 11;
+    min-width: 160px;
+    background-color: #2a2a3e;
+    border: 1px solid #4a4a6e;
+    border-radius: 8px;
+    padding: 4px 0;
+}
+
+.lobby-dropdown-item-kick {
+    background-color: transparent;
+    color: #f44336;
+}
+
+.lobby-badge-ready {
+    background-color: #4CAF50;
+    margin-top: 4px;
+}
+
+.lobby-badge-not-ready {
+    background-color: #6c757d;
+    margin-top: 4px;
+}
+
+/* Empty / loading / waiting slots */
+.lobby-slot-placeholder {
+    background-color: #2a2a3e;
+    border-radius: 8px;
+    border: 2px dashed #4a4a6e;
+}

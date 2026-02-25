@@ -12,7 +12,7 @@ export default function AboutUs() {
                 alt="About us"
                 width={500}
                 height={400}
-                fetchPriority="high"
+                loading="lazy"
                 decoding="async"
               />
             </div>

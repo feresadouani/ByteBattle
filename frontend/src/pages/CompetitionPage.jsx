@@ -1,19 +1,30 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import CompetitionForm from '../components/CompetitionForm';
 import CompetitionLobby from '../components/CompetitionLobby';
+import { API_BASE_URL } from '../config/api';
 
-const API = 'http://localhost:3000';
+const API = API_BASE_URL;
 
 export default function CompetitionPage() {
     const { user } = useAuth();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [showForm, setShowForm] = useState(false);
     const [joinCode, setJoinCode] = useState(['', '', '', '']);
     const [message, setMessage] = useState('');
     const [currentLobby, setCurrentLobby] = useState(null);
+
+    // Pre-fill join code from URL ?code=1234
+    useEffect(() => {
+        const code = searchParams.get('code');
+        if (code && /^\d{4}$/.test(code)) {
+            setJoinCode(code.split(''));
+        }
+    }, [searchParams]);
 
     const handleJoinCodeChange = (index, value) => {
         if (value.length > 1) return; // Only allow single digit
@@ -96,7 +107,7 @@ export default function CompetitionPage() {
         return (
             <div className="body_bg">
                 <Header />
-                <CompetitionLobby competition={currentLobby} onLeave={handleLeaveLobby} />
+                <CompetitionLobby competition={currentLobby} currentUserId={user._id} onLeave={handleLeaveLobby} />
                 <Footer />
             </div>
         );

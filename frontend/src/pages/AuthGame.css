@@ -168,16 +168,16 @@
 }
 
 .game-auth-logo-icon {
-    width: 52px;
-    height: 52px;
-    background: linear-gradient(135deg, #e60026, #8b0000);
+    width: 64px;
+    height: 64px;
+    background: transparent;
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 26px;
-    box-shadow: 0 0 24px rgba(230, 0, 38, 0.5);
+    filter: drop-shadow(0 0 14px rgba(230, 0, 38, 0.55));
     flex-shrink: 0;
+    overflow: visible;
 }
 
 .game-auth-logo-text {

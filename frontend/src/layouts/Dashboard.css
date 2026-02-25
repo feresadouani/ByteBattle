@@ -1,6 +1,6 @@
-/* Isolation du dashboard : évite les conflits avec le template gaming */
+/* Dashboard isolation: avoids conflicts with gaming template */
 
-/* Reset complet quand le dashboard est actif */
+/* Full reset when dashboard is active */
 html[data-dashboard="true"] {
   background: #f3f6f9 !important;
 }
@@ -18,13 +18,13 @@ html[data-dashboard="true"] #root {
   min-height: 100vh;
 }
 
-/* Annuler body_bg et autres backgrounds du template gaming */
+/* Override body_bg and other gaming template backgrounds */
 html[data-dashboard="true"] .body_bg,
 html[data-dashboard="true"] .banner_part {
   display: none !important;
 }
 
-/* Wrapper dashboard : fond neutre, pas de répétition */
+/* Dashboard wrapper: neutral background, no repeat */
 html[data-dashboard="true"] .wrapper {
   background: #f3f6f9 !important;
   background-image: none !important;
@@ -36,11 +36,27 @@ html[data-dashboard="true"] .sidenav-user {
   background-size: cover !important;
 }
 
-/* S'assurer que le logo ne se répète pas */
+/* Ensure logo does not repeat + larger size */
 html[data-dashboard="true"] .logo-topbar img,
-html[data-dashboard="true"] .logo img {
+html[data-dashboard="true"] .logo-topbar .logo-lg img {
   background: none !important;
   background-image: none !important;
+  max-height: 48px !important;
+  height: auto !important;
+  width: auto !important;
+  object-fit: contain !important;
+}
+html[data-dashboard="true"] .logo img,
+html[data-dashboard="true"] .logo .logo-lg img {
+  background: none !important;
+  background-image: none !important;
+  max-height: 52px !important;
+  height: auto !important;
+  width: auto !important;
+  object-fit: contain !important;
+}
+html[data-dashboard="true"] .logo-sm img {
+  max-height: 36px !important;
 }
 
 /* Content page et footer */

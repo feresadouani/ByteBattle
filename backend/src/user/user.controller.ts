@@ -1,7 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import * as multer from 'multer';
 import { MongoRepository } from 'typeorm';
 import { User } from './User.entity';
 import { UserService } from './user.service';
+import { Public } from '../auth/public.decorator';
 
 @Controller('user')
 export class UserController {
@@ -11,6 +14,18 @@ export class UserController {
         const users = await this.userService.findAll();
         return users;
     }
+
+    @Public()
+    @Get("/by-email/:email")
+    async getUserByEmail(@Param('email') email: string) {
+        const user = await this.userService.findByEmail(email);
+        if (!user) {
+            return null;
+        }
+        const { password, ...userWithoutPassword } = user;
+        return userWithoutPassword;
+    }
+
     @Patch("/updatepassword/:id")
     async updatePassword(@Param('id') id: string, @Body('newPassword') newPassword: string) {
         const result = await this.userService.updatePassword(id, newPassword);
@@ -32,8 +47,13 @@ export class UserController {
         return result;
     }
     @Patch("/update/:id")
-    async updateProfile(@Param('id') id: string, @Body() profile: Partial<User>) {
-        const result = await this.userService.updateProfile(id, profile);
+    @UseInterceptors(FileInterceptor('profilePicture'))
+    async updateProfile(
+        @Param('id') id: string,
+        @Body() profile: Partial<User>,
+        @UploadedFile() file?: multer.File
+    ) {
+        const result = await this.userService.updateProfileWithPicture(id, profile, file);
         return result;
     }
 

@@ -6,8 +6,9 @@ import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import './QueueModePage.css';
 import { io } from 'socket.io-client';
+import { API_BASE_URL } from '../config/api';
 
-const API = 'http://localhost:3000';
+const API = API_BASE_URL;
 
 export default function QueueModePage() {
     const { user } = useAuth();
@@ -38,7 +39,7 @@ export default function QueueModePage() {
     useEffect(() => {
         // Setup socket.io connection as a server fallback for cross-device/tab matching
         try {
-            const socket = io('http://localhost:3000/match', { query: { clientId, userId: user?.id, name: user?.firstname || user?.email } });
+            const socket = io(`${API_BASE_URL}/match`, { query: { clientId, userId: user?.id, name: user?.firstname || user?.email } });
             socketRef.current = socket;
             socket.on('connect', () => {
                 console.log('✓ Socket connected to /match namespace, socket.id:', socket.id, 'isConnected:', socket.connected);

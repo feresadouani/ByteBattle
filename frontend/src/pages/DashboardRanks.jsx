@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import './DashboardUsers.css';
 
-const API = 'http://localhost:3000';
+import { API_BASE_URL } from '../config/api';
+const API = API_BASE_URL;
 
 export default function DashboardRanks() {
   const [ranks, setRanks] = useState([]);

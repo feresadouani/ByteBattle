@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import './DashboardUsers.css';
 
-const API = 'http://localhost:3000';
+import { API_BASE_URL } from '../config/api';
+const API = API_BASE_URL;
 
 export default function DashboardLanguages() {
   const [languages, setLanguages] = useState([]);
@@ -26,7 +27,7 @@ export default function DashboardLanguages() {
       const { data } = await axios.get(`${API}/languages`, { withCredentials: true });
       setLanguages(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Impossible de charger les langages');
+      setError(err.response?.data?.message || 'Unable to load languages');
       setLanguages([]);
     } finally {
       if (showLoading) setLoading(false);
@@ -109,7 +110,7 @@ export default function DashboardLanguages() {
       await fetchLanguages(false);
       closeAddModal();
     } catch (err) {
-      setSubmitError(err.response?.data?.message || 'Erreur lors de l\'ajout du langage');
+      setSubmitError(err.response?.data?.message || 'Error while adding language');
     } finally {
       setSubmitLoading(false);
     }
@@ -135,7 +136,7 @@ export default function DashboardLanguages() {
       await fetchLanguages(false);
       closeEditModal();
     } catch (err) {
-      setSubmitError(err.response?.data?.message || 'Erreur lors de la mise à jour du langage');
+      setSubmitError(err.response?.data?.message || 'Error while updating language');
     } finally {
       setSubmitLoading(false);
     }
@@ -146,19 +147,19 @@ export default function DashboardLanguages() {
       await axios.patch(`${API}/languages/${language._id}/toggle-active`, {}, { withCredentials: true });
       await fetchLanguages(false);
     } catch (err) {
-      setError(err.response?.data?.message || 'Erreur lors de la modification');
+      setError(err.response?.data?.message || 'Error while updating');
     }
   }, [fetchLanguages]);
 
   const handleDeleteLanguage = useCallback(async (language) => {
-    if (!window.confirm(`Êtes-vous sûr de vouloir supprimer le langage "${language.displayName || language.name}" ?`)) {
+    if (!window.confirm(`Are you sure you want to delete the language "${language.displayName || language.name}"?`)) {
       return;
     }
     try {
       await axios.delete(`${API}/languages/${language._id}`, { withCredentials: true });
       await fetchLanguages(false);
     } catch (err) {
-      setError(err.response?.data?.message || 'Erreur lors de la suppression');
+      setError(err.response?.data?.message || 'Error while deleting');
     }
   }, [fetchLanguages]);
 
@@ -167,13 +168,13 @@ export default function DashboardLanguages() {
       <div className="container-fluid">
         <div className="page-title-head d-flex align-items-center">
           <div className="flex-grow-1">
-            <h4 className="page-main-title m-0">Langages de programmation</h4>
+            <h4 className="page-main-title m-0">Programming languages</h4>
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">
               <li className="breadcrumb-item"><Link to="/">League of Codes</Link></li>
               <li className="breadcrumb-item"><Link to="/dashboard">Dashboard</Link></li>
-              <li className="breadcrumb-item active">Langages</li>
+              <li className="breadcrumb-item active">Languages</li>
             </ol>
           </div>
         </div>
@@ -199,7 +200,7 @@ export default function DashboardLanguages() {
               <div className="col">
                 <div className="card">
                   <div className="card-body p-3">
-                    <h5 className="text-muted fs-13 text-uppercase mb-2">Actifs</h5>
+                    <h5 className="text-muted fs-13 text-uppercase mb-2">Active</h5>
                     <div className="d-flex align-items-center gap-2">
                       <span className="avatar-sm">
                         <span className="avatar-title bg-success-subtle text-success rounded-circle fs-22">
@@ -214,7 +215,7 @@ export default function DashboardLanguages() {
               <div className="col">
                 <div className="card">
                   <div className="card-body p-3">
-                    <h5 className="text-muted fs-13 text-uppercase mb-2">Inactifs</h5>
+                    <h5 className="text-muted fs-13 text-uppercase mb-2">Inactive</h5>
                     <div className="d-flex align-items-center gap-2">
                       <span className="avatar-sm">
                         <span className="avatar-title bg-danger-subtle text-danger rounded-circle fs-22">
@@ -235,7 +236,7 @@ export default function DashboardLanguages() {
                       onClick={openAddModal}
                     >
                       <i className="ti ti-plus" />
-                      Ajouter un langage
+                      Add language
                     </button>
                   </div>
                 </div>
@@ -250,7 +251,7 @@ export default function DashboardLanguages() {
                     <input
                       type="text"
                       className="form-control"
-                      placeholder="Rechercher un langage..."
+                      placeholder="Search language..."
                       value={search}
                       onChange={(e) => {
                         setSearch(e.target.value);
@@ -284,7 +285,7 @@ export default function DashboardLanguages() {
                 {loading ? (
                   <div className="text-center py-5">
                     <div className="spinner-border text-primary" role="status">
-                      <span className="visually-hidden">Chargement...</span>
+                      <span className="visually-hidden">Loading...</span>
                     </div>
                   </div>
                 ) : error ? (
@@ -296,11 +297,11 @@ export default function DashboardLanguages() {
                   <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
                     <thead>
                       <tr>
-                        <th>Nom</th>
-                        <th>Nom d'affichage</th>
+                        <th>Name</th>
+                        <th>Display name</th>
                         <th>Version</th>
                         <th>Statut</th>
-                        <th>Créé le</th>
+                        <th>Created</th>
                         <th style={{ width: 120 }}>Actions</th>
                       </tr>
                     </thead>
@@ -308,18 +309,18 @@ export default function DashboardLanguages() {
                       {paginatedLanguages.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="text-center text-muted py-4">
-                            Aucun langage trouvé
+                            No languages found
                           </td>
                         </tr>
                       ) : (
                         paginatedLanguages.map((language) => (
                           <tr key={language._id}>
                             <td>
-                              <span className="text-muted fs-12">Nom</span>
+                              <span className="text-muted fs-12">Name</span>
                               <h5 className="fs-base mb-0">{language.name || '—'}</h5>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Nom d'affichage</span>
+                              <span className="text-muted fs-12">Display name</span>
                               <h5 className="fs-base mb-0 fw-normal">{language.displayName || language.name || '—'}</h5>
                             </td>
                             <td>
@@ -337,17 +338,17 @@ export default function DashboardLanguages() {
                               <h5 className="fs-base mb-0 fw-normal">
                                 {language.isActive !== false ? (
                                   <span className="badge badge-soft-success">
-                                    <i className="ti ti-circle-filled fs-12 me-1" /> Actif
+                                    <i className="ti ti-circle-filled fs-12 me-1" /> Active
                                   </span>
                                 ) : (
                                   <span className="badge badge-soft-danger">
-                                    <i className="ti ti-circle-filled fs-12 me-1" /> Inactif
+                                    <i className="ti ti-circle-filled fs-12 me-1" /> Inactive
                                   </span>
                                 )}
                               </h5>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Créé le</span>
+                              <span className="text-muted fs-12">Created</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 {language.createdAt
                                   ? new Date(language.createdAt).toLocaleDateString('fr-FR', {
@@ -364,7 +365,7 @@ export default function DashboardLanguages() {
                                   type="button"
                                   className="btn btn-sm btn-primary btn-icon"
                                   onClick={() => openEditModal(language)}
-                                  title="Modifier"
+                                  title="Edit"
                                 >
                                   <i className="ti ti-edit" />
                                 </button>
@@ -372,7 +373,7 @@ export default function DashboardLanguages() {
                                   type="button"
                                   className={`btn btn-sm btn-icon ${language.isActive !== false ? 'btn-warning' : 'btn-success'}`}
                                   onClick={() => handleToggleActive(language)}
-                                  title={language.isActive !== false ? 'Désactiver' : 'Activer'}
+                                  title={language.isActive !== false ? 'Disable' : 'Enable'}
                                 >
                                   <i className={language.isActive !== false ? 'ti ti-eye-off' : 'ti ti-eye'} />
                                 </button>
@@ -380,7 +381,7 @@ export default function DashboardLanguages() {
                                   type="button"
                                   className="btn btn-sm btn-danger btn-icon"
                                   onClick={() => handleDeleteLanguage(language)}
-                                  title="Supprimer"
+                                  title="Delete"
                                 >
                                   <i className="ti ti-trash" />
                                 </button>
@@ -397,9 +398,9 @@ export default function DashboardLanguages() {
                 <div className="card-footer border-0">
                   <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div className="text-muted">
-                      Affichage de <span className="fw-semibold">{start + 1}</span> à{' '}
+                      Showing <span className="fw-semibold">{start + 1}</span> to{' '}
                       <span className="fw-semibold">{Math.min(start + rowsPerPage, filteredLanguages.length)}</span> sur{' '}
-                      <span className="fw-semibold">{filteredLanguages.length}</span> entrées
+                      <span className="fw-semibold">{filteredLanguages.length}</span> entries
                     </div>
                     <nav>
                       <ul className="pagination pagination-sm pagination-boxed mb-0 justify-content-center">
@@ -459,12 +460,12 @@ export default function DashboardLanguages() {
         </div>
       </div>
 
-      {/* Modal Ajouter langage */}
+      {/* Add language modal */}
       {showAddModal && (
         <div className="user-form-modal-overlay" onClick={closeAddModal}>
           <div className="user-form-modal" onClick={(e) => e.stopPropagation()}>
             <div className="user-form-modal__header">
-              <h5 className="user-form-modal__title">Ajouter un langage</h5>
+              <h5 className="user-form-modal__title">Add language</h5>
               <button type="button" className="user-form-modal__close" onClick={closeAddModal} aria-label="Fermer">
                 <i className="ti ti-x" />
               </button>
@@ -477,7 +478,7 @@ export default function DashboardLanguages() {
                 </div>
               )}
               <div className="mb-3">
-                <label className="form-label">Nom du langage *</label>
+                <label className="form-label">Language name *</label>
                 <input
                   type="text"
                   className="form-control"
@@ -488,7 +489,7 @@ export default function DashboardLanguages() {
                 />
               </div>
               <div className="mb-3">
-                <label className="form-label">Nom d'affichage</label>
+                <label className="form-label">Display name</label>
                 <input
                   type="text"
                   className="form-control"
@@ -517,13 +518,13 @@ export default function DashboardLanguages() {
                     onChange={(e) => setLanguageForm((f) => ({ ...f, isActive: e.target.checked }))}
                   />
                   <label className="form-check-label" htmlFor="add-isActive">
-                    Actif
+                    Active
                   </label>
                 </div>
               </div>
               <div className="user-form-modal__footer">
                 <button type="button" className="btn btn-light" onClick={closeAddModal}>
-                  Annuler
+                  Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={submitLoading}>
                   {submitLoading ? (
@@ -532,7 +533,7 @@ export default function DashboardLanguages() {
                       Ajout...
                     </>
                   ) : (
-                    'Ajouter'
+                    'Add'
                   )}
                 </button>
               </div>
@@ -541,12 +542,12 @@ export default function DashboardLanguages() {
         </div>
       )}
 
-      {/* Modal Modifier langage */}
+      {/* Edit language modal */}
       {editingLanguage && (
         <div className="user-form-modal-overlay" onClick={closeEditModal}>
           <div className="user-form-modal" onClick={(e) => e.stopPropagation()}>
             <div className="user-form-modal__header">
-              <h5 className="user-form-modal__title">Modifier le langage</h5>
+              <h5 className="user-form-modal__title">Edit language</h5>
               <button type="button" className="user-form-modal__close" onClick={closeEditModal} aria-label="Fermer">
                 <i className="ti ti-x" />
               </button>
@@ -559,7 +560,7 @@ export default function DashboardLanguages() {
                 </div>
               )}
               <div className="mb-3">
-                <label className="form-label">Nom du langage *</label>
+                <label className="form-label">Language name *</label>
                 <input
                   type="text"
                   className="form-control"
@@ -570,7 +571,7 @@ export default function DashboardLanguages() {
                 />
               </div>
               <div className="mb-3">
-                <label className="form-label">Nom d'affichage</label>
+                <label className="form-label">Display name</label>
                 <input
                   type="text"
                   className="form-control"
@@ -599,13 +600,13 @@ export default function DashboardLanguages() {
                     onChange={(e) => setLanguageForm((f) => ({ ...f, isActive: e.target.checked }))}
                   />
                   <label className="form-check-label" htmlFor="edit-isActive">
-                    Actif
+                    Active
                   </label>
                 </div>
               </div>
               <div className="user-form-modal__footer">
                 <button type="button" className="btn btn-light" onClick={closeEditModal}>
-                  Annuler
+                  Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={submitLoading}>
                   {submitLoading ? (
@@ -614,7 +615,7 @@ export default function DashboardLanguages() {
                       Enregistrement...
                     </>
                   ) : (
-                    'Enregistrer'
+                    'Save'
                   )}
                 </button>
               </div>
@@ -627,11 +628,11 @@ export default function DashboardLanguages() {
         <div className="container-fluid">
           <div className="row">
             <div className="col-md-6 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Langages</span>
+              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Languages</span>
             </div>
             <div className="col-md-6">
               <div className="text-md-end d-none d-md-block">
-                <Link to="/">Retour au site</Link>
+                <Link to="/">Back to site</Link>
               </div>
             </div>
           </div>

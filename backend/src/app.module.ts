@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { join } from 'path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthGuard } from './auth/auth.guard';
@@ -21,6 +23,16 @@ import { Rank } from './rank/rank.entity';
 
 @Module({
   imports: [
+    ServeStaticModule.forRoot({
+      rootPath: join(__dirname, '..', 'public'),
+      serveRoot: '/public',
+      serveStaticOptions: {
+        maxAge: 86400 * 7, // 7 days in seconds - browser caches and reuses, one request per week
+        setHeaders: (res) => {
+          res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        },
+      },
+    }),
     TypeOrmModule.forRoot({
       type: 'mongodb',
       host: 'localhost',

@@ -5,6 +5,10 @@
   font-family: 'Poppins', sans-serif;
   background-color: transparent;
   transition: background-color 0.35s ease, box-shadow 0.35s ease;
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
 }
 
 .main_menu .nav-link,
@@ -17,12 +21,25 @@
 .menu_fixed {
   background-color: #1a1a1a !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  /* ensure the sticky header stays above content */
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1035;
 }
 
-/* Logo : taille cohérente avec le header */
+/* Reduce vertical spacing inside navbar to prevent elements colliding */
+.main_menu .navbar {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* Logo: larger size for better visibility */
 .main_menu .navbar-brand .header-logo,
 .main_menu .navbar-brand img {
-  max-height: 42px;
+  max-height: 56px;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -38,6 +55,23 @@
 @media (max-width: 991px) {
   .main_menu .navbar-brand .header-logo,
   .main_menu .navbar-brand img {
-    max-height: 38px;
+    max-height: 48px;
   }
+}
+
+/* Dropdown icon spacing and alignment */
+.dropdown-menu .dropdown-item,
+.dropdown-menu .dropdown-item-text {
+  display: flex;
+  align-items: center;
+}
+.dropdown-menu .icon {
+  margin-right: 8px;
+  min-width: 18px;
+  text-align: center;
+  opacity: 0.95;
+}
+/* Ensure the top name in dropdown is white for readability */
+.dropdown-menu .dropdown-item-text.fw-bold {
+  color: #ffffff;
 }

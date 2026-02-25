@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import './AuthGame.css';
+import logo from '../assets/img/logo.png';
 
 const PARTICLES = [
   { symbol: '</>', left: '5%', duration: '20s', delay: '0s', size: 13 },
@@ -183,7 +184,9 @@ export default function SignUpPage() {
         {/* ── Left Brand Panel ── */}
         <div className="game-auth-brand">
           <div className="game-auth-logo">
-            <div className="game-auth-logo-icon">⚔️</div>
+            <div className="game-auth-logo-icon">
+              <img src={logo} alt="League of Code" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </div>
             <div className="game-auth-logo-text">League <span>of</span> Code</div>
           </div>
           <h1 className="game-auth-tagline">
