@@ -1,365 +1,200 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
-import Header from '../components/Header';
-import Footer from '../components/Footer';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
-import { API_BASE_URL } from '../config/api';
-import './Auth.css';
+import './AuthGame.css';
+import logo from '../assets/img/logo.png';
+
+// Floating code particles config
+const PARTICLES = [
+  { symbol: '</>', left: '8%', duration: '18s', delay: '0s', size: 14 },
+  { symbol: '{}', left: '20%', duration: '22s', delay: '3s', size: 12 },
+  { symbol: '=>', left: '35%', duration: '16s', delay: '7s', size: 16 },
+  { symbol: '01', left: '50%', duration: '25s', delay: '1s', size: 11 },
+  { symbol: '();', left: '62%', duration: '19s', delay: '5s', size: 13 },
+  { symbol: '[]', left: '75%', duration: '21s', delay: '9s', size: 12 },
+  { symbol: '&&', left: '88%', duration: '17s', delay: '2s', size: 14 },
+  { symbol: '<!>', left: '15%', duration: '23s', delay: '11s', size: 11 },
+  { symbol: '::', left: '45%', duration: '20s', delay: '6s', size: 13 },
+  { symbol: '??', left: '92%', duration: '15s', delay: '4s', size: 12 },
+];
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const { refetch } = useAuth();
-  const [showForgotModal, setShowForgotModal] = useState(false);
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
-  const [showPasswordResetModal, setShowPasswordResetModal] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
-  const [userId, setUserId] = useState('');
-  const [loginError, setLoginError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoginError('');
+    setError('');
+    setLoading(true);
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(e.target.email.value)) {
+      setError('Please enter a valid email address.');
+      setLoading(false);
+      return;
+    }
+
     try {
       await axios.post(
-        `${API_BASE_URL}/auth/login`,
-        {
-          email: e.target.email.value,
-          password: e.target.password.value
-        },
+        'http://localhost:3000/auth/login',
+        { email: e.target.email.value, password: e.target.password.value },
         { withCredentials: true }
       );
       await refetch();
-      const { data } = await axios.get(`${API_BASE_URL}/auth/me`, { withCredentials: true });
-      if (data?.role === "ADMIN") navigate("/dashboard");
-      else navigate("/");
+      const { data } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      if (data?.role === 'ADMIN') navigate('/dashboard');
+      else navigate('/');
     } catch (err) {
-      setLoginError(err.response?.data?.message || 'Email or password incorrect.');
-    }
-  };
-
-  const handleForgotPasswordClick = () => {
-    setShowForgotModal(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-    setForgotEmail('');
-  };
-
-  const handleSendVerificationCode = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/auth/password-change/initiate`,
-        { email: forgotEmail }
-      );
-      
-      // Get user ID from email
-      const userResponse = await axios.get(`${API_BASE_URL}/user/by-email/${forgotEmail}`);
-      if (!userResponse.data || !userResponse.data._id) {
-        setErrorMessage('User not found.');
-        setLoading(false);
-        return;
-      }
-      setUserId(userResponse.data._id);
-      
-      setSuccessMessage('A verification code has been sent to your email.');
-      setTimeout(() => {
-        setShowForgotModal(false);
-        setShowVerificationModal(true);
-        setSuccessMessage('');
-      }, 1500);
-    } catch (err) {
-      setErrorMessage(err.response?.data?.message || 'Error sending verification code.');
+      const msg = err.response?.data?.message || 'Incorrect email or password.';
+      setError(msg);
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleVerifyCode = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-
-    try {
-      await axios.post(
-        `${API_BASE_URL}/auth/password-change/verify-code`,
-        {
-          userId: userId,
-          email: forgotEmail,
-          verificationCode: verificationCode
-        }
-      );
-      
-      setSuccessMessage('Verification code is correct!');
-      setTimeout(() => {
-        setShowVerificationModal(false);
-        setShowPasswordResetModal(true);
-        setSuccessMessage('');
-      }, 1500);
-    } catch (err) {
-      setErrorMessage(err.response?.data?.message || 'Invalid verification code.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResetPassword = async (e) => {
-    e.preventDefault();
-    setErrorMessage('');
-    setSuccessMessage('');
-
-    if (newPassword !== confirmPassword) {
-      setErrorMessage('Passwords do not match.');
-      return;
-    }
-
-    if (newPassword.length < 6) {
-      setErrorMessage('Password must be at least 6 characters.');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      await axios.post(
-        `${API_BASE_URL}/auth/password-change/change-password`,
-        {
-          userId: userId,
-          email: forgotEmail,
-          newPassword: newPassword
-        }
-      );
-      
-      setSuccessMessage('Password reset successfully!');
-      setTimeout(() => {
-        setShowPasswordResetModal(false);
-        setForgotEmail('');
-        setVerificationCode('');
-        setNewPassword('');
-        setConfirmPassword('');
-        setUserId('');
-        setSuccessMessage('');
-      }, 1500);
-    } catch (err) {
-      setErrorMessage(err.response?.data?.message || 'Error resetting password.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const closeForgotModal = () => {
-    setShowForgotModal(false);
-    setErrorMessage('');
-    setSuccessMessage('');
-    setForgotEmail('');
-  };
-
-  const closeVerificationModal = () => {
-    setShowVerificationModal(false);
-    setErrorMessage('');
-    setSuccessMessage('');
-    setVerificationCode('');
-  };
-
-  const closePasswordResetModal = () => {
-    setShowPasswordResetModal(false);
-    setErrorMessage('');
-    setSuccessMessage('');
-    setNewPassword('');
-    setConfirmPassword('');
   };
 
   return (
-    <div className="body_bg">
-      <Header />
-      <section className="auth_section">
-        <div className="container">
-          <div className="row justify-content-center">
-            <div className="col-lg-5 col-md-7">
-              <div className="auth_card">
-                <h2 className="auth_title">Sign In</h2>
-                <p className="auth_subtitle">Sign in to your account</p>
-                {loginError && <div className="alert_error" style={{ marginBottom: '20px' }}>{loginError}</div>}
-                <form className="form-contact auth_form" onSubmit={handleSubmit}>
-                  <div className="form-group">
-                    <label htmlFor="login-email">Email</label>
-                    <input
-                      type="text"
-                      id="login-email"
-                      className="form-control"
-                      placeholder="Email or username"
-                      name="email"
-                      autoComplete="username"
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="login-password">Password</label>
-                    <input
-                      type="password"
-                      id="login-password"
-                      className="form-control"
-                      placeholder="Password"
-                      name="password"
-                      autoComplete="current-password"
-                    />
-                  </div>
-                  <button type="submit" className="btn_1 auth_btn">
-                    Sign In
-                  </button>
-                </form>
-                <div className="auth_links">
-                  <p className="auth_footer_text">
-                    Don't have an account? <Link to="/signup">Sign Up</Link>
-                  </p>
-                  <button 
-                    type="button" 
-                    className="forgot_password_link"
-                    onClick={handleForgotPasswordClick}
-                  >
-                    Forgot Password?
-                  </button>
-                </div>
-              </div>
+    <div className="game-auth-page">
+      {/* Animated Background */}
+      <div className="game-auth-bg">
+        <div className="game-auth-orb game-auth-orb--red" />
+        <div className="game-auth-orb game-auth-orb--purple" />
+        <div className="game-auth-orb game-auth-orb--orange" />
+        <div className="game-auth-particles">
+          {PARTICLES.map((p, i) => (
+            <span
+              key={i}
+              className="game-auth-particle"
+              style={{
+                left: p.left,
+                animationDuration: p.duration,
+                animationDelay: p.delay,
+                fontSize: `${p.size}px`,
+                bottom: '-20px',
+              }}
+            >
+              {p.symbol}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="game-auth-wrapper">
+        {/* ── Left Brand Panel ── */}
+        <div className="game-auth-brand">
+          <div className="game-auth-logo">
+            <div className="game-auth-logo-icon">
+              <img src={logo} alt="League of Code" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </div>
+            <div className="game-auth-logo-text">
+              League <span>of</span> Code
+            </div>
+          </div>
+
+          <h1 className="game-auth-tagline">
+            Enter the<br /><em>Arena.</em><br />Prove your Skills.
+          </h1>
+          <p className="game-auth-tagline-sub">
+            Compete against elite coders, climb the leaderboard, and conquer challenges in real-time battles.
+          </p>
+
+          <div className="game-auth-stats">
+
+            <div className="game-auth-stat">
+              <span className="game-auth-stat-value">340+</span>
+              <span className="game-auth-stat-label">Challenges</span>
+            </div>
+            <div className="game-auth-stat">
+              <span className="game-auth-stat-value">8</span>
+              <span className="game-auth-stat-label">Languages</span>
             </div>
           </div>
         </div>
-      </section>
 
-      {/* Forgot Password Modal */}
-      {showForgotModal && (
-        <div className="modal_overlay" onClick={closeForgotModal}>
-          <div className="modal_content" onClick={(e) => e.stopPropagation()}>
-            <button className="modal_close_btn" onClick={closeForgotModal}>×</button>
-            <h3 className="modal_title">Reset Your Password</h3>
-            <p className="modal_subtitle">Enter your email address to receive a verification code</p>
-            
-            {errorMessage && <div className="alert_error">{errorMessage}</div>}
-            {successMessage && <div className="alert_success">{successMessage}</div>}
+        <div className="game-auth-divider-line" />
 
-            <form onSubmit={handleSendVerificationCode}>
-              <div className="form-group">
-                <label htmlFor="forgot-email">Email Address</label>
-                <input
-                  type="email"
-                  id="forgot-email"
-                  className="form-control"
-                  placeholder="Your email address"
-                  value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
-                  required
-                />
+        {/* ── Right Form Panel ── */}
+        <div className="game-auth-panel">
+          <div className="game-auth-card">
+            <div className="game-auth-card-header">
+              <div className="game-auth-badge">
+                <span>⚡</span> Player Login
               </div>
-              <button 
-                type="submit" 
-                className="btn_1 modal_btn"
+              <h2 className="game-auth-card-title">Welcome Back</h2>
+              <p className="game-auth-card-subtitle">Sign in to resume your journey</p>
+            </div>
+
+
+
+            <form onSubmit={handleSubmit} autoComplete="on" noValidate>
+              <div className="game-auth-field">
+                <label className="game-auth-label" htmlFor="login-email">Email</label>
+                {error && error.toLowerCase().includes('email') && <span className="game-auth-error-text">{error}</span>}
+                <div className="game-auth-input-wrap">
+                  <span className="game-auth-input-icon">✉️</span>
+                  <input
+                    type="text"
+                    id="login-email"
+                    name="email"
+                    className="game-auth-input"
+                    placeholder="your@email.com"
+                    autoComplete="username"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="game-auth-field">
+                <label className="game-auth-label" htmlFor="login-password">Password</label>
+                {error && (error.toLowerCase().includes('password') || !error.toLowerCase().includes('email')) && (
+                  <span className="game-auth-error-text">{error}</span>
+                )}
+                <div className="game-auth-input-wrap">
+                  <span className="game-auth-input-icon">🔑</span>
+                  <input
+                    type="password"
+                    id="login-password"
+                    name="password"
+                    className="game-auth-input"
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="game-auth-submit"
                 disabled={loading}
+                id="login-submit-btn"
               >
-                {loading ? 'Sending...' : 'Send Code'}
+                <span className="game-auth-submit-shine" />
+                {loading ? (
+                  <>
+                    <span className="game-auth-spinner" />
+                    Signing in...
+                  </>
+                ) : (
+                  <>⚔️ ENTER THE ARENA</>
+                )}
               </button>
             </form>
+
+            <div className="game-auth-or">
+              <div className="game-auth-or-line" />
+              <span className="game-auth-or-text">new player?</span>
+              <div className="game-auth-or-line" />
+            </div>
+
+            <p className="game-auth-footer">
+              Don't have an account?{' '}
+              <Link to="/signup" id="login-signup-link">Create one →</Link>
+            </p>
           </div>
         </div>
-      )}
-
-      {/* Verification Code Modal */}
-      {showVerificationModal && (
-        <div className="modal_overlay" onClick={closeVerificationModal}>
-          <div className="modal_content" onClick={(e) => e.stopPropagation()}>
-            <button className="modal_close_btn" onClick={closeVerificationModal}>×</button>
-            <h3 className="modal_title">Verify Your Code</h3>
-            <p className="modal_subtitle">Enter the verification code sent to {forgotEmail}</p>
-            
-            {errorMessage && <div className="alert_error">{errorMessage}</div>}
-            {successMessage && <div className="alert_success">{successMessage}</div>}
-
-            <form onSubmit={handleVerifyCode}>
-              <div className="form-group">
-                <label htmlFor="verification-code">Verification Code</label>
-                <input
-                  type="text"
-                  id="verification-code"
-                  className="form-control code-input"
-                  placeholder="E.g. ABC123"
-                  value={verificationCode}
-                  onChange={(e) => setVerificationCode(e.target.value.toUpperCase())}
-                  maxLength="6"
-                  required
-                />
-              </div>
-              <button 
-                type="submit" 
-                className="btn_1 modal_btn"
-                disabled={loading}
-              >
-                {loading ? 'Verifying...' : 'Verify Code'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Password Reset Modal */}
-      {showPasswordResetModal && (
-        <div className="modal_overlay" onClick={closePasswordResetModal}>
-          <div className="modal_content" onClick={(e) => e.stopPropagation()}>
-            <button className="modal_close_btn" onClick={closePasswordResetModal}>×</button>
-            <h3 className="modal_title">Set New Password</h3>
-            <p className="modal_subtitle">Choose a secure password</p>
-            
-            {errorMessage && <div className="alert_error">{errorMessage}</div>}
-            {successMessage && <div className="alert_success">{successMessage}</div>}
-
-            <form onSubmit={handleResetPassword}>
-              <div className="form-group">
-                <label htmlFor="new-password">New Password</label>
-                <input
-                  type="password"
-                  id="new-password"
-                  className="form-control"
-                  placeholder="Minimum 6 characters"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  minLength="6"
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="confirm-password">Confirm Password</label>
-                <input
-                  type="password"
-                  id="confirm-password"
-                  className="form-control"
-                  placeholder="Confirm your password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  minLength="6"
-                />
-              </div>
-              <button 
-                type="submit" 
-                className="btn_1 modal_btn"
-                disabled={loading}
-              >
-                {loading ? 'Resetting...' : 'Reset Password'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <Footer />
+      </div>
     </div>
   );
 }

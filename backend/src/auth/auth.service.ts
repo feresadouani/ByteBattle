@@ -9,6 +9,7 @@ import { RegisterDto } from './dto/register.dto';
 import { EmailService } from './email.service';
 import { PasswordResetService } from './password-reset.service';
 import { InitiatePasswordChangeDto, VerifyAndChangePasswordDto, VerifyCodeDto, ChangePasswordAfterVerificationDto } from './dto/password-change.dto';
+import { SendRegistrationOtpDto, VerifyRegistrationOtpDto } from './dto/register-otp.dto';
 
 function parseExpiresIn(value: string): number {
     const match = value.match(/^(\d+)([smhd])?$/);
@@ -92,6 +93,103 @@ export class AuthService {
         res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
     }
 
+    /**
+     * Step 1 of registration: Validate inputs & send OTP to email
+     */
+    async sendRegistrationOtp(dto: SendRegistrationOtpDto, res: Response) {
+        try {
+            this.logger.log(`[REGISTER OTP] Requested for email: ${dto.email}`);
+
+            const existing = await this.userService.findByEmail(dto.email);
+            if (existing) {
+                return res.status(409).send({ message: 'Un compte existe déjà avec cet email.' });
+            }
+
+            // We use a temporary userId placeholder based on email to store the OTP
+            // The real user is only created after OTP verification
+            const tempId = Buffer.from(dto.email).toString('base64');
+
+            const code = await this.passwordResetService.createVerificationToken(tempId, dto.email);
+
+            await this.emailService.sendRegistrationOtp(
+                dto.email,
+                code,
+                dto.firstname,
+            );
+
+            this.logger.log(`[REGISTER OTP] OTP sent to ${dto.email}`);
+            return res.status(200).send({ message: 'Code de vérification envoyé à votre adresse email.' });
+        } catch (error) {
+            this.logger.error(`[REGISTER OTP] Error: ${error.message}`, error.stack);
+            return res.status(500).send({
+                message: 'Erreur lors de l\'envoi du code. Veuillez réessayer.',
+                error: error.message,
+            });
+        }
+    }
+
+    /**
+     * Step 2 of registration: Verify OTP and create account
+     */
+    async verifyRegistrationOtp(dto: VerifyRegistrationOtpDto, res: Response) {
+        try {
+            this.logger.log(`[REGISTER VERIFY] Verifying OTP for email: ${dto.email}`);
+
+            // Check again if account was created in the meantime
+            const existing = await this.userService.findByEmail(dto.email);
+            if (existing) {
+                return res.status(409).send({ message: 'Un compte existe déjà avec cet email.' });
+            }
+
+            const tempId = Buffer.from(dto.email).toString('base64');
+
+            const isValid = await this.passwordResetService.verifyCode(tempId, dto.email, dto.otp);
+            if (!isValid) {
+                return res.status(400).send({ message: 'Code de vérification invalide ou expiré.' });
+            }
+
+            // OTP valid — create the account
+            const hashedPassword = await bcrypt.hash(dto.password, 10);
+            const user = await this.userService.create({
+                firstname: dto.firstname,
+                lastname: dto.lastname,
+                email: dto.email,
+                password: hashedPassword,
+                active: true,
+                role: UserRole.USER,
+            });
+
+            const payload = { sub: String(user._id), email: user.email, role: user.role };
+            const secret = process.env.JWT_SECRET;
+            const signOptions: any = { secret };
+            if (process.env.JWT_EXPIRESIN) {
+                signOptions.expiresIn = parseExpiresIn(process.env.JWT_EXPIRESIN);
+            }
+            const access_token = await this.jwtService.signAsync(payload, signOptions);
+            const isProduction = process.env.NODE_ENV === 'production';
+            res.cookie('access_token', access_token, {
+                httpOnly: true,
+                secure: isProduction,
+                sameSite: isProduction ? 'strict' : 'lax',
+            });
+
+            this.logger.log(`[REGISTER VERIFY] Account created for ${dto.email}`);
+            return res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
+        } catch (error) {
+            this.logger.error(`[REGISTER VERIFY] Error: ${error.message}`, error.stack);
+            if (error.name === 'NotFoundException' || error.status === 404) {
+                return res.status(400).send({ message: 'Code de vérification invalide ou expiré. Veuillez demander un nouveau code.' });
+            }
+            if (error.name === 'BadRequestException' || error.status === 400) {
+                return res.status(400).send({ message: error.message });
+            }
+            return res.status(500).send({
+                message: 'Erreur lors de la création du compte. Veuillez réessayer.',
+                error: error.message,
+            });
+        }
+    }
+
     async getProfile(userId: string) {
         const user = await this.userService.findById(userId);
         if (!user) return null;
@@ -112,7 +210,7 @@ export class AuthService {
             this.logger.log(`Step 1: Received password change request for email: ${initiateDto.email}`);
 
             const user = await this.userService.findByEmail(initiateDto.email);
-            
+
             if (!user) {
                 this.logger.warn(`Step 2: User not found for email: ${initiateDto.email}`);
                 // Don't reveal if email exists (security best practice)
