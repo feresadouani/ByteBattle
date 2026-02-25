@@ -240,6 +240,7 @@ export class AuthService {
 
             return res.status(200).send({
                 message: 'Verification code sent to your email. Please check your inbox.',
+                userId: String(user._id),
             });
         } catch (error) {
             this.logger.error(`Error initiating password change: ${error.message}`, error.stack);

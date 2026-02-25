@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import './AuthGame.css';
@@ -22,9 +22,35 @@ const PARTICLES = [
 export default function LoginPage() {
   const navigate = useNavigate();
   const { refetch } = useAuth();
+
+  // ── Login state ──
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // ── Forgot password state ──
+  // forgotStep: null | 'email' | 'otp' | 'newpass'
+  const [forgotStep, setForgotStep] = useState(null);
+  const [fpEmail, setFpEmail] = useState('');
+  const [fpUserId, setFpUserId] = useState('');
+  const [fpOtp, setFpOtp] = useState(['', '', '', '', '', '']);
+  const [fpNewPassword, setFpNewPassword] = useState('');
+  const [fpConfirmPassword, setFpConfirmPassword] = useState('');
+  const [fpError, setFpError] = useState('');
+  const [fpSuccess, setFpSuccess] = useState('');
+  const [fpLoading, setFpLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  const otpRefs = [useRef(), useRef(), useRef(), useRef(), useRef(), useRef()];
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
+  // ────────────────────────────────────────────────
+  // Login handler
+  // ────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -54,6 +80,159 @@ export default function LoginPage() {
     }
   };
 
+  // ────────────────────────────────────────────────
+  // Forgot password helpers
+  // ────────────────────────────────────────────────
+  const resetForgotState = () => {
+    setFpEmail('');
+    setFpUserId('');
+    setFpOtp(['', '', '', '', '', '']);
+    setFpNewPassword('');
+    setFpConfirmPassword('');
+    setFpError('');
+    setFpSuccess('');
+    setFpLoading(false);
+    setResendCooldown(0);
+    setForgotStep(null);
+  };
+
+  // Step 1 – send OTP
+  const handleFpSendCode = async (e) => {
+    e.preventDefault();
+    setFpError('');
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(fpEmail)) {
+      setFpError('Please enter a valid email address.');
+      return;
+    }
+    setFpLoading(true);
+    try {
+      const { data } = await axios.post('http://localhost:3000/auth/password-change/initiate', {
+        email: fpEmail,
+      });
+      setFpUserId(data.userId);
+      setFpSuccess(`Verification code sent to ${fpEmail}`);
+      setResendCooldown(60);
+      setForgotStep('otp');
+    } catch (err) {
+      setFpError(err.response?.data?.message || 'Failed to send reset code.');
+    } finally {
+      setFpLoading(false);
+    }
+  };
+
+  // OTP change / keydown / paste helpers (mirrors SignUpPage)
+  const handleOtpChange = (index, value) => {
+    const cleaned = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleaned.length > 1) {
+      const chars = cleaned.split('');
+      const newOtp = [...fpOtp];
+      chars.forEach((ch, i) => { if (index + i < 6) newOtp[index + i] = ch; });
+      setFpOtp(newOtp);
+      const next = Math.min(index + chars.length, 5);
+      otpRefs[next]?.current?.focus();
+    } else {
+      const newOtp = [...fpOtp];
+      newOtp[index] = cleaned;
+      setFpOtp(newOtp);
+      if (cleaned && index < 5) otpRefs[index + 1]?.current?.focus();
+    }
+    setFpError('');
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace') {
+      if (fpOtp[index]) {
+        const newOtp = [...fpOtp]; newOtp[index] = ''; setFpOtp(newOtp);
+      } else if (index > 0) otpRefs[index - 1]?.current?.focus();
+    }
+    if (e.key === 'ArrowLeft' && index > 0) otpRefs[index - 1]?.current?.focus();
+    if (e.key === 'ArrowRight' && index < 5) otpRefs[index + 1]?.current?.focus();
+  };
+
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const newOtp = [...fpOtp];
+    pasted.split('').forEach((ch, i) => { newOtp[i] = ch; });
+    setFpOtp(newOtp);
+    otpRefs[Math.min(pasted.length, 5)]?.current?.focus();
+  };
+
+  // Step 2 – verify OTP
+  const handleFpVerifyOtp = async (e) => {
+    e.preventDefault();
+    setFpError('');
+    const code = fpOtp.join('');
+    if (code.length < 6) { setFpError('Please enter the full 6-character code.'); return; }
+    setFpLoading(true);
+    try {
+      await axios.post('http://localhost:3000/auth/password-change/verify-code', {
+        userId: fpUserId,
+        email: fpEmail,
+        verificationCode: code,
+      });
+      setFpSuccess('');
+      setForgotStep('newpass');
+    } catch (err) {
+      setFpError(err.response?.data?.message || 'Invalid or expired code.');
+    } finally {
+      setFpLoading(false);
+    }
+  };
+
+  // Resend OTP
+  const handleFpResend = async () => {
+    if (resendCooldown > 0) return;
+    setFpError(''); setFpLoading(true);
+    try {
+      const { data } = await axios.post('http://localhost:3000/auth/password-change/initiate', {
+        email: fpEmail,
+      });
+      setFpUserId(data.userId);
+      setFpOtp(['', '', '', '', '', '']);
+      setResendCooldown(60);
+      setFpSuccess('New code sent!');
+      otpRefs[0]?.current?.focus();
+    } catch (err) {
+      setFpError(err.response?.data?.message || 'Error resending code.');
+    } finally {
+      setFpLoading(false);
+    }
+  };
+
+  // Step 3 – set new password
+  const handleFpSetPassword = async (e) => {
+    e.preventDefault();
+    setFpError('');
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{6,}$/;
+    if (!passwordRegex.test(fpNewPassword)) {
+      setFpError('Password must be at least 6 characters and include uppercase, lowercase, number, and special character.');
+      return;
+    }
+    if (fpNewPassword !== fpConfirmPassword) {
+      setFpError('Passwords do not match.');
+      return;
+    }
+    setFpLoading(true);
+    try {
+      await axios.post('http://localhost:3000/auth/password-change/change-password', {
+        userId: fpUserId,
+        email: fpEmail,
+        newPassword: fpNewPassword,
+      });
+      setFpSuccess('Password reset successfully! You can now log in.');
+      setTimeout(() => resetForgotState(), 2500);
+    } catch (err) {
+      setFpError(err.response?.data?.message || 'Failed to reset password.');
+    } finally {
+      setFpLoading(false);
+    }
+  };
+
+  // ────────────────────────────────────────────────
+  // Render
+  // ────────────────────────────────────────────────
   return (
     <div className="game-auth-page">
       {/* Animated Background */}
@@ -100,7 +279,6 @@ export default function LoginPage() {
           </p>
 
           <div className="game-auth-stats">
-
             <div className="game-auth-stat">
               <span className="game-auth-stat-value">340+</span>
               <span className="game-auth-stat-label">Challenges</span>
@@ -117,81 +295,328 @@ export default function LoginPage() {
         {/* ── Right Form Panel ── */}
         <div className="game-auth-panel">
           <div className="game-auth-card">
-            <div className="game-auth-card-header">
-              <div className="game-auth-badge">
-                <span>⚡</span> Player Login
-              </div>
-              <h2 className="game-auth-card-title">Welcome Back</h2>
-              <p className="game-auth-card-subtitle">Sign in to resume your journey</p>
-            </div>
 
-
-
-            <form onSubmit={handleSubmit} autoComplete="on" noValidate>
-              <div className="game-auth-field">
-                <label className="game-auth-label" htmlFor="login-email">Email</label>
-                {error && error.toLowerCase().includes('email') && <span className="game-auth-error-text">{error}</span>}
-                <div className="game-auth-input-wrap">
-                  <span className="game-auth-input-icon">✉️</span>
-                  <input
-                    type="text"
-                    id="login-email"
-                    name="email"
-                    className="game-auth-input"
-                    placeholder="your@email.com"
-                    autoComplete="username"
-                    required
-                  />
+            {/* ═══════════════════════════════════
+                LOGIN FORM (default)
+            ═══════════════════════════════════ */}
+            {!forgotStep && (
+              <>
+                <div className="game-auth-card-header">
+                  <div className="game-auth-badge">
+                    <span>⚡</span> Player Login
+                  </div>
+                  <h2 className="game-auth-card-title">Welcome Back</h2>
+                  <p className="game-auth-card-subtitle">Sign in to resume your journey</p>
                 </div>
-              </div>
 
-              <div className="game-auth-field">
-                <label className="game-auth-label" htmlFor="login-password">Password</label>
-                {error && (error.toLowerCase().includes('password') || !error.toLowerCase().includes('email')) && (
-                  <span className="game-auth-error-text">{error}</span>
-                )}
-                <div className="game-auth-input-wrap">
-                  <span className="game-auth-input-icon">🔑</span>
-                  <input
-                    type="password"
-                    id="login-password"
-                    name="password"
-                    className="game-auth-input"
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                    required
-                  />
+                <form onSubmit={handleSubmit} autoComplete="on" noValidate>
+                  <div className="game-auth-field">
+                    <label className="game-auth-label" htmlFor="login-email">Email</label>
+                    {error && error.toLowerCase().includes('email') && <span className="game-auth-error-text">{error}</span>}
+                    <div className="game-auth-input-wrap">
+                      <span className="game-auth-input-icon">✉️</span>
+                      <input
+                        type="text"
+                        id="login-email"
+                        name="email"
+                        className="game-auth-input"
+                        placeholder="your@email.com"
+                        autoComplete="username"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="game-auth-field">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label className="game-auth-label" htmlFor="login-password">Password</label>
+                      <button
+                        type="button"
+                        id="forgot-password-link"
+                        onClick={() => { setFpEmail(''); setFpError(''); setFpSuccess(''); setForgotStep('email'); }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: '#e84057',
+                          fontSize: '0.78rem',
+                          fontFamily: 'inherit',
+                          padding: '0',
+                          marginBottom: '4px',
+                          textDecoration: 'underline',
+                          textUnderlineOffset: '2px',
+                        }}
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    {error && (error.toLowerCase().includes('password') || !error.toLowerCase().includes('email')) && (
+                      <span className="game-auth-error-text">{error}</span>
+                    )}
+                    <div className="game-auth-input-wrap">
+                      <span className="game-auth-input-icon">🔑</span>
+                      <input
+                        type="password"
+                        id="login-password"
+                        name="password"
+                        className="game-auth-input"
+                        placeholder="••••••••"
+                        autoComplete="current-password"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="game-auth-submit"
+                    disabled={loading}
+                    id="login-submit-btn"
+                  >
+                    <span className="game-auth-submit-shine" />
+                    {loading ? (
+                      <>
+                        <span className="game-auth-spinner" />
+                        Signing in...
+                      </>
+                    ) : (
+                      <>⚔️ ENTER THE ARENA</>
+                    )}
+                  </button>
+                </form>
+
+                <div className="game-auth-or">
+                  <div className="game-auth-or-line" />
+                  <span className="game-auth-or-text">new player?</span>
+                  <div className="game-auth-or-line" />
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                className="game-auth-submit"
-                disabled={loading}
-                id="login-submit-btn"
-              >
-                <span className="game-auth-submit-shine" />
-                {loading ? (
-                  <>
-                    <span className="game-auth-spinner" />
-                    Signing in...
-                  </>
-                ) : (
-                  <>⚔️ ENTER THE ARENA</>
+                <p className="game-auth-footer">
+                  Don't have an account?{' '}
+                  <Link to="/signup" id="login-signup-link">Create one →</Link>
+                </p>
+              </>
+            )}
+
+            {/* ═══════════════════════════════════
+                STEP 1 – ENTER EMAIL
+            ═══════════════════════════════════ */}
+            {forgotStep === 'email' && (
+              <>
+                <div className="game-auth-card-header">
+                  <div className="game-auth-badge"><span>🔓</span> Password Reset</div>
+                  <h2 className="game-auth-card-title">Forgot Password?</h2>
+                  <p className="game-auth-card-subtitle">Enter your email to receive a reset code</p>
+                </div>
+
+                {fpError && <div className="game-auth-alert game-auth-alert--error">⚠️ {fpError}</div>}
+
+                <form onSubmit={handleFpSendCode} noValidate>
+                  <div className="game-auth-field">
+                    <label className="game-auth-label" htmlFor="fp-email">Email</label>
+                    <div className="game-auth-input-wrap">
+                      <span className="game-auth-input-icon">✉️</span>
+                      <input
+                        type="email"
+                        id="fp-email"
+                        className="game-auth-input"
+                        placeholder="your@email.com"
+                        value={fpEmail}
+                        onChange={e => { setFpEmail(e.target.value); setFpError(''); }}
+                        autoComplete="email"
+                        autoFocus
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="game-auth-submit"
+                    disabled={fpLoading}
+                    id="fp-send-code-btn"
+                  >
+                    <span className="game-auth-submit-shine" />
+                    {fpLoading ? (
+                      <><span className="game-auth-spinner" /> Sending...</>
+                    ) : (
+                      <>📧 SEND RESET CODE</>
+                    )}
+                  </button>
+                </form>
+
+                <div style={{ marginTop: '16px', textAlign: 'center' }}>
+                  <button
+                    className="game-otp-back"
+                    onClick={resetForgotState}
+                    id="fp-back-to-login"
+                  >
+                    ← Back to login
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* ═══════════════════════════════════
+                STEP 2 – ENTER OTP
+            ═══════════════════════════════════ */}
+            {forgotStep === 'otp' && (
+              <>
+                <div className="game-otp-icon">✉️</div>
+                <div className="game-auth-card-header" style={{ textAlign: 'center' }}>
+                  <div className="game-auth-badge" style={{ justifyContent: 'center' }}>
+                    <span>🔐</span> Email Verification
+                  </div>
+                  <h2 className="game-auth-card-title">Check Your Inbox</h2>
+                </div>
+
+                <p className="game-otp-desc">
+                  Code sent to<br />
+                  <strong className="game-otp-email">{fpEmail}</strong>
+                </p>
+
+                {fpSuccess && <div className="game-auth-alert game-auth-alert--success">✅ {fpSuccess}</div>}
+                {fpError && <div className="game-auth-alert game-auth-alert--error" id="fp-otp-error">⚠️ {fpError}</div>}
+
+                <form onSubmit={handleFpVerifyOtp}>
+                  <div className="game-otp-boxes">
+                    {fpOtp.map((digit, i) => (
+                      <input
+                        key={i}
+                        id={`fp-otp-box-${i}`}
+                        ref={otpRefs[i]}
+                        type="text"
+                        inputMode="text"
+                        maxLength={6}
+                        value={digit}
+                        className={`game-otp-box${fpError ? ' game-otp-box--error' : ''}${digit ? ' game-otp-box--filled' : ''}`}
+                        onChange={(e) => handleOtpChange(i, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(i, e)}
+                        onPaste={handlePaste}
+                        autoFocus={i === 0}
+                        autoComplete="off"
+                      />
+                    ))}
+                  </div>
+                  <p className="game-otp-expiry">⏱ This code expires in <strong>10 minutes</strong></p>
+
+                  <button
+                    type="submit"
+                    className="game-auth-submit"
+                    disabled={fpLoading || fpOtp.join('').length < 6}
+                    id="fp-otp-verify-btn"
+                  >
+                    <span className="game-auth-submit-shine" />
+                    {fpLoading ? (
+                      <><span className="game-auth-spinner" /> Verifying...</>
+                    ) : (
+                      <>✅ VERIFY CODE</>
+                    )}
+                  </button>
+                </form>
+
+                <div className="game-otp-footer">
+                  <p>Didn't receive the code?</p>
+                  <button
+                    className="game-otp-resend"
+                    onClick={handleFpResend}
+                    disabled={resendCooldown > 0 || fpLoading}
+                    id="fp-otp-resend-btn"
+                  >
+                    {resendCooldown > 0 ? `🔄 Resend in ${resendCooldown}s` : '🔄 Resend code'}
+                  </button>
+                  <button
+                    className="game-otp-back"
+                    onClick={() => { setForgotStep('email'); setFpError(''); setFpSuccess(''); setFpOtp(['', '', '', '', '', '']); }}
+                    id="fp-otp-back-btn"
+                  >
+                    ← Change email
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* ═══════════════════════════════════
+                STEP 3 – NEW PASSWORD
+            ═══════════════════════════════════ */}
+            {forgotStep === 'newpass' && (
+              <>
+                <div className="game-auth-card-header">
+                  <div className="game-auth-badge"><span>🛡️</span> New Password</div>
+                  <h2 className="game-auth-card-title">Set New Password</h2>
+                  <p className="game-auth-card-subtitle">Choose a strong password for your account</p>
+                </div>
+
+                {fpSuccess && <div className="game-auth-alert game-auth-alert--success">✅ {fpSuccess}</div>}
+                {fpError && <div className="game-auth-alert game-auth-alert--error">⚠️ {fpError}</div>}
+
+                {!fpSuccess && (
+                  <form onSubmit={handleFpSetPassword} noValidate>
+                    <div className="game-auth-field">
+                      <label className="game-auth-label" htmlFor="fp-new-password">New Password</label>
+                      <div className="game-auth-input-wrap">
+                        <span className="game-auth-input-icon">🔑</span>
+                        <input
+                          type="password"
+                          id="fp-new-password"
+                          className="game-auth-input"
+                          placeholder="6+ chars, A-z, 0-9, @$!..."
+                          value={fpNewPassword}
+                          onChange={e => { setFpNewPassword(e.target.value); setFpError(''); }}
+                          autoComplete="new-password"
+                          autoFocus
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="game-auth-field">
+                      <label className="game-auth-label" htmlFor="fp-confirm-password">Confirm Password</label>
+                      <div className="game-auth-input-wrap">
+                        <span className="game-auth-input-icon">🔐</span>
+                        <input
+                          type="password"
+                          id="fp-confirm-password"
+                          className="game-auth-input"
+                          placeholder="Repeat new password"
+                          value={fpConfirmPassword}
+                          onChange={e => { setFpConfirmPassword(e.target.value); setFpError(''); }}
+                          autoComplete="new-password"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="game-auth-submit"
+                      disabled={fpLoading}
+                      id="fp-save-password-btn"
+                    >
+                      <span className="game-auth-submit-shine" />
+                      {fpLoading ? (
+                        <><span className="game-auth-spinner" /> Saving...</>
+                      ) : (
+                        <>🔒 SAVE NEW PASSWORD</>
+                      )}
+                    </button>
+                  </form>
                 )}
-              </button>
-            </form>
 
-            <div className="game-auth-or">
-              <div className="game-auth-or-line" />
-              <span className="game-auth-or-text">new player?</span>
-              <div className="game-auth-or-line" />
-            </div>
+                {!fpSuccess && (
+                  <div style={{ marginTop: '16px', textAlign: 'center' }}>
+                    <button
+                      className="game-otp-back"
+                      onClick={resetForgotState}
+                      id="fp-newpass-back-btn"
+                    >
+                      ← Back to login
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
 
-            <p className="game-auth-footer">
-              Don't have an account?{' '}
-              <Link to="/signup" id="login-signup-link">Create one →</Link>
-            </p>
           </div>
         </div>
       </div>
