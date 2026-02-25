@@ -1,0 +1,802 @@
+/* ================================================================
+   AUTH GAME THEME — League of Code
+   Full-screen, dark, gamified Login & SignUp pages
+   ================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap');
+
+/* ── Page Shell ─────────────────────────────────────────────────── */
+.game-auth-page {
+    min-height: 100vh;
+    width: 100%;
+    background: #080810;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    font-family: 'Poppins', sans-serif;
+}
+
+/* ── Animated Background ─────────────────────────────────────────── */
+.game-auth-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+}
+
+/* Dark base gradient */
+.game-auth-bg::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse 70% 60% at 15% 50%, rgba(180, 0, 0, 0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 50% at 85% 50%, rgba(100, 0, 200, 0.08) 0%, transparent 70%),
+        linear-gradient(180deg, #080810 0%, #0c0c1a 50%, #080810 100%);
+}
+
+/* Hex grid overlay */
+.game-auth-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        repeating-linear-gradient(0deg,
+            transparent,
+            transparent 49px,
+            rgba(180, 0, 0, 0.04) 50px),
+        repeating-linear-gradient(90deg,
+            transparent,
+            transparent 49px,
+            rgba(180, 0, 0, 0.04) 50px);
+    background-size: 50px 50px;
+}
+
+/* Floating code particles */
+.game-auth-particles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.game-auth-particle {
+    position: absolute;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    color: rgba(200, 0, 0, 0.18);
+    animation: float-particle linear infinite;
+    user-select: none;
+    white-space: nowrap;
+}
+
+@keyframes float-particle {
+    0% {
+        transform: translateY(110vh) rotate(0deg);
+        opacity: 0;
+    }
+
+    5% {
+        opacity: 1;
+    }
+
+    95% {
+        opacity: 1;
+    }
+
+    100% {
+        transform: translateY(-20vh) rotate(360deg);
+        opacity: 0;
+    }
+}
+
+/* Glowing orbs */
+.game-auth-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    animation: orb-pulse ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+.game-auth-orb--red {
+    width: 500px;
+    height: 500px;
+    background: rgba(200, 0, 30, 0.12);
+    top: -100px;
+    left: -100px;
+    animation-duration: 8s;
+}
+
+.game-auth-orb--purple {
+    width: 400px;
+    height: 400px;
+    background: rgba(120, 0, 220, 0.08);
+    bottom: -80px;
+    right: -80px;
+    animation-duration: 6s;
+}
+
+.game-auth-orb--orange {
+    width: 300px;
+    height: 300px;
+    background: rgba(255, 80, 0, 0.06);
+    top: 40%;
+    right: 20%;
+    animation-duration: 10s;
+}
+
+@keyframes orb-pulse {
+    from {
+        transform: scale(1) translate(0, 0);
+        opacity: 0.6;
+    }
+
+    to {
+        transform: scale(1.3) translate(20px, -20px);
+        opacity: 1;
+    }
+}
+
+/* ── Split Layout ────────────────────────────────────────────────── */
+.game-auth-wrapper {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 1100px;
+    min-height: 100vh;
+    display: flex;
+    align-items: stretch;
+}
+
+/* Left panel — branding */
+.game-auth-brand {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 60px 50px;
+    position: relative;
+}
+
+.game-auth-logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 50px;
+}
+
+.game-auth-logo-icon {
+    width: 52px;
+    height: 52px;
+    background: linear-gradient(135deg, #e60026, #8b0000);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    box-shadow: 0 0 24px rgba(230, 0, 38, 0.5);
+    flex-shrink: 0;
+}
+
+.game-auth-logo-text {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    line-height: 1;
+}
+
+.game-auth-logo-text span {
+    color: #e60026;
+}
+
+.game-auth-tagline {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 46px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.1;
+    margin-bottom: 20px;
+    letter-spacing: 1px;
+}
+
+.game-auth-tagline em {
+    font-style: normal;
+    color: #e60026;
+    text-shadow: 0 0 30px rgba(230, 0, 38, 0.6);
+}
+
+.game-auth-tagline-sub {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.45);
+    line-height: 1.6;
+    max-width: 340px;
+    margin-bottom: 44px;
+}
+
+/* Stats row */
+.game-auth-stats {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.game-auth-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.game-auth-stat-value {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: #e60026;
+    line-height: 1;
+}
+
+.game-auth-stat-label {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.35);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+}
+
+/* Divider line */
+.game-auth-divider-line {
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, rgba(230, 0, 38, 0.3) 30%, rgba(230, 0, 38, 0.3) 70%, transparent);
+    flex-shrink: 0;
+}
+
+/* ── Right panel — form ──────────────────────────────────────────── */
+.game-auth-panel {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 50px;
+}
+
+.game-auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    padding: 44px 40px 40px;
+    backdrop-filter: blur(20px);
+    box-shadow:
+        0 0 0 1px rgba(230, 0, 38, 0.1),
+        0 20px 60px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    position: relative;
+    overflow: hidden;
+    animation: card-appear 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes card-appear {
+    from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Top glow accent */
+.game-auth-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(230, 0, 38, 0.8), transparent);
+}
+
+/* ── Card Header ─────────────────────────────────────────────────── */
+.game-auth-card-header {
+    margin-bottom: 32px;
+}
+
+.game-auth-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(230, 0, 38, 0.12);
+    border: 1px solid rgba(230, 0, 38, 0.25);
+    border-radius: 100px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: #ff4466;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+}
+
+.game-auth-card-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 34px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+    line-height: 1.1;
+    margin: 0 0 6px;
+}
+
+.game-auth-card-subtitle {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.4);
+    margin: 0;
+}
+
+/* ── Form Elements ───────────────────────────────────────────────── */
+.game-auth-field {
+    margin-bottom: 18px;
+}
+
+.game-auth-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.5);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+}
+
+.game-auth-input-wrap {
+    position: relative;
+}
+
+.game-auth-input-icon {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.25);
+    pointer-events: none;
+    transition: color 0.2s;
+}
+
+.game-auth-input {
+    width: 100%;
+    height: 50px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 0 16px 0 44px;
+    font-size: 14px;
+    color: #fff;
+    font-family: 'Poppins', sans-serif;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    outline: none;
+}
+
+.game-auth-input::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+    font-weight: 300;
+}
+
+.game-auth-input:focus {
+    border-color: rgba(230, 0, 38, 0.6);
+    box-shadow: 0 0 0 3px rgba(230, 0, 38, 0.12), 0 0 20px rgba(230, 0, 38, 0.08);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.game-auth-input:focus+.game-auth-input-icon,
+.game-auth-input-wrap:focus-within .game-auth-input-icon {
+    color: rgba(230, 0, 38, 0.8);
+}
+
+/* Name row */
+.game-auth-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+/* ── Submit Button ───────────────────────────────────────────────── */
+.game-auth-submit {
+    width: 100%;
+    height: 52px;
+    background: linear-gradient(135deg, #e60026, #8b0000);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 4px 20px rgba(230, 0, 38, 0.35);
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.game-auth-submit::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.game-auth-submit:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(230, 0, 38, 0.5);
+}
+
+.game-auth-submit:hover::before {
+    opacity: 1;
+}
+
+.game-auth-submit:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.game-auth-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.game-auth-submit-shine {
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    animation: btn-shine 3s ease infinite;
+}
+
+@keyframes btn-shine {
+    0% {
+        left: -100%;
+    }
+
+    30% {
+        left: 150%;
+    }
+
+    100% {
+        left: 150%;
+    }
+}
+
+/* ── Divider ─────────────────────────────────────────────────────── */
+.game-auth-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.game-auth-or-line {
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.game-auth-or-text {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+/* ── Footer Link ─────────────────────────────────────────────────── */
+.game-auth-footer {
+    text-align: center;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.35);
+    margin: 0;
+}
+
+.game-auth-footer a {
+    color: #e60026;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s, text-shadow 0.2s;
+}
+
+.game-auth-footer a:hover {
+    color: #ff4466;
+    text-shadow: 0 0 12px rgba(230, 0, 38, 0.5);
+}
+
+.game-auth-error-text {
+    font-size: 11px;
+    color: #ff4466;
+    margin-top: -4px;
+    margin-bottom: 8px;
+    display: block;
+    font-weight: 500;
+    animation: alert-in 0.2s ease;
+}
+
+/* ── Alerts ──────────────────────────────────────────────────────── */
+.game-auth-alert {
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    animation: alert-in 0.3s ease;
+}
+
+@keyframes alert-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.game-auth-alert--error {
+    background: rgba(220, 38, 38, 0.12);
+    border: 1px solid rgba(220, 38, 38, 0.3);
+    color: #ff7070;
+}
+
+.game-auth-alert--success {
+    background: rgba(22, 163, 74, 0.12);
+    border: 1px solid rgba(22, 163, 74, 0.3);
+    color: #6ee7a0;
+}
+
+/* ── Spinner ─────────────────────────────────────────────────────── */
+.game-auth-spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ── OTP Step ────────────────────────────────────────────────────── */
+.game-otp-icon {
+    font-size: 48px;
+    text-align: center;
+    margin-bottom: 10px;
+    animation: icon-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes icon-pop {
+    from {
+        transform: scale(0.4);
+        opacity: 0;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.game-otp-desc {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.4);
+    text-align: center;
+    line-height: 1.6;
+    margin-bottom: 24px;
+}
+
+.game-otp-email {
+    color: #e60026;
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.game-otp-boxes {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 20px 0 10px;
+}
+
+.game-otp-box {
+    width: 50px;
+    height: 60px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    font-size: 26px;
+    font-weight: 700;
+    text-align: center;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    caret-color: transparent;
+    outline: none;
+    text-transform: uppercase;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s, background 0.2s;
+    padding: 0;
+}
+
+.game-otp-box:focus {
+    border-color: rgba(230, 0, 38, 0.7);
+    box-shadow: 0 0 0 3px rgba(230, 0, 38, 0.15), 0 0 20px rgba(230, 0, 38, 0.1);
+    background: rgba(230, 0, 38, 0.06);
+    transform: scale(1.06);
+}
+
+.game-otp-box--filled {
+    border-color: rgba(230, 0, 38, 0.5);
+    color: #e60026;
+    background: rgba(230, 0, 38, 0.06);
+}
+
+.game-otp-box--error {
+    border-color: rgba(220, 38, 38, 0.8) !important;
+    background: rgba(220, 38, 38, 0.1) !important;
+    animation: otp-shake 0.4s ease;
+}
+
+@keyframes otp-shake {
+
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    20% {
+        transform: translateX(-6px);
+    }
+
+    40% {
+        transform: translateX(6px);
+    }
+
+    60% {
+        transform: translateX(-4px);
+    }
+
+    80% {
+        transform: translateX(4px);
+    }
+}
+
+.game-otp-expiry {
+    text-align: center;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.25);
+    margin-bottom: 18px;
+}
+
+.game-otp-expiry strong {
+    color: rgba(255, 200, 0, 0.7);
+}
+
+.game-otp-footer {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.game-otp-footer p {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.3);
+    margin: 0;
+}
+
+.game-otp-resend {
+    background: none;
+    border: none;
+    color: #e60026;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+    padding: 5px 10px;
+    border-radius: 6px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.game-otp-resend:hover:not(:disabled) {
+    background: rgba(230, 0, 38, 0.1);
+    color: #ff4466;
+}
+
+.game-otp-resend:disabled {
+    color: rgba(255, 255, 255, 0.2);
+    cursor: not-allowed;
+}
+
+.game-otp-back {
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.25);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+    transition: color 0.2s;
+    padding: 4px 8px;
+}
+
+.game-otp-back:hover {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── Responsive ──────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+    .game-auth-brand {
+        display: none;
+    }
+
+    .game-auth-divider-line {
+        display: none;
+    }
+
+    .game-auth-panel {
+        padding: 30px 20px;
+        min-height: 100vh;
+    }
+
+    .game-auth-card {
+        padding: 36px 28px 32px;
+    }
+
+    .game-auth-wrapper {
+        min-height: 100vh;
+    }
+}
+
+@media (max-width: 480px) {
+    .game-auth-card {
+        padding: 30px 20px 26px;
+        border-radius: 16px;
+    }
+
+    .game-auth-row {
+        grid-template-columns: 1fr;
+    }
+
+    .game-otp-box {
+        width: 42px;
+        height: 52px;
+        font-size: 22px;
+        border-radius: 10px;
+    }
+
+    .game-otp-boxes {
+        gap: 7px;
+    }
+}

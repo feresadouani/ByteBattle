@@ -4,6 +4,7 @@ import { AuthService } from './auth.service';
 import { AuthDto } from './dto/auth.dto';
 import { RegisterDto } from './dto/register.dto';
 import { InitiatePasswordChangeDto, VerifyAndChangePasswordDto, VerifyCodeDto, ChangePasswordAfterVerificationDto } from './dto/password-change.dto';
+import { SendRegistrationOtpDto, VerifyRegistrationOtpDto } from './dto/register-otp.dto';
 import { Public } from './public.decorator';
 
 @Controller('auth')
@@ -22,6 +23,18 @@ export class AuthController {
   @Post('register')
   async register(@Body() registerDto: RegisterDto, @Res() res: Response) {
     return this.authService.register(registerDto, res);
+  }
+
+  @Public()
+  @Post('register/send-otp')
+  async sendRegistrationOtp(@Body() dto: SendRegistrationOtpDto, @Res() res: Response) {
+    return this.authService.sendRegistrationOtp(dto, res);
+  }
+
+  @Public()
+  @Post('register/verify-otp')
+  async verifyRegistrationOtp(@Body() dto: VerifyRegistrationOtpDto, @Res() res: Response) {
+    return this.authService.verifyRegistrationOtp(dto, res);
   }
 
   @Get('me')
