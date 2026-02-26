@@ -27,6 +27,17 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // ── 2FA login state ──
+  const [twoFaRequired, setTwoFaRequired] = useState(false);
+  const [twoFaUserId, setTwoFaUserId] = useState('');
+  const [twoFaOtp, setTwoFaOtp] = useState(['', '', '', '', '', '']);
+  const [twoFaError, setTwoFaError] = useState('');
+  const [twoFaLoading, setTwoFaLoading] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [useBackupCode, setUseBackupCode] = useState(false);
+  const [backupCode, setBackupCode] = useState('');
+  const twoFaRefs = [useRef(), useRef(), useRef(), useRef(), useRef(), useRef()];
+
   // ── Forgot password state ──
   // forgotStep: null | 'email' | 'otp' | 'newpass'
   const [forgotStep, setForgotStep] = useState(null);
@@ -55,28 +66,122 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
+    setTwoFaError('');
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(e.target.email.value)) {
+    const emailValue = e.target.email.value;
+    setLoginEmail(emailValue);
+    if (!emailRegex.test(emailValue)) {
       setError('Please enter a valid email address.');
       setLoading(false);
       return;
     }
 
     try {
-      await axios.post(
+      const { data } = await axios.post(
         'http://localhost:3000/auth/login',
-        { email: e.target.email.value, password: e.target.password.value },
+        { email: emailValue, password: e.target.password.value },
         { withCredentials: true }
       );
+
+      if (data?.requiresTwoFactor) {
+        setTwoFaRequired(true);
+        setTwoFaUserId(data.userId);
+        setTwoFaOtp(['', '', '', '', '', '']);
+        setTwoFaError('');
+        setUseBackupCode(false);
+        setBackupCode('');
+        setTimeout(() => twoFaRefs[0]?.current?.focus(), 50);
+        return;
+      }
+
       await refetch();
-      const { data } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
-      if (data?.role === 'ADMIN') navigate('/dashboard');
+      const { data: me } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      if (me?.role === 'ADMIN') navigate('/dashboard');
       else navigate('/');
     } catch (err) {
       const msg = err.response?.data?.message || 'Incorrect email or password.';
       setError(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const resetTwoFaState = () => {
+    setTwoFaRequired(false);
+    setTwoFaUserId('');
+    setTwoFaOtp(['', '', '', '', '', '']);
+    setTwoFaError('');
+    setTwoFaLoading(false);
+    setUseBackupCode(false);
+    setBackupCode('');
+  };
+
+  const handleTwoFaOtpChange = (index, value) => {
+    const cleaned = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleaned.length > 1) {
+      const chars = cleaned.split('');
+      const newOtp = [...twoFaOtp];
+      chars.forEach((ch, i) => { if (index + i < 6) newOtp[index + i] = ch; });
+      setTwoFaOtp(newOtp);
+      const next = Math.min(index + chars.length, 5);
+      twoFaRefs[next]?.current?.focus();
+    } else {
+      const newOtp = [...twoFaOtp];
+      newOtp[index] = cleaned;
+      setTwoFaOtp(newOtp);
+      if (cleaned && index < 5) twoFaRefs[index + 1]?.current?.focus();
+    }
+    setTwoFaError('');
+  };
+
+  const handleTwoFaOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace') {
+      if (twoFaOtp[index]) {
+        const newOtp = [...twoFaOtp]; newOtp[index] = ''; setTwoFaOtp(newOtp);
+      } else if (index > 0) twoFaRefs[index - 1]?.current?.focus();
+    }
+    if (e.key === 'ArrowLeft' && index > 0) twoFaRefs[index - 1]?.current?.focus();
+    if (e.key === 'ArrowRight' && index < 5) twoFaRefs[index + 1]?.current?.focus();
+  };
+
+  const handleTwoFaPaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const newOtp = [...twoFaOtp];
+    pasted.split('').forEach((ch, i) => { newOtp[i] = ch; });
+    setTwoFaOtp(newOtp);
+    twoFaRefs[Math.min(pasted.length, 5)]?.current?.focus();
+  };
+
+  const handleVerifyTwoFa = async (e) => {
+    e.preventDefault();
+    setTwoFaError('');
+    const code = useBackupCode ? backupCode.trim() : twoFaOtp.join('');
+    if (!code || (useBackupCode ? code.length < 6 : code.length < 6)) {
+      setTwoFaError('Please enter the verification code.');
+      return;
+    }
+    setTwoFaLoading(true);
+    try {
+      await axios.post(
+        'http://localhost:3000/auth/2fa/login/verify',
+        { userId: twoFaUserId, code },
+        { withCredentials: true },
+      );
+      await refetch();
+      const { data } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      if (data?.role === 'ADMIN') navigate('/dashboard');
+      else navigate('/');
+    } catch (err) {
+      setTwoFaError(err.response?.data?.message || 'Invalid or expired code.');
+      if (useBackupCode) {
+        setBackupCode('');
+      } else {
+        setTwoFaOtp(['', '', '', '', '', '']);
+        setTimeout(() => twoFaRefs[0]?.current?.focus(), 50);
+      }
+    } finally {
+      setTwoFaLoading(false);
     }
   };
 
@@ -95,6 +200,26 @@ export default function LoginPage() {
     setResendCooldown(0);
     setForgotStep(null);
   };
+
+  // Reset multi-step flows on hard refresh / bfcache restore
+  useEffect(() => {
+    const resetFlows = () => {
+      resetTwoFaState();
+      resetForgotState();
+      setError('');
+      setLoading(false);
+    };
+
+    resetFlows();
+
+    const onPageShow = (event) => {
+      if (event?.persisted) resetFlows();
+    };
+
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Step 1 – send OTP
   const handleFpSendCode = async (e) => {
@@ -299,7 +424,7 @@ export default function LoginPage() {
             {/* ═══════════════════════════════════
                 LOGIN FORM (default)
             ═══════════════════════════════════ */}
-            {!forgotStep && (
+            {!forgotStep && !twoFaRequired && (
               <>
                 <div className="game-auth-card-header">
                   <div className="game-auth-badge">
@@ -395,6 +520,102 @@ export default function LoginPage() {
                   Don't have an account?{' '}
                   <Link to="/signup" id="login-signup-link">Create one →</Link>
                 </p>
+              </>
+            )}
+
+            {/* ═══════════════════════════════════
+                2FA LOGIN – ENTER OTP
+            ═══════════════════════════════════ */}
+            {!forgotStep && twoFaRequired && (
+              <>
+                <div className="game-otp-icon">🛡️</div>
+                <div className="game-auth-card-header" style={{ textAlign: 'center' }}>
+                  <div className="game-auth-badge" style={{ justifyContent: 'center' }}>
+                    <span>🔐</span> Two-Factor Authentication
+                  </div>
+                  <h2 className="game-auth-card-title">Enter Your Code</h2>
+                </div>
+
+                <p className="game-otp-desc">
+                  We sent a verification code to your email for<br />
+                  <strong className="game-otp-email">{loginEmail || 'your account'}</strong>
+                </p>
+
+                {twoFaError && <div className="game-auth-alert game-auth-alert--error">⚠️ {twoFaError}</div>}
+
+                <form onSubmit={handleVerifyTwoFa}>
+                  {!useBackupCode ? (
+                    <div className="game-otp-boxes">
+                      {twoFaOtp.map((digit, i) => (
+                        <input
+                          key={i}
+                          ref={twoFaRefs[i]}
+                          type="text"
+                          inputMode="text"
+                          maxLength={6}
+                          value={digit}
+                          className={`game-otp-box${twoFaError ? ' game-otp-box--error' : ''}${digit ? ' game-otp-box--filled' : ''}`}
+                          onChange={(e) => handleTwoFaOtpChange(i, e.target.value)}
+                          onKeyDown={(e) => handleTwoFaOtpKeyDown(i, e)}
+                          onPaste={handleTwoFaPaste}
+                          autoFocus={i === 0}
+                          autoComplete="off"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 10 }}>
+                      <div className="game-auth-field">
+                        <label className="game-auth-label" htmlFor="twofa-backup">Backup Code</label>
+                        <div className="game-auth-input-wrap">
+                          <span className="game-auth-input-icon">🧷</span>
+                          <input
+                            id="twofa-backup"
+                            type="text"
+                            className="game-auth-input"
+                            placeholder="E.g. ABCD123"
+                            value={backupCode}
+                            maxLength={7}
+                            onChange={(e) => setBackupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7))}
+                            autoFocus
+                            autoComplete="off"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <p className="game-otp-expiry">⏱ This code expires in <strong>10 minutes</strong></p>
+
+                  <div style={{ textAlign: 'center', marginBottom: 12 }}>
+                    <button
+                      type="button"
+                      className="game-otp-back game-otp-back--toggle"
+                      style={{ marginTop: 0 }}
+                      onClick={() => { setUseBackupCode(v => !v); setTwoFaError(''); setBackupCode(''); setTwoFaOtp(['', '', '', '', '', '']); setTimeout(() => twoFaRefs[0]?.current?.focus(), 50); }}
+                    >
+                      {useBackupCode ? 'Use email code instead' : 'Use a backup code'}
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="game-auth-submit"
+                    disabled={twoFaLoading || (!useBackupCode && twoFaOtp.join('').length < 6) || (useBackupCode && backupCode.trim().length < 7)}
+                  >
+                    <span className="game-auth-submit-shine" />
+                    {twoFaLoading ? (
+                      <><span className="game-auth-spinner" /> Verifying...</>
+                    ) : (
+                      <>✅ VERIFY & LOGIN</>
+                    )}
+                  </button>
+                </form>
+
+                <div style={{ marginTop: '16px', textAlign: 'center' }}>
+                  <button className="game-otp-back" onClick={resetTwoFaState}>
+                    ← Back to login
+                  </button>
+                </div>
               </>
             )}
 

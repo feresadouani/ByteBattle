@@ -710,8 +710,25 @@
     gap: 6px;
 }
 
+.profile-back-btn--danger {
+    color: #ff4466;
+    background: rgba(230, 0, 38, 0.12);
+    border: 1px solid rgba(230, 0, 38, 0.35);
+    padding: 8px 12px;
+    border-radius: 10px;
+    margin-top: 10px;
+    justify-content: center;
+    width: fit-content;
+}
+
 .profile-back-btn:hover {
     color: rgba(255, 255, 255, 0.7);
+}
+
+.profile-back-btn--danger:hover {
+    color: #fff;
+    background: rgba(230, 0, 38, 0.18);
+    border-color: rgba(230, 0, 38, 0.55);
 }
 
 /* ── Alerts ──────────────────────────────────────────────────────── */
@@ -748,6 +765,12 @@
     background: rgba(22, 163, 74, 0.12);
     border: 1px solid rgba(22, 163, 74, 0.3);
     color: #6ee7a0;
+}
+
+.profile-alert--neutral {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.9);
 }
 
 /* ── Spinner ─────────────────────────────────────────────────────── */
@@ -858,4 +881,62 @@
     .profile-content {
         padding: 24px 16px 60px;
     }
+}
+
+/* ── Modal / Popup (2FA) ───────────────────────────────────────── */
+.profile-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.profile-modal {
+    width: 100%;
+    max-width: 520px;
+    background: linear-gradient(145deg, #12121f, #1a1a2e);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    padding: 22px 22px 18px;
+    box-shadow: 0 0 40px rgba(230, 0, 38, 0.18);
+    position: relative;
+}
+
+.profile-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.profile-modal-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+.profile-modal-close {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.8);
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.profile-modal-close:hover {
+    border-color: rgba(230, 0, 38, 0.35);
+    color: #fff;
 }

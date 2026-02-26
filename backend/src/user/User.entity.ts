@@ -46,4 +46,16 @@ export class User {
 
     @Column({ default: '/public/img/default_user_icon.png' })
     profilePicture: string;
+
+    @Column({ default: false })
+    twoFactorEnabled: boolean;
+
+    @Column({ nullable: true, default: null })
+    twoFactorEmail?: string | null;
+
+    @Column({ default: false })
+    twoFactorBackupCodesGenerated: boolean;
+
+    @Column({ type: 'json', nullable: true, default: null })
+    twoFactorBackupCodes?: string[] | null;
 }

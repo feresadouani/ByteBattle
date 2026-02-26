@@ -55,6 +55,28 @@ export default function ProfilePage() {
   const [passwordSuccess, setPasswordSuccess] = useState(null);
   const [verificationCountdown, setVerificationCountdown] = useState(0);
 
+  // ── 2FA enable state (popup) ──
+  const [twoFaOpen, setTwoFaOpen] = useState(false);
+  const [twoFaStep, setTwoFaStep] = useState(1); // 1: email, 2: code
+  const [twoFaEmail, setTwoFaEmail] = useState('');
+  const [twoFaCode, setTwoFaCode] = useState('');
+  const [twoFaLoading, setTwoFaLoading] = useState(false);
+  const [twoFaError, setTwoFaError] = useState(null);
+  const [twoFaSuccess, setTwoFaSuccess] = useState(null);
+
+  // ── 2FA disable state (popup) ──
+  const [twoFaDisableOpen, setTwoFaDisableOpen] = useState(false);
+  const [twoFaDisableStep, setTwoFaDisableStep] = useState(1); // 1: send code, 2: confirm
+  const [twoFaDisableCode, setTwoFaDisableCode] = useState('');
+  const [twoFaDisableLoading, setTwoFaDisableLoading] = useState(false);
+  const [twoFaDisableError, setTwoFaDisableError] = useState(null);
+  const [twoFaDisableSuccess, setTwoFaDisableSuccess] = useState(null);
+
+  const [twoFaCardMessage, setTwoFaCardMessage] = useState(null);
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [backupError, setBackupError] = useState(null);
+  const [backupSuccess, setBackupSuccess] = useState(null);
+
   const displayName = `${user?.firstname || ''} ${user?.lastname || ''}`.trim() || 'Player';
   const mainRank = Array.isArray(user?.ranks) && user.ranks.length > 0 ? user.ranks[0] : null;
   const level = user?.level || 1;
@@ -77,8 +99,195 @@ export default function ProfilePage() {
       });
       setImagePreview(user.profilePicture ? `${API}${user.profilePicture}` : DEFAULT_AVATAR_URL);
       setPasswordForm(prev => ({ ...prev, email: user.email || '' }));
+
+      // Default 2FA email to user's current email unless already set
+      setTwoFaEmail(user.twoFactorEmail || user.email || '');
     }
   }, [user]);
+
+  const openTwoFaPopup = () => {
+    setTwoFaError(null);
+    setTwoFaSuccess(null);
+    setTwoFaCode('');
+    setTwoFaStep(1);
+    setTwoFaEmail(user?.twoFactorEmail || user?.email || '');
+    setTwoFaOpen(true);
+  };
+
+  const closeTwoFaPopup = () => {
+    setTwoFaOpen(false);
+    setTwoFaError(null);
+    setTwoFaSuccess(null);
+    setTwoFaCode('');
+    setTwoFaStep(1);
+  };
+
+  const handleTwoFaSendCode = async (e) => {
+    e.preventDefault();
+    setTwoFaError(null);
+    setTwoFaSuccess(null);
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(twoFaEmail)) {
+      setTwoFaError('Please enter a valid email address.');
+      return;
+    }
+
+    setTwoFaLoading(true);
+    try {
+      await axios.post(`${API}/auth/2fa/enable/initiate`, { email: twoFaEmail }, { withCredentials: true });
+      setTwoFaSuccess('Verification code sent. Check your inbox.');
+      setTwoFaStep(2);
+    } catch (err) {
+      setTwoFaError(err.response?.data?.message || 'Error sending 2FA confirmation code.');
+    } finally {
+      setTwoFaLoading(false);
+    }
+  };
+
+  const handleTwoFaConfirm = async (e) => {
+    e.preventDefault();
+    setTwoFaError(null);
+    setTwoFaSuccess(null);
+
+    if (!twoFaCode || twoFaCode.trim().length < 6) {
+      setTwoFaError('Please enter the 6-character code.');
+      return;
+    }
+
+    setTwoFaLoading(true);
+    try {
+      await axios.post(
+        `${API}/auth/2fa/enable/confirm`,
+        { email: twoFaEmail, code: twoFaCode.trim().toUpperCase() },
+        { withCredentials: true },
+      );
+      await refetch();
+      setTwoFaSuccess('2FA enabled successfully.');
+      setTimeout(() => closeTwoFaPopup(), 800);
+    } catch (err) {
+      setTwoFaError(err.response?.data?.message || 'Invalid or expired verification code.');
+    } finally {
+      setTwoFaLoading(false);
+    }
+  };
+
+  const handleDisableTwoFa = async () => {
+    // Disable now requires verification code
+    setTwoFaCardMessage(null);
+    setBackupError(null);
+    setBackupSuccess(null);
+    setTwoFaDisableError(null);
+    setTwoFaDisableSuccess(null);
+    setTwoFaDisableCode('');
+    setTwoFaDisableStep(1);
+    setTwoFaDisableOpen(true);
+  };
+
+  const closeTwoFaDisablePopup = () => {
+    setTwoFaDisableOpen(false);
+    setTwoFaDisableError(null);
+    setTwoFaDisableSuccess(null);
+    setTwoFaDisableCode('');
+    setTwoFaDisableStep(1);
+  };
+
+  const handleTwoFaDisableSendCode = async (e) => {
+    e.preventDefault();
+    setTwoFaDisableError(null);
+    setTwoFaDisableSuccess(null);
+    setTwoFaDisableLoading(true);
+    try {
+      await axios.post(`${API}/auth/2fa/disable/initiate`, {}, { withCredentials: true });
+      setTwoFaDisableSuccess('Verification code sent. Check your inbox.');
+      setTwoFaDisableStep(2);
+    } catch (err) {
+      setTwoFaDisableError(err.response?.data?.message || 'Error sending 2FA disable code.');
+    } finally {
+      setTwoFaDisableLoading(false);
+    }
+  };
+
+  const handleTwoFaDisableConfirm = async (e) => {
+    e.preventDefault();
+    setTwoFaDisableError(null);
+    setTwoFaDisableSuccess(null);
+
+    const normalized = (twoFaDisableCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (!normalized || normalized.length < 6) {
+      setTwoFaDisableError('Please enter the 6-character code.');
+      return;
+    }
+
+    setTwoFaDisableLoading(true);
+    try {
+      await axios.post(`${API}/auth/2fa/disable/confirm`, { code: normalized }, { withCredentials: true });
+      await refetch();
+      setTwoFaCardMessage('2FA disabled successfully.');
+      setTimeout(() => closeTwoFaDisablePopup(), 800);
+    } catch (err) {
+      setTwoFaDisableError(err.response?.data?.message || 'Invalid or expired verification code.');
+    } finally {
+      setTwoFaDisableLoading(false);
+    }
+  };
+
+  // Reset multi-step flows on hard refresh / bfcache restore
+  useEffect(() => {
+    const resetFlows = () => {
+      // Cancel change-password verification steps
+      resetPasswordForm(1);
+      setVerificationCountdown(0);
+
+      // Close any 2FA popups and clear transient messages
+      closeTwoFaPopup();
+      closeTwoFaDisablePopup();
+      setTwoFaCardMessage(null);
+      setBackupError(null);
+      setBackupSuccess(null);
+    };
+
+    resetFlows();
+
+    const onPageShow = (event) => {
+      if (event?.persisted) resetFlows();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleDownloadBackupCodes = async () => {
+    setBackupError(null);
+    setBackupSuccess(null);
+    setTwoFaCardMessage(null);
+    setBackupLoading(true);
+    try {
+      const res = await axios.post(
+        `${API}/auth/2fa/backup-codes/download`,
+        {},
+        { withCredentials: true, responseType: 'blob' },
+      );
+
+      const blob = new Blob([res.data], { type: 'text/plain;charset=utf-8' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'loc-2fa-backup-codes.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+
+      await refetch();
+      setBackupSuccess('Backup codes downloaded. Store them safely.');
+    } catch (err) {
+      const msg = err.response?.data?.message;
+      setBackupError(msg || 'Error downloading backup codes.');
+    } finally {
+      setBackupLoading(false);
+    }
+  };
 
   /* ── Countdown timer ─────────────────────────────────────────── */
   useEffect(() => {
@@ -144,7 +353,7 @@ export default function ProfilePage() {
       await axios.post(`${API}/auth/password-change/initiate`, { email: passwordForm.email }, { withCredentials: true });
       setPasswordSuccess('Verification code sent to your email.');
       setPasswordStep(2);
-      setVerificationCountdown(300);
+      setVerificationCountdown(600);
     } catch (err) {
       setPasswordError(err.response?.data?.message || 'Error sending verification code.');
     } finally { setPasswordLoading(false); }
@@ -556,11 +765,248 @@ export default function ProfilePage() {
           </form>
         </div>
 
+        {/* ── Two-Factor Authentication card ───────────────────────── */}
+        <div className="profile-card">
+          <div className="profile-card-header">
+            <div className="profile-card-icon">🛡️</div>
+            <h3 className="profile-card-title">Two-Factor Authentication (2FA)</h3>
+          </div>
+
+          {twoFaCardMessage && (
+            <div className="profile-alert profile-alert--neutral" style={{ marginBottom: 12 }}>
+              ℹ️ {twoFaCardMessage}
+            </div>
+          )}
+
+          <div className={`profile-alert ${user?.twoFactorEnabled ? 'profile-alert--neutral' : 'profile-alert--neutral'}`} style={{ marginBottom: 16 }}>
+            {user?.twoFactorEnabled ? (
+              <>✅ 2FA is enabled{user?.twoFactorEmail ? <> (Email: <strong style={{ color: '#fff' }}>{user.twoFactorEmail}</strong>)</> : null}.</>
+            ) : (
+              <>🔒 2FA is currently disabled. Enable it to require a code on every login.</>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="profile-submit"
+            onClick={openTwoFaPopup}
+            disabled={!!user?.twoFactorEnabled}
+          >
+            <span className="profile-submit-shine" />
+            {user?.twoFactorEnabled ? '2FA Enabled' : 'Enable 2FA'}
+          </button>
+
+          {user?.twoFactorEnabled && (
+            <>
+              <button
+                type="button"
+                className="profile-back-btn profile-back-btn--danger"
+                style={{ marginTop: 14 }}
+                onClick={handleDisableTwoFa}
+              >
+                🧯 Disable 2FA
+              </button>
+
+              <div style={{ marginTop: 18 }}>
+                <div className="profile-hint" style={{ marginBottom: 10 }}>
+                  Backup codes (download once). Use them if you can’t access your email.
+                </div>
+
+                {backupError && (
+                  <div className="profile-alert profile-alert--error" style={{ marginBottom: 12 }}>
+                    ⚠️ {backupError}
+                  </div>
+                )}
+                {backupSuccess && (
+                  <div className="profile-alert profile-alert--success" style={{ marginBottom: 12 }}>
+                    ✅ {backupSuccess}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="profile-submit"
+                  onClick={handleDownloadBackupCodes}
+                  disabled={backupLoading || !!user?.twoFactorBackupCodesGenerated}
+                >
+                  <span className="profile-submit-shine" />
+                  {user?.twoFactorBackupCodesGenerated ? 'Backup Codes Generated' : (backupLoading ? 'Downloading…' : 'Download Backup Codes')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
         {/* Footer */}
         <div className="profile-footer-link">
           <Link to="/">← Back to Home</Link>
         </div>
       </div>
+
+      {/* ── 2FA Popup ─────────────────────────────────────────────── */}
+      {twoFaOpen && (
+        <div className="profile-modal-overlay" onMouseDown={closeTwoFaPopup}>
+          <div className="profile-modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="profile-modal-header">
+              <h3 className="profile-modal-title">Enable 2FA</h3>
+              <button type="button" className="profile-modal-close" onClick={closeTwoFaPopup} aria-label="Close">
+                ✕
+              </button>
+            </div>
+
+            {twoFaError && (
+              <div className="profile-alert profile-alert--error" style={{ marginBottom: 12 }}>
+                ⚠️ {twoFaError}
+              </div>
+            )}
+            {twoFaSuccess && (
+              <div className="profile-alert profile-alert--success" style={{ marginBottom: 12 }}>
+                ✅ {twoFaSuccess}
+              </div>
+            )}
+
+            {twoFaStep === 1 && (
+              <form onSubmit={handleTwoFaSendCode}>
+                <div className="profile-field">
+                  <label className="profile-label" htmlFor="twofa-email">Email Address</label>
+                  <div className="profile-input-wrap">
+                    <span className="profile-input-icon">✉️</span>
+                    <input
+                      id="twofa-email"
+                      type="email"
+                      className="profile-input"
+                      placeholder="your@email.com"
+                      value={twoFaEmail}
+                      onChange={(e) => setTwoFaEmail(e.target.value)}
+                      required
+                      autoFocus
+                    />
+                  </div>
+                  <p className="profile-hint">We’ll send a confirmation code to this email.</p>
+                </div>
+
+                <button type="submit" className="profile-submit" disabled={twoFaLoading}>
+                  {twoFaLoading ? (
+                    <><span className="profile-spinner" /> Sending…</>
+                  ) : (
+                    <><span className="profile-submit-shine" /> 📨 Send Code</>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {twoFaStep === 2 && (
+              <form onSubmit={handleTwoFaConfirm}>
+                <div className="profile-field">
+                  <label className="profile-label" htmlFor="twofa-code">Verification Code</label>
+                  <div className="profile-input-wrap">
+                    <span className="profile-input-icon">🔑</span>
+                    <input
+                      id="twofa-code"
+                      type="text"
+                      className="profile-input"
+                      placeholder="E.g. ABC123"
+                      value={twoFaCode}
+                      onChange={(e) => setTwoFaCode(e.target.value.toUpperCase())}
+                      required
+                      autoFocus
+                    />
+                  </div>
+                  <p className="profile-hint">Enter the code from the email (expires in 10 minutes).</p>
+                </div>
+
+                <button type="submit" className="profile-submit" disabled={twoFaLoading}>
+                  {twoFaLoading ? (
+                    <><span className="profile-spinner" /> Confirming…</>
+                  ) : (
+                    <><span className="profile-submit-shine" /> ✅ Confirm 2FA</>
+                  )}
+                </button>
+
+                <button type="button" className="profile-back-btn" onClick={() => { setTwoFaStep(1); setTwoFaError(null); setTwoFaSuccess(null); }}>
+                  ← Back
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Disable 2FA Popup ───────────────────────────────────── */}
+      {twoFaDisableOpen && (
+        <div className="profile-modal-overlay" onMouseDown={closeTwoFaDisablePopup}>
+          <div className="profile-modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="profile-modal-header">
+              <h3 className="profile-modal-title">Disable 2FA</h3>
+              <button type="button" className="profile-modal-close" onClick={closeTwoFaDisablePopup} aria-label="Close">
+                ✕
+              </button>
+            </div>
+
+            {twoFaDisableError && (
+              <div className="profile-alert profile-alert--error" style={{ marginBottom: 12 }}>
+                ⚠️ {twoFaDisableError}
+              </div>
+            )}
+            {twoFaDisableSuccess && (
+              <div className="profile-alert profile-alert--success" style={{ marginBottom: 12 }}>
+                ✅ {twoFaDisableSuccess}
+              </div>
+            )}
+
+            {twoFaDisableStep === 1 && (
+              <form onSubmit={handleTwoFaDisableSendCode}>
+                <p className="profile-hint" style={{ marginBottom: 14 }}>
+                  For security, disabling 2FA requires a verification code sent to your 2FA email.
+                </p>
+
+                <button type="submit" className="profile-submit" disabled={twoFaDisableLoading}>
+                  {twoFaDisableLoading ? (
+                    <><span className="profile-spinner" /> Sending…</>
+                  ) : (
+                    <><span className="profile-submit-shine" /> 📨 Send Disable Code</>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {twoFaDisableStep === 2 && (
+              <form onSubmit={handleTwoFaDisableConfirm}>
+                <div className="profile-field">
+                  <label className="profile-label" htmlFor="twofa-disable-code">Verification Code</label>
+                  <div className="profile-input-wrap">
+                    <span className="profile-input-icon">🔑</span>
+                    <input
+                      id="twofa-disable-code"
+                      type="text"
+                      className="profile-input"
+                      placeholder="E.g. ABC123"
+                      value={twoFaDisableCode}
+                      onChange={(e) => setTwoFaDisableCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                      required
+                      autoFocus
+                      autoComplete="off"
+                    />
+                  </div>
+                  <p className="profile-hint">Enter the code from the email (expires in 10 minutes).</p>
+                </div>
+
+                <button type="submit" className="profile-submit" disabled={twoFaDisableLoading}>
+                  {twoFaDisableLoading ? (
+                    <><span className="profile-spinner" /> Disabling…</>
+                  ) : (
+                    <><span className="profile-submit-shine" /> 🧯 Confirm Disable</>
+                  )}
+                </button>
+
+                <button type="button" className="profile-back-btn" onClick={() => { setTwoFaDisableStep(1); setTwoFaDisableError(null); setTwoFaDisableSuccess(null); }}>
+                  ← Back
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

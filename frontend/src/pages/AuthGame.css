@@ -751,8 +751,24 @@
     padding: 4px 8px;
 }
 
+.game-otp-back--toggle {
+    color: #ff4466;
+    background: rgba(230, 0, 38, 0.12);
+    border: 1px solid rgba(230, 0, 38, 0.35);
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
 .game-otp-back:hover {
     color: rgba(255, 255, 255, 0.5);
+}
+
+.game-otp-back--toggle:hover {
+    color: #fff;
+    background: rgba(230, 0, 38, 0.18);
+    border-color: rgba(230, 0, 38, 0.55);
 }
 
 /* ── Responsive ──────────────────────────────────────────────────── */
