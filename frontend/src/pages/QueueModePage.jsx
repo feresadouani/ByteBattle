@@ -6,7 +6,7 @@ import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import './QueueModePage.css';
 import { io } from 'socket.io-client';
-import { API_BASE_URL } from '../config/api';
+import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../config/api';
 
 const API = API_BASE_URL;
 
@@ -27,15 +27,26 @@ const PARTICLES = [
 const RING_R = 30;
 const RING_CIRC = 2 * Math.PI * RING_R; // ≈188.5
 
-const DEFAULT_LANGUAGES = [
-    'JavaScript', 'Python', 'Java', 'C++', 'C#', 'Go', 'Rust', 'TypeScript', 'Ruby', 'PHP',
-];
-
 export default function QueueModePage() {
     const { user } = useAuth();
     const navigate = useNavigate();
 
+    const getDisplayNameFromUser = (u) => {
+        if (!u) return null;
+        const fullName = `${u.firstname || ''} ${u.lastname || ''}`.trim();
+        return fullName || u.email || u.name || null;
+    };
+
+    const resolveAvatarUrl = (maybeUrl) => {
+        if (!maybeUrl) return DEFAULT_AVATAR_URL;
+        if (typeof maybeUrl !== 'string') return DEFAULT_AVATAR_URL;
+        if (/^https?:\/\//i.test(maybeUrl)) return maybeUrl;
+        if (maybeUrl.startsWith('/')) return `${API_BASE_URL}${maybeUrl}`;
+        return `${API_BASE_URL}/${maybeUrl}`;
+    };
+
     const [challenges, setChallenges] = useState([]);
+    const [languages, setLanguages] = useState([]);
     const [difficultyFilter, setDifficultyFilter] = useState('ALL');
     const [languageFilter, setLanguageFilter] = useState('ALL');
 
@@ -47,13 +58,14 @@ export default function QueueModePage() {
     const [elapsed, setElapsed] = useState(0); // seconds in queue
 
     // 1v1 match animation state
-    const [matchAnim, setMatchAnim] = useState(null); // { myName, oppName }
+    const [matchAnim, setMatchAnim] = useState(null); // { myName, myAvatarUrl, oppName, oppAvatarUrl, gameId }
 
     const [queueSessionId, setQueueSessionId] = useState(null);
     const [clientId] = useState(() => `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`);
     const bcRef = useRef(null);
     const socketRef = useRef(null);
     const stateRef = useRef({ inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: null });
+    const offerOpponentRef = useRef(null); // { name, avatarUrl }
 
     const [offerModal, setOfferModal] = useState(null);
     const acceptancesRef = useRef({});
@@ -85,7 +97,18 @@ export default function QueueModePage() {
                 if (!stateRef.current.inQueue) return;
                 if (payload?.opponent?.clientId === clientId) return;
                 validOfferIdsRef.current.add(payload.offerId);
-                showOfferModal({ offerId: payload.offerId, opponent: payload.opponent });
+                const oppUser = payload?.opponent?.user || null;
+                const oppName = getDisplayNameFromUser(oppUser) || 'Opponent';
+                const oppAvatarUrl = resolveAvatarUrl(
+                    oppUser?.profilePicture || oppUser?.avatarUrl || oppUser?.avatar || oppUser?.picture || oppUser?.image
+                );
+                offerOpponentRef.current = { name: oppName, avatarUrl: oppAvatarUrl };
+                stateRef.current.offerOpponentName = oppName;
+                stateRef.current.offerOpponentAvatarUrl = oppAvatarUrl;
+                showOfferModal({
+                    offerId: payload.offerId,
+                    opponent: { ...payload.opponent, name: oppName, avatarUrl: oppAvatarUrl },
+                });
             });
 
             socket.on('offer_cancelled', (p) => {
@@ -109,11 +132,25 @@ export default function QueueModePage() {
 
             socket.on('game_created', (p) => {
                 const gameId = p?.game?._id || p?.game?.id || null;
-                const oppName = offerModal?.opponent?.name || opponent?.name || null;
+                const playerNames = Array.isArray(p?.game?.playerNames) ? p.game.playerNames : [];
+                const myNameFromUser = getDisplayNameFromUser(user) || myDisplayName;
+                const oppNameFromGame = playerNames.length >= 2
+                    ? (playerNames.find((n) => n && n !== myNameFromUser) || null)
+                    : null;
+                const oppName = oppNameFromGame
+                    || offerOpponentRef.current?.name
+                    || stateRef.current.offerOpponentName
+                    || offerModal?.opponent?.name
+                    || opponent?.name
+                    || null;
+                const oppAvatarUrl = offerOpponentRef.current?.avatarUrl
+                    || stateRef.current.offerOpponentAvatarUrl
+                    || offerModal?.opponent?.avatarUrl
+                    || DEFAULT_AVATAR_URL;
                 setOfferModal(null);
                 leaveQueue();
                 // Show animation then navigate
-                triggerMatchAnimation(gameId, oppName);
+                triggerMatchAnimation(gameId, { name: oppName, avatarUrl: oppAvatarUrl });
             });
         } catch (e) {
             console.warn('Socket init failed', e);
@@ -157,6 +194,7 @@ export default function QueueModePage() {
                             from: clientId, to: msg.clientId,
                             opponent: {
                                 name: state.user?.firstname || state.user?.email || 'Opponent',
+                                profilePicture: state.user?.profilePicture || null,
                                 language: state.languageFilter,
                                 difficulty: state.difficultyFilter,
                             },
@@ -176,6 +214,11 @@ export default function QueueModePage() {
                 if (!langOk || !diffOk) return; // Incompatible — ignore this offer
                 // Cache opponent name for animation (survives leaveQueue)
                 stateRef.current.offerOpponentName = msg.opponent?.name || null;
+                stateRef.current.offerOpponentAvatarUrl = resolveAvatarUrl(msg.opponent?.profilePicture);
+                offerOpponentRef.current = {
+                    name: stateRef.current.offerOpponentName,
+                    avatarUrl: stateRef.current.offerOpponentAvatarUrl,
+                };
                 showOfferModal({ offerId: msg.offerId, opponent: msg.opponent });
                 acceptancesRef.current[msg.offerId] = acceptancesRef.current[msg.offerId] || { accepted: new Set(), offer: msg };
             }
@@ -199,9 +242,10 @@ export default function QueueModePage() {
                     localStorage.setItem('mock_games', JSON.stringify(games));
                     bcRef.current.postMessage({ type: 'game_created', game: newGame });
                     const oppNameBC = acceptancesRef.current[offerId].offer?.opponent?.name || null;
+                    const oppAvatarUrlBC = resolveAvatarUrl(acceptancesRef.current[offerId].offer?.opponent?.profilePicture);
                     setOfferModal(null);
                     leaveQueue();
-                    triggerMatchAnimation(newGame.id, oppNameBC);
+                    triggerMatchAnimation(newGame.id, { name: oppNameBC, avatarUrl: oppAvatarUrlBC });
                 }
             }
 
@@ -211,7 +255,10 @@ export default function QueueModePage() {
                     || null;
                 setOfferModal(null);
                 leaveQueue();
-                triggerMatchAnimation(msg.game?.id || null, oppNameMsg);
+                triggerMatchAnimation(msg.game?.id || null, {
+                    name: oppNameMsg,
+                    avatarUrl: stateRef.current?.offerOpponentAvatarUrl || DEFAULT_AVATAR_URL,
+                });
             }
 
             if (msg.type === 'decline') {
@@ -228,6 +275,20 @@ export default function QueueModePage() {
         };
     }, [clientId]);
 
+    // ── Fetch active languages (managed in Backoffice) ───────────
+    useEffect(() => {
+        const fetchLanguages = async () => {
+            try {
+                const { data } = await axios.get(`${API}/languages/active`, { withCredentials: true });
+                setLanguages(Array.isArray(data) ? data : []);
+            } catch {
+                // If user isn't authenticated yet, API will 401; keep list empty.
+                setLanguages([]);
+            }
+        };
+        fetchLanguages();
+    }, []);
+
     // ── Fetch challenges ──────────────────────────────────────────
     useEffect(() => {
         const fetch = async () => {
@@ -239,12 +300,16 @@ export default function QueueModePage() {
         fetch();
     }, []);
 
-    const availableLanguages = useMemo(() => {
-        const fetched = new Set(challenges.map(c => c.language).filter(Boolean));
-        const langs = [...DEFAULT_LANGUAGES];
-        fetched.forEach(l => { if (!langs.includes(l)) langs.push(l); });
-        return ['ALL', ...langs];
-    }, [challenges]);
+    const languageOptions = useMemo(() => {
+        const opts = [{ value: 'ALL', label: 'All Languages' }];
+        (Array.isArray(languages) ? languages : []).forEach((lang) => {
+            if (!lang?.name) return;
+            const labelBase = lang.displayName || lang.name;
+            const label = lang.version ? `${labelBase} (${lang.version})` : labelBase;
+            opts.push({ value: lang.name, label });
+        });
+        return opts;
+    }, [languages]);
 
     // ── Queue actions ─────────────────────────────────────────────
     function joinQueue() {
@@ -276,7 +341,21 @@ export default function QueueModePage() {
 
         try { bcRef.current?.postMessage({ type: 'join', clientId, settings: { language: languageFilter, difficulty: difficultyFilter }, user: { name: user?.firstname || user?.email } }); }
         catch (e) { }
-        try { socketRef.current?.emit('join_queue', { language: languageFilter, difficulty: difficultyFilter, clientId, queueSessionId: newSessionId, user: { id: user?._id, firstname: user?.firstname, lastname: user?.lastname, email: user?.email } }); }
+        try {
+            socketRef.current?.emit('join_queue', {
+                language: languageFilter,
+                difficulty: difficultyFilter,
+                clientId,
+                queueSessionId: newSessionId,
+                user: {
+                    id: user?._id,
+                    firstname: user?.firstname,
+                    lastname: user?.lastname,
+                    email: user?.email,
+                    profilePicture: user?.profilePicture || null,
+                },
+            });
+        }
         catch (e) { }
     }
 
@@ -303,11 +382,26 @@ export default function QueueModePage() {
     }
 
     // ── 1v1 animation then navigate ───────────────────────────────
-    function triggerMatchAnimation(gameId, resolvedOppName) {
+    function triggerMatchAnimation(gameId, resolvedOpponent) {
         const myName = user ? (`${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email) : 'You';
-        // Use explicitly passed name first, then fall back to live state (for local match flow)
-        const oppName = resolvedOppName || opponent?.name || offerModal?.opponent?.name || 'Opponent';
-        setMatchAnim({ myName, oppName, gameId });
+        const myAvatarUrl = resolveAvatarUrl(user?.profilePicture);
+
+        // Use explicitly passed opponent first, then fall back to cached offer info, then live state (for local match flow)
+        const oppName = resolvedOpponent?.name
+            || offerOpponentRef.current?.name
+            || stateRef.current?.offerOpponentName
+            || opponent?.name
+            || offerModal?.opponent?.name
+            || 'Opponent';
+        const oppAvatarUrl = resolveAvatarUrl(
+            resolvedOpponent?.avatarUrl
+            || offerOpponentRef.current?.avatarUrl
+            || stateRef.current?.offerOpponentAvatarUrl
+            || offerModal?.opponent?.avatarUrl
+            || offerModal?.opponent?.profilePicture
+        );
+
+        setMatchAnim({ myName, myAvatarUrl, oppName, oppAvatarUrl, gameId });
         setTimeout(() => {
             setMatchAnim(null);
             if (gameId) {
@@ -486,9 +580,9 @@ export default function QueueModePage() {
                                                     onChange={e => setLanguageFilter(e.target.value)}
                                                     disabled={inQueue}
                                                 >
-                                                    {availableLanguages.map(lang => (
-                                                        <option key={lang} value={lang}>
-                                                            {lang === 'ALL' ? 'All Languages' : lang}
+                                                    {languageOptions.map((opt) => (
+                                                        <option key={opt.value} value={opt.value}>
+                                                            {opt.label}
                                                         </option>
                                                     ))}
                                                 </select>
@@ -739,7 +833,13 @@ export default function QueueModePage() {
                         <div className="match-anim-player">
                             <div className="match-anim-player-tag match-anim-player-tag--me">YOU</div>
                             <div className="match-anim-avatar match-anim-avatar--me">
-                                {myInitial}
+                                <span className="match-anim-initial">{myInitial}</span>
+                                <img
+                                    className="match-anim-avatar-img"
+                                    src={matchAnim.myAvatarUrl || DEFAULT_AVATAR_URL}
+                                    alt="Your avatar"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                />
                                 <div className="match-anim-avatar-ring match-anim-avatar-ring--me" />
                             </div>
                             <div className="match-anim-player-name">{matchAnim.myName}</div>
@@ -755,7 +855,13 @@ export default function QueueModePage() {
                         <div className="match-anim-player">
                             <div className="match-anim-player-tag match-anim-player-tag--opp">RIVAL</div>
                             <div className="match-anim-avatar match-anim-avatar--opp">
-                                {(matchAnim.oppName?.[0] || 'O').toUpperCase()}
+                                <span className="match-anim-initial">{(matchAnim.oppName?.[0] || 'O').toUpperCase()}</span>
+                                <img
+                                    className="match-anim-avatar-img"
+                                    src={matchAnim.oppAvatarUrl || DEFAULT_AVATAR_URL}
+                                    alt="Opponent avatar"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                />
                                 <div className="match-anim-avatar-ring match-anim-avatar-ring--opp" />
                             </div>
                             <div className="match-anim-player-name">{matchAnim.oppName}</div>
