@@ -20,6 +20,8 @@ import { Game } from './matchmaking/game.entity';
 import { PasswordResetToken } from './auth/password-reset-token.entity';
 import { RankModule } from './rank/rank.module';
 import { Rank } from './rank/rank.entity';
+import { SupportModule } from './support/support.module';
+import { SupportTicket } from './support/support-ticket.entity';
 
 @Module({
   imports: [
@@ -38,7 +40,7 @@ import { Rank } from './rank/rank.entity';
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank],
+      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank, SupportTicket],
       synchronize: true,
     }),
     AuthModule,
@@ -48,6 +50,7 @@ import { Rank } from './rank/rank.entity';
     LanguageModule,
     MatchmakingModule,
     RankModule,
+    SupportModule,
   ],
   controllers: [AppController],
   providers: [

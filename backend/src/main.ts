@@ -9,8 +9,8 @@ async function bootstrap() {
   app.use(cookieParser());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
   app.enableCors({
-    origin: "http://localhost:5173",
-    credentials: true
+    origin: true,
+    credentials: true,
   });
   app.use((req, res, next) => {
     // Skip logging static assets (e.g. default avatar) to avoid noise; they are cached

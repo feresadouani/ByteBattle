@@ -795,6 +795,16 @@ export default function DashboardLayout() {
                   <span className="menu-text">Ranks</span>
                 </Link>
               </li>
+              <li
+                className={`side-nav-item ${location.pathname.includes("support") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/support" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-lifebuoy" />
+                  </span>
+                  <span className="menu-text">Support</span>
+                </Link>
+              </li>
               <li className="side-nav-title mt-2">Site</li>
               <li className="side-nav-item">
                 <Link to="/" className="side-nav-link">
