@@ -10,6 +10,7 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SoloModePage = lazy(() => import('./pages/SoloModePage'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const QueueModePage = lazy(() => import('./pages/QueueModePage'));
+const ChallengesPathPage = lazy(() => import('./pages/ChallengesPathPage'));
 const SupportPage = lazy(() => import('./pages/SupportPage'));
 const SupportCreateTicketPage = lazy(() => import('./pages/SupportCreateTicketPage'));
 const SupportMyTicketsPage = lazy(() => import('./pages/SupportMyTicketsPage'));
@@ -23,6 +24,7 @@ const DashboardLanguages = lazy(() => import('./pages/DashboardLanguages'));
 const DashboardRanks = lazy(() => import('./pages/DashboardRanks'));
 const DashboardSupport = lazy(() => import('./pages/DashboardSupport'));
 const DashboardSupportTicket = lazy(() => import('./pages/DashboardSupportTicket'));
+const DashboardPathLevels = lazy(() => import('./pages/DashboardPathLevels'));
 
 const PageFallback = () => (
   <div className="d-flex justify-content-center align-items-center min-vh-100" role="status" aria-label="Loading">
@@ -42,6 +44,7 @@ function App() {
           <Route path="/battle/:id" element={<BattleArena />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/mode/solo" element={<SoloModePage />} />
+          <Route path="/challenges" element={<ChallengesPathPage />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/mode/queue" element={<QueueModePage />} />
           <Route path="/support" element={<SupportPage />} />
@@ -58,6 +61,7 @@ function App() {
             <Route path="ranks" element={<DashboardRanks />} />
             <Route path="support" element={<DashboardSupport />} />
             <Route path="support/:id" element={<DashboardSupportTicket />} />
+            <Route path="path-levels" element={<DashboardPathLevels />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

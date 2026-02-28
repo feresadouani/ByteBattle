@@ -75,3 +75,36 @@
 .dropdown-menu .dropdown-item-text.fw-bold {
   color: #ffffff;
 }
+
+/* WCAG: replace red dropdown with dark theme (white on red fails contrast) */
+.main_menu .dropdown .dropdown-menu {
+  background-color: #252532 !important;
+  border: 1px solid #4a4a5e;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.main_menu .dropdown .dropdown-menu .dropdown-item,
+.main_menu .dropdown .dropdown-menu .dropdown-item-text {
+  color: #ffffff !important;
+  background-color: transparent !important;
+}
+
+.main_menu .dropdown .dropdown-menu .dropdown-item:hover,
+.main_menu .dropdown .dropdown-menu .dropdown-item:focus {
+  background-color: #36364a !important;
+  color: #ffffff !important;
+}
+
+.main_menu .dropdown .dropdown-menu .dropdown-divider {
+  border-top-color: #4a4a5e;
+}
+
+.main_menu .dropdown .dropdown-menu .icon {
+  color: #e0e0e0;
+}
+
+.main_menu .dropdown .dropdown-menu .dropdown-item:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: -2px;
+}

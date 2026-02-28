@@ -14,6 +14,7 @@ const getDifficultyClass = (difficulty) => {
 
 export default function SoloModePage() {
     const [challenges, setChallenges] = useState([]);
+    const [languages, setLanguages] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
@@ -35,10 +36,25 @@ export default function SoloModePage() {
         fetchChallenges();
     }, []);
 
+    useEffect(() => {
+        const fetchLanguages = async () => {
+            try {
+                const { data } = await axios.get(`${API}/languages/active`, { withCredentials: true });
+                setLanguages(Array.isArray(data) ? data : []);
+            } catch {
+                setLanguages([]);
+            }
+        };
+        fetchLanguages();
+    }, []);
+
     const availableLanguages = useMemo(() => {
-        const langs = new Set(challenges.map(c => c.language).filter(Boolean));
-        return ['ALL', ...Array.from(langs)];
-    }, [challenges]);
+        if (languages.length > 0) {
+            return ['ALL', ...languages.map(l => l.name || l.displayName || '').filter(Boolean)];
+        }
+        const fromChallenges = new Set(challenges.map(c => c.language).filter(Boolean));
+        return ['ALL', ...Array.from(fromChallenges)];
+    }, [challenges, languages]);
 
     const filteredChallenges = useMemo(() => {
         return challenges.filter(challenge => {
@@ -66,11 +82,11 @@ export default function SoloModePage() {
                 </div>
             </section>
 
-            <section className="section_padding">
+            <section className="section_padding solo-section-content">
                 <div className="container">
-                    <div className="row justify-content-center mb-5">
+                    <div className="row justify-content-center solo-arena-row">
                         <div className="col-lg-8">
-                            <div className="section_tittle text-center">
+                            <div className="section_tittle text-center solo-section-tittle">
                                 <h2 className="text-white" style={{ textShadow: '0 0 10px rgba(64,196,255,0.5)' }}>CHALLENGE ARENA</h2>
                                 <p className="text-muted">Select your battle. Prove your skill. Dominate the leaderboard.</p>
                             </div>
@@ -78,7 +94,7 @@ export default function SoloModePage() {
                     </div>
 
                     {!loading && !error && (
-                        <div className="row justify-content-center mb-4">
+                        <div className="row justify-content-center solo-filter-row">
                             <div className="col-lg-8">
                                 <div className="filter-section">
                                     <div className="row">
@@ -102,8 +118,18 @@ export default function SoloModePage() {
                                                 value={languageFilter}
                                                 onChange={(e) => setLanguageFilter(e.target.value)}
                                             >
-                                                {availableLanguages.map(lang => (
-                                                    <option key={lang} value={lang}>{lang === 'ALL' ? 'All Languages' : lang}</option>
+                                                <option value="ALL">All Languages</option>
+                                                {languages.map(lang => {
+                                                    const value = lang.name || lang.displayName || '';
+                                                    if (!value) return null;
+                                                    return (
+                                                        <option key={lang._id} value={value}>
+                                                            {lang.displayName || lang.name}
+                                                        </option>
+                                                    );
+                                                })}
+                                                {languages.length === 0 && availableLanguages.filter(l => l !== 'ALL').map(lang => (
+                                                    <option key={lang} value={lang}>{lang}</option>
                                                 ))}
                                             </select>
                                         </div>

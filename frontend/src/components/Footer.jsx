@@ -30,6 +30,7 @@ export default function Footer() {
                 <ul className="list-unstyled">
                   <li><a href="/profile">My Account</a></li>
                   <li><a href="/competitions">Competition</a></li>
+                  <li><a href="/challenges">Challenge Path</a></li>
                   <li><a href="/mode/queue">Queue</a></li>
                   <li><a href="/leaderboard">LeaderBoard</a></li>
                 </ul>

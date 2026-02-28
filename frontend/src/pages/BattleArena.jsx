@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Editor } from '@monaco-editor/react';
@@ -8,6 +8,8 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 
 import { API_BASE_URL } from '../config/api';
+import './BattleArena.css';
+
 const API = API_BASE_URL;
 
 export default function BattleArena() {
@@ -163,9 +165,10 @@ export default function BattleArena() {
         return (
             <div className="body_bg">
                 <Header />
-                <div className="container py-5 text-center text-white">
-                    <h3>Loading competition...</h3>
-                </div>
+                <main className="container py-5 text-center text-white" id="main-content" aria-live="polite" aria-busy="true">
+                    <h1 className="h3">Loading competition...</h1>
+                    <span className="visually-hidden">Please wait.</span>
+                </main>
                 <Footer />
             </div>
         );
@@ -175,12 +178,12 @@ export default function BattleArena() {
         return (
             <div className="body_bg">
                 <Header />
-                <div className="container py-5 text-center text-white">
-                    <h3>Competition not found</h3>
-                    <button className="btn btn_1 mt-3" onClick={() => navigate('/competitions')}>
+                <main className="container py-5 text-center text-white" id="main-content">
+                    <h1 className="h3">Competition not found</h1>
+                    <button type="button" className="btn btn_1 mt-3" onClick={() => navigate('/competitions')}>
                         Back to Competitions
                     </button>
-                </div>
+                </main>
                 <Footer />
             </div>
         );
@@ -192,35 +195,34 @@ export default function BattleArena() {
     return (
         <div className="body_bg">
             <Header />
-            <div className="container-fluid py-4">
-                {/* Header Bar */}
-                <div className="row mb-3">
+            <main className="container-fluid py-4" id="main-content" aria-label="Battle arena">
+                {/* Header Bar – live region for timer and status */}
+                <header className="row mb-3" aria-label="Battle status">
                     <div className="col-12">
-                        <div className="card" style={{ backgroundColor: '#1a1a2e', color: 'white', border: '2px solid #4a4a6e' }}>
+                        <div className="card battle-header-card" style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '2px solid #4a4a6e' }}>
                             <div className="card-body py-2">
                                 <div className="row align-items-center">
                                     <div className="col-md-3">
-                                        <h5 className="mb-0">{competition.name}</h5>
-                                        <small className="text-muted">{competition.difficulty}</small>
+                                        <h1 className="h5 mb-0">{competition.name}</h1>
+                                        <span className="text-muted" aria-label={`Difficulty: ${competition.difficulty}`}>{competition.difficulty}</span>
+                                    </div>
+                                    <div className="col-md-3 text-center" aria-live="polite" aria-atomic="true">
+                                        <span className="visually-hidden">Time remaining: </span>
+                                        <span className="h4 mb-0 battle-timer" style={{ color: timeRemaining !== null && timeRemaining < 60 ? '#e57373' : '#81c784' }}>
+                                            {timeRemaining !== null ? formatTime(timeRemaining) : '--:--'}
+                                        </span>
                                     </div>
                                     <div className="col-md-3 text-center">
-                                        <h4 className="mb-0" style={{ color: timeRemaining < 60 ? '#F44336' : '#4CAF50' }}>
-                                            ⏱️ {timeRemaining !== null ? formatTime(timeRemaining) : '--:--'}
-                                        </h4>
-                                    </div>
-                                    <div className="col-md-3 text-center">
-                                        <h5 className="mb-0">
-                                            🏆 You: {getMyScore()} | Opponent: {getOpponentScore()}
-                                        </h5>
+                                        <span className="h5 mb-0">You: {getMyScore()} | Opponent: {getOpponentScore()}</span>
                                     </div>
                                     <div className="col-md-3 text-right">
                                         {isFinished ? (
-                                            <span className="badge badge-success" style={{ fontSize: '16px' }}>
-                                                {competition.winnerId === user?.id ? '🎉 You Won!' : '😔 You Lost'}
+                                            <span className="badge badge-success battle-status-badge" style={{ fontSize: '16px' }} role="status">
+                                                {competition.winnerId === user?.id ? 'You won!' : 'You lost'}
                                             </span>
                                         ) : (
-                                            <span className="badge badge-warning" style={{ fontSize: '16px' }}>
-                                                ⚔️ In Progress
+                                            <span className="badge badge-warning battle-status-badge" style={{ fontSize: '16px' }} role="status">
+                                                In progress
                                             </span>
                                         )}
                                     </div>
@@ -228,19 +230,19 @@ export default function BattleArena() {
                             </div>
                         </div>
                     </div>
-                </div>
+                </header>
 
                 <div className="row">
                     {/* Problem Panel */}
-                    <div className="col-md-4">
-                        <div className="card" style={{ backgroundColor: '#1a1a2e', color: 'white', border: '2px solid #4a4a6e', height: '600px' }}>
+                    <section className="col-md-4" aria-labelledby="problem-heading">
+                        <div className="card battle-panel" style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '2px solid #4a4a6e', height: '600px' }}>
                             <div className="card-header" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
-                                <h5>📝 Problem Statement</h5>
+                                <h2 id="problem-heading" className="h5 mb-0">Problem Statement</h2>
                             </div>
                             <div className="card-body" style={{ overflowY: 'auto' }}>
                                 <p style={{ whiteSpace: 'pre-wrap' }}>{competition.problemStatement}</p>
 
-                                <h6 className="mt-4">Test Cases:</h6>
+                                <h3 className="h6 mt-4">Test Cases</h3>
                                 {competition.testCases.map((tc, index) => (
                                     <div key={index} className="mb-3 p-2" style={{ backgroundColor: '#2a2a3e', borderRadius: '5px' }}>
                                         <strong>Test {index + 1}:</strong>
@@ -249,18 +251,16 @@ export default function BattleArena() {
                                     </div>
                                 ))}
 
-                                <div className="mt-4">
-                                    <strong>Language:</strong> {competition.language}
-                                </div>
+                                <p className="mt-4 mb-0"><strong>Language:</strong> {competition.language}</p>
                             </div>
                         </div>
-                    </div>
+                    </section>
 
                     {/* Code Editor Panel */}
-                    <div className="col-md-8">
-                        <div className="card" style={{ backgroundColor: '#1a1a2e', color: 'white', border: '2px solid #4a4a6e', height: '600px' }}>
+                    <section className="col-md-8" aria-labelledby="solution-heading">
+                        <div className="card battle-panel" style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '2px solid #4a4a6e', height: '600px' }}>
                             <div className="card-header" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
-                                <h5>💻 Your Solution</h5>
+                                <h2 id="solution-heading" className="h5 mb-0">Your Solution</h2>
                             </div>
                             <div className="card-body d-flex flex-column p-0" style={{ height: '500px', position: 'relative' }}>
                                 <Editor
@@ -279,9 +279,9 @@ export default function BattleArena() {
                                     }}
                                 />
                                 {message.includes('Waiting') && !isFinished && (
-                                    <div className="position-absolute w-100 h-100 d-flex flex-column align-items-center justify-content-center" style={{ top: 0, left: 0, backgroundColor: 'rgba(13, 17, 23, 0.8)', zIndex: 10, backdropFilter: 'blur(2px)' }}>
-                                        <div className="spinner-border text-info mb-3" role="status"></div>
-                                        <h4 className="text-white">Transmitting Data...</h4>
+                                    <div className="position-absolute w-100 h-100 d-flex flex-column align-items-center justify-content-center" style={{ top: 0, left: 0, backgroundColor: 'rgba(13, 17, 23, 0.8)', zIndex: 10, backdropFilter: 'blur(2px)' }} role="status" aria-live="polite">
+                                        <div className="spinner-border text-info mb-3" aria-hidden="true"></div>
+                                        <h3 className="h4 text-white">Transmitting Data...</h3>
                                         <p className="text-info">Waiting for your opponent to complete their logic sequence.</p>
                                     </div>
                                 )}
@@ -293,9 +293,9 @@ export default function BattleArena() {
                                         <h4 className="text-info mb-3">✨ AI Oracle Verdict</h4>
                                         <p className="lead text-white" style={{ fontStyle: 'italic', lineHeight: '1.6' }}>
                                             {competition.aiVerdict.split('<@').map((part, i) => {
-                                                if (i === 0) return part;
+                                                if (i === 0) return <Fragment key={i}>{part}</Fragment>;
                                                 const [userId, ...rest] = part.split('>');
-                                                return <><span key={i} className="badge badge-info">{userId === user._id ? 'YOU' : 'Opponent'}</span>{rest.join('>')}</>;
+                                                return <Fragment key={i}><span className="badge badge-info">{userId === user._id ? 'YOU' : 'Opponent'}</span>{rest.join('>')}</Fragment>;
                                             })}
                                         </p>
                                         <hr style={{ borderColor: '#4a4a6e' }} />
@@ -321,44 +321,54 @@ export default function BattleArena() {
                                     </div>
                                 )}
 
-                                <div className="mt-3 d-flex justify-content-between">
+                                <div className="mt-3 d-flex justify-content-between flex-wrap gap-2">
                                     <div className="d-flex flex-wrap align-items-center gap-2">
                                         <button
-                                            className="btn btn_1"
+                                            type="button"
+                                            className="btn btn_1 battle-action-btn"
                                             onClick={handleSubmit}
                                             disabled={isFinished}
+                                            aria-label="Submit your solution"
                                         >
-                                            🚀 Submit Solution
+                                            Submit Solution
                                         </button>
                                         {!isFinished && (
                                             <>
                                                 <button
-                                                    className="btn btn-outline-info"
+                                                    type="button"
+                                                    className="btn btn-outline-info battle-action-btn"
                                                     onClick={handleGetHint}
                                                     disabled={hintLoading}
+                                                    aria-busy={hintLoading}
+                                                    aria-label={hintLoading ? 'Loading hint' : 'Get a hint'}
                                                 >
-                                                    {hintLoading ? '…' : '💡 Get hint'}
+                                                    {hintLoading ? '…' : 'Get hint'}
                                                 </button>
                                                 <button
-                                                    className="btn btn-outline-warning"
+                                                    type="button"
+                                                    className="btn btn-outline-warning battle-action-btn"
                                                     onClick={handleGiveUp}
+                                                    aria-label="Give up and end the competition"
                                                 >
-                                                    🏳️ Give Up
+                                                    Give Up
                                                 </button>
                                             </>
                                         )}
                                     </div>
                                     {isHost && !isFinished && (
                                         <button
-                                            className="btn btn-danger"
+                                            type="button"
+                                            className="btn btn-danger battle-action-btn"
                                             onClick={handleEnd}
+                                            aria-label="End the competition as host"
                                         >
-                                            🏁 End Competition
+                                            End Competition
                                         </button>
                                     )}
                                     {isFinished && (
                                         <button
-                                            className="btn btn-outline-light"
+                                            type="button"
+                                            className="btn btn-outline-light battle-action-btn"
                                             onClick={() => navigate('/competitions')}
                                         >
                                             Back to Competitions
@@ -368,9 +378,9 @@ export default function BattleArena() {
 
                             </div>
                         </div>
-                    </div>
+                    </section>
                 </div>
-            </div>
+            </main>
             <Footer />
         </div>
     );
