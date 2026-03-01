@@ -1,0 +1,22 @@
+/* Competition page – WCAG focus and layout */
+
+/* Focus visible (WCAG 2.4.7) – high contrast outline */
+.competition-code-input:focus,
+.competition-btn:focus,
+.competition-card .btn_1:focus {
+  outline: 2px solid #6c63ff;
+  outline-offset: 2px;
+}
+
+.competition-code-input:focus-visible {
+  border-color: #8b83ff;
+  box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.35);
+}
+
+/* Reduce motion for users who prefer it (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  .competition-card,
+  .competition-code-input {
+    transition: none;
+  }
+}

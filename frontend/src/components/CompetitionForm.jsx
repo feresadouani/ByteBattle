@@ -1,10 +1,35 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
 
 const API = API_BASE_URL;
 
 export default function CompetitionForm({ onClose, onSuccess }) {
+    const dialogRef = useRef(null);
+    const previousActiveRef = useRef(null);
+
+    useEffect(() => {
+        previousActiveRef.current = document.activeElement;
+        const firstFocusable = dialogRef.current?.querySelector('input, select, textarea, button:not([disabled])');
+        firstFocusable?.focus();
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') onClose();
+            if (e.key !== 'Tab') return;
+            const focusables = dialogRef.current?.querySelectorAll('input, select, textarea, button:not([disabled])') || [];
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey) {
+                if (document.activeElement === first) { e.preventDefault(); last?.focus(); }
+            } else {
+                if (document.activeElement === last) { e.preventDefault(); first?.focus(); }
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+            previousActiveRef.current?.focus();
+        };
+    }, [onClose]);
     const [formData, setFormData] = useState({
         name: '',
         difficulty: 'MEDIUM',
@@ -89,42 +114,67 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         }
     };
 
+    const formControlStyle = { backgroundColor: '#2a2a3e', color: '#fff', border: '1px solid #6c63ff' };
+
     return (
-        <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.7)' }}>
+        <div
+            className="modal fade show competition-form-overlay"
+            style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.75)' }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="competition-form-title"
+            aria-describedby="competition-form-desc"
+        >
             <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-                <div className="modal-content" style={{ backgroundColor: '#1a1a2e', color: 'white' }}>
+                <div ref={dialogRef} className="modal-content competition-form-modal" style={{ backgroundColor: '#1a1a2e', color: '#fff' }}>
                     <div className="modal-header" style={{ borderBottom: '1px solid #4a4a6e' }}>
-                        <h5 className="modal-title">Create New Competition</h5>
-                        <button type="button" className="close text-white" onClick={onClose} aria-label="Close">
-                            <span>&times;</span>
+                        <h2 id="competition-form-title" className="modal-title h5 mb-0">Create New Competition</h2>
+                        <button
+                            type="button"
+                            className="close text-white competition-form-close"
+                            onClick={onClose}
+                            aria-label="Close dialog"
+                        >
+                            <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
                     <div className="modal-body">
-                        {error && <div className="alert alert-danger">{error}</div>}
-                        <form onSubmit={handleSubmit}>
+                        <p id="competition-form-desc" className="visually-hidden">
+                            Fill in the competition details. You can generate a problem with AI or write your own.
+                        </p>
+                        {error && (
+                            <div id="competition-form-error" className="alert alert-danger" role="alert" aria-live="assertive">
+                                {error}
+                            </div>
+                        )}
+                        <form onSubmit={handleSubmit} noValidate>
                             <div className="form-group">
-                                <label>Competition Name *</label>
+                                <label htmlFor="competition-name">Competition Name *</label>
                                 <input
+                                    id="competition-name"
                                     type="text"
                                     name="name"
                                     className="form-control"
                                     value={formData.name}
                                     onChange={handleChange}
                                     required
-                                    style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
+                                    style={formControlStyle}
+                                    aria-required="true"
                                 />
                             </div>
 
                             <div className="row">
                                 <div className="col-md-6">
                                     <div className="form-group">
-                                        <label>Difficulty *</label>
+                                        <label htmlFor="competition-difficulty">Difficulty *</label>
                                         <select
+                                            id="competition-difficulty"
                                             name="difficulty"
                                             className="form-control"
                                             value={formData.difficulty}
                                             onChange={handleChange}
-                                            style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
+                                            style={formControlStyle}
+                                            aria-required="true"
                                         >
                                             <option value="EASY">Easy</option>
                                             <option value="MEDIUM">Medium</option>
@@ -134,30 +184,34 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                                 </div>
                                 <div className="col-md-6">
                                     <div className="form-group">
-                                        <label>Time Limit (minutes) *</label>
+                                        <label htmlFor="competition-timelimit">Time Limit (minutes) *</label>
                                         <input
+                                            id="competition-timelimit"
                                             type="number"
                                             name="timeLimit"
                                             className="form-control"
                                             value={formData.timeLimit}
                                             onChange={handleChange}
-                                            min="5"
-                                            max="180"
+                                            min={5}
+                                            max={180}
                                             required
-                                            style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
+                                            style={formControlStyle}
+                                            aria-required="true"
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             <div className="form-group">
-                                <label>Programming Language *</label>
+                                <label htmlFor="competition-language">Programming Language *</label>
                                 <select
+                                    id="competition-language"
                                     name="language"
                                     className="form-control"
                                     value={formData.language}
                                     onChange={handleChange}
-                                    style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
+                                    style={formControlStyle}
+                                    aria-required="true"
                                 >
                                     <option value="javascript">JavaScript</option>
                                     <option value="python">Python</option>
@@ -167,13 +221,14 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
-                                <label>Max Players</label>
+                                <label htmlFor="competition-maxplayers">Max Players</label>
                                 <select
+                                    id="competition-maxplayers"
                                     name="maxParticipants"
                                     className="form-control"
                                     value={formData.maxParticipants}
                                     onChange={handleChange}
-                                    style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
+                                    style={formControlStyle}
                                 >
                                     <option value={2}>2 (1v1)</option>
                                     <option value={4}>4</option>
@@ -186,66 +241,71 @@ export default function CompetitionForm({ onClose, onSuccess }) {
 
                             <div className="form-group">
                                 <div className="d-flex justify-content-between align-items-center mb-2">
-                                    <label className="mb-0">Problem Statement *</label>
+                                    <label htmlFor="competition-problem" className="mb-0">Problem Statement *</label>
                                     <button
                                         type="button"
                                         className="btn btn-sm btn-info"
                                         onClick={handleGenerateAI}
                                         disabled={loading}
+                                        aria-label="Generate problem statement with AI"
                                     >
-                                        ✨ Generate with AI
+                                        <span aria-hidden="true">✨</span> Generate with AI
                                     </button>
                                 </div>
                                 <textarea
+                                    id="competition-problem"
                                     name="problemStatement"
                                     className="form-control"
-                                    rows="4"
+                                    rows={4}
                                     value={formData.problemStatement}
                                     onChange={handleChange}
                                     required
                                     placeholder="Describe the coding challenge..."
-                                    style={{ backgroundColor: '#2a2a3e', color: 'white', border: '1px solid #4a4a6e' }}
+                                    style={formControlStyle}
+                                    aria-required="true"
                                 />
                             </div>
 
-
                             <div className="form-group">
-                                <label>Test Cases *</label>
+                                <span className="d-block mb-2">Test Cases *</span>
                                 {(formData.testCases ?? []).map((testCase, index) => (
                                     <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }}>
                                         <div className="card-body">
                                             <div className="d-flex justify-content-between align-items-center mb-2">
-                                                <h6 className="mb-0">Test Case {index + 1}</h6>
+                                                <span className="fw-bold">Test Case {index + 1}</span>
                                                 {(formData.testCases ?? []).length > 1 && (
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-danger"
                                                         onClick={() => removeTestCase(index)}
+                                                        aria-label={`Remove test case ${index + 1}`}
                                                     >
                                                         Remove
                                                     </button>
                                                 )}
                                             </div>
                                             <div className="form-group">
-                                                <label className="small">Input</label>
+                                                <label className="small" htmlFor={`tc-input-${index}`}>Input</label>
                                                 <input
+                                                    id={`tc-input-${index}`}
                                                     type="text"
                                                     className="form-control form-control-sm"
                                                     value={testCase.input}
                                                     onChange={(e) => handleTestCaseChange(index, 'input', e.target.value)}
                                                     required
-                                                    style={{ backgroundColor: '#1a1a2e', color: 'white', border: '1px solid #4a4a6e' }}
+                                                    style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '1px solid #4a4a6e' }}
                                                 />
                                             </div>
                                             <div className="form-group mb-0">
-                                                <label className="small">Expected Output</label>
+                                                <label className="small" htmlFor={`tc-expected-${index}`}>Expected Output</label>
                                                 <input
+                                                    id={`tc-expected-${index}`}
                                                     type="text"
                                                     className="form-control form-control-sm"
                                                     value={testCase.expectedOutput}
                                                     onChange={(e) => handleTestCaseChange(index, 'expectedOutput', e.target.value)}
                                                     required
-                                                    style={{ backgroundColor: '#1a1a2e', color: 'white', border: '1px solid #4a4a6e' }}
+                                                    style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '1px solid #4a4a6e' }}
                                                 />
                                             </div>
                                         </div>
@@ -255,6 +315,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                                     type="button"
                                     className="btn btn-sm btn-outline-light mt-2"
                                     onClick={addTestCase}
+                                    aria-label="Add another test case"
                                 >
                                     + Add Test Case
                                 </button>
@@ -265,7 +326,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>
                             Cancel
                         </button>
-                        <button type="submit" className="btn btn_1" onClick={handleSubmit} disabled={loading}>
+                        <button type="submit" className="btn btn_1" onClick={handleSubmit} disabled={loading} aria-busy={loading}>
                             {loading ? 'Creating...' : 'Create Competition'}
                         </button>
                     </div>

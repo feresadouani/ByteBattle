@@ -727,26 +727,6 @@ export default function DashboardLayout() {
                   style={{ height: "auto" }}
                 >
                   <ul className="sub-menu">
-                    <li className="side-nav-item">
-                      <a href="#!" className="side-nav-link">
-                        <span className="menu-text">Ecommerce</span>
-                      </a>
-                    </li>
-                    <li className="side-nav-item">
-                      <a href="#!" className="side-nav-link">
-                        <span className="menu-text">Analytics</span>
-                      </a>
-                    </li>
-                    <li className="side-nav-item">
-                      <a href="#!" className="side-nav-link">
-                        <span className="menu-text">CRM</span>
-                      </a>
-                    </li>
-                    <li className="side-nav-item">
-                      <a href="#!" className="side-nav-link">
-                        <span className="menu-text">Finance</span>
-                      </a>
-                    </li>
                     <li className="side-nav-item active">
                       <Link to="/dashboard" className="side-nav-link">
                         <span className="menu-text">Projects</span>
@@ -803,6 +783,16 @@ export default function DashboardLayout() {
                     <i className="ti ti-lifebuoy" />
                   </span>
                   <span className="menu-text">Support</span>
+                </Link>
+              </li>
+              <li
+                className={`side-nav-item ${location.pathname.includes("path-levels") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/path-levels" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-list-numbers" />
+                  </span>
+                  <span className="menu-text">Niveaux parcours</span>
                 </Link>
               </li>
               <li className="side-nav-title mt-2">Site</li>

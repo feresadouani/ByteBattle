@@ -145,23 +145,34 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
     const displayName = (p) => [p.firstname, p.lastname].filter(Boolean).join(' ') || p.email || p.userId;
 
     return (
-        <div className="container py-5">
+        <main className="container py-5" id="main-content" aria-label="Competition lobby">
             <div className="row justify-content-center">
                 <div className="col-lg-8">
-                    <div className="card lobby-card">
+                    <article className="card lobby-card" aria-labelledby="lobby-title">
                         <div className="card-header text-center lobby-card-header">
-                            <h3>{comp.name}</h3>
-                            <span className="badge badge-pill lobby-difficulty-badge" style={{ backgroundColor: getDifficultyColor(comp.difficulty) }}>
+                            <h1 id="lobby-title" className="h3 mb-0">{comp.name}</h1>
+                            <span
+                                className="badge badge-pill lobby-difficulty-badge"
+                                style={{ backgroundColor: getDifficultyColor(comp.difficulty) }}
+                                aria-label={`Difficulty: ${comp.difficulty}`}
+                            >
                                 {comp.difficulty}
                             </span>
                         </div>
                         <div className="card-body">
-                            {error && <div className="alert alert-danger">{error}</div>}
+                            {error && (
+                                <div className="alert alert-danger" role="alert" aria-live="assertive">
+                                    {error}
+                                </div>
+                            )}
 
                             {/* Share: Code, Link, QR */}
-                            <div className="text-center mb-4">
-                                <h5 className="mb-3">Invite others</h5>
-                                <div className="px-4 py-3 mx-auto mb-3 lobby-join-code">
+                            <section className="text-center mb-4" aria-labelledby="invite-heading">
+                                <h2 id="invite-heading" className="h5 mb-3">Invite others</h2>
+                                <div
+                                    className="px-4 py-3 mx-auto mb-3 lobby-join-code"
+                                    aria-label={`Join code: ${comp.joinCode}. Share this code with others to join.`}
+                                >
                                     {comp.joinCode}
                                 </div>
                                 <div className="d-flex flex-wrap justify-content-center gap-2 mb-3">
@@ -169,34 +180,40 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                         type="button"
                                         className={`btn btn-sm lobby-btn-share ${copiedCode ? 'lobby-btn-share-copied' : 'lobby-btn-share-default'}`}
                                         onClick={copyJoinCode}
+                                        aria-pressed={copiedCode}
+                                        aria-label={copiedCode ? 'Join code copied to clipboard' : 'Copy join code to clipboard'}
                                     >
-                                        {copiedCode ? '✓ Copied!' : '📋 Copy code'}
+                                        <span aria-hidden="true">{copiedCode ? '✓' : '📋'}</span> {copiedCode ? 'Copied!' : 'Copy code'}
                                     </button>
                                     <button
                                         type="button"
                                         className={`btn btn-sm lobby-btn-share ${copiedLink ? 'lobby-btn-share-copied' : 'lobby-btn-share-default'}`}
                                         onClick={copyLink}
+                                        aria-pressed={copiedLink}
+                                        aria-label={copiedLink ? 'Join link copied to clipboard' : 'Copy join link to clipboard'}
                                     >
-                                        {copiedLink ? '✓ Link copied!' : '🔗 Copy link'}
+                                        <span aria-hidden="true">{copiedLink ? '✓' : '🔗'}</span> {copiedLink ? 'Link copied!' : 'Copy link'}
                                     </button>
                                     <button
                                         type="button"
                                         className={`btn btn-sm lobby-btn-share lobby-btn-share-qr ${showQR ? 'active' : ''}`}
                                         onClick={() => setShowQR(!showQR)}
+                                        aria-expanded={showQR}
+                                        aria-label={showQR ? 'Hide QR code' : 'Show QR code to scan and join'}
                                     >
-                                        {showQR ? '🙈 Hide QR' : '📱 Show QR code'}
+                                        <span aria-hidden="true">{showQR ? '🙈' : '📱'}</span> {showQR ? 'Hide QR' : 'Show QR code'}
                                     </button>
                                 </div>
                                 {showQR && (
-                                    <div className="mt-3 mx-auto lobby-qr-container">
+                                    <div className="mt-3 mx-auto lobby-qr-container" role="img" aria-label="QR code to scan and open join link">
                                         <p className="mb-2 text-dark fw-bold lobby-qr-title">Scan to join</p>
-                                        <QRCodeSVG value={joinLink} size={200} level="M" includeMargin />
+                                        <QRCodeSVG value={joinLink} size={200} level="M" includeMargin aria-hidden="true" />
                                     </div>
                                 )}
-                            </div>
+                            </section>
 
                             {/* Competition details */}
-                            <div className="row mb-4">
+                            <section className="row mb-4" aria-label="Competition details">
                                 <div className="col-md-6">
                                     <p><strong>Time limit:</strong> {comp.timeLimit} min</p>
                                     <p><strong>Language:</strong> {comp.language}</p>
@@ -205,19 +222,19 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                     <p><strong>Test cases:</strong> {comp.testCases?.length ?? 0}</p>
                                     <p><strong>Players:</strong> {comp.participants?.length ?? 0}{maxP > 0 ? ` / ${maxP}` : ''}</p>
                                 </div>
-                            </div>
+                            </section>
 
                             {/* Problem preview */}
-                            <div className="mb-4">
-                                <h6>Problem</h6>
+                            <section className="mb-4" aria-labelledby="problem-preview-heading">
+                                <h2 id="problem-preview-heading" className="h6">Problem</h2>
                                 <div className="p-3 lobby-problem-box">
                                     {comp.problemStatement}
                                 </div>
-                            </div>
+                            </section>
 
                             {/* Participants + ready */}
-                            <div className="mb-4">
-                                <h6>In lobby</h6>
+                            <section className="mb-4" aria-labelledby="participants-heading">
+                                <h2 id="participants-heading" className="h6">In lobby</h2>
                                 <div className="row">
                                     {participants.length > 0 ? (
                                         participants.map((p) => (
@@ -231,8 +248,9 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                                                 onClick={() => setOpenDropdownId(openDropdownId === p.userId ? null : p.userId)}
                                                                 aria-haspopup="true"
                                                                 aria-expanded={openDropdownId === p.userId}
+                                                                aria-label={`Actions for ${displayName(p)}`}
                                                             >
-                                                                ⋮
+                                                                <span aria-hidden="true">⋮</span>
                                                             </button>
                                                             {openDropdownId === p.userId && (
                                                                 <>
@@ -250,6 +268,7 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                                                                 setOpenDropdownId(null);
                                                                             }}
                                                                             disabled={kickLoading != null}
+                                                                            aria-label={`Kick ${displayName(p)} from lobby`}
                                                                         >
                                                                             {kickLoading === p.userId ? '…' : 'Kick from lobby'}
                                                                         </button>
@@ -283,16 +302,19 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                         </div>
                                     )}
                                 </div>
-                            </div>
+                            </section>
 
                             {/* Ready button (for current user) */}
                             {myParticipant && (
                                 <div className="text-center mb-3">
                                     <button
                                         type="button"
-                                        className={amReady ? 'btn btn-secondary' : 'btn btn-success'}
+                                        className={amReady ? 'btn btn-secondary' : 'btn btn-success lobby-btn-ready'}
                                         onClick={handleSetReady}
                                         disabled={readyLoading}
+                                        aria-pressed={amReady}
+                                        aria-busy={readyLoading}
+                                        aria-label={readyLoading ? 'Updating readiness' : amReady ? "Mark as not ready" : "Mark as ready"}
                                     >
                                         {readyLoading ? '…' : amReady ? "I'm not ready" : "I'm ready"}
                                     </button>
@@ -300,13 +322,20 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                             )}
 
                             {/* Actions */}
-                            <div className="text-center">
+                            <div className="text-center lobby-actions">
                                 {isHost && (
                                     <button
-                                        className="btn btn_1 btn-lg mr-3"
+                                        type="button"
+                                        className="btn btn_1 btn-lg mr-3 lobby-btn-start"
                                         onClick={handleStart}
                                         disabled={!canStart}
                                         title={!everyoneReady && participants.length >= 2 ? 'Everyone must be ready' : ''}
+                                        aria-disabled={!canStart}
+                                        aria-label={canStart
+                                            ? 'Start the battle'
+                                            : comp.participants?.length < 2
+                                                ? 'Waiting for at least 2 players'
+                                                : 'Waiting for everyone to be ready'}
                                     >
                                         {canStart
                                             ? 'Start battle'
@@ -316,17 +345,19 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                     </button>
                                 )}
                                 <button
-                                    className="btn btn-outline-danger btn-lg"
+                                    type="button"
+                                    className="btn btn-outline-danger btn-lg lobby-btn-leave"
                                     onClick={handleLeave}
                                     disabled={leaveLoading}
+                                    aria-busy={leaveLoading}
                                 >
                                     {leaveLoading ? 'Leaving…' : 'Leave lobby'}
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </article>
                 </div>
             </div>
-        </div>
+        </main>
     );
 }

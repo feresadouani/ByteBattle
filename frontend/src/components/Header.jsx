@@ -102,23 +102,13 @@ export default function Header() {
                       <Link className="dropdown-item" to="/mode/solo">
                         Solo
                       </Link>
+                      <Link className="dropdown-item" to="/challenges">
+                        Challenge Path
+                      </Link>
                       <Link className="dropdown-item" to="/mode/queue">
                         Queue
                       </Link>
                     </div>
-                  </li>
-                  <li className="nav-item dropdown">
-                    <a
-                      className="nav-link dropdown-toggle"
-                      href="/pages"
-                      id="navbarDropdown1"
-                      role="button"
-                      data-toggle="dropdown"
-                      aria-haspopup="true"
-                      aria-expanded="false"
-                    >
-                      Pages
-                    </a>
                   </li>
                   <li className="nav-item">
                     <Link className="nav-link" to="/leaderboard">
@@ -137,16 +127,28 @@ export default function Header() {
                       >
                         Support
                       </a>
-                      <ul className="dropdown-menu" aria-labelledby="supportDropdown">
+                      <ul
+                        className="dropdown-menu"
+                        aria-labelledby="supportDropdown"
+                      >
                         <li>
-                          <Link className="dropdown-item" to="/support/new">Create Ticket</Link>
+                          <Link className="dropdown-item" to="/support/new">
+                            Create Ticket
+                          </Link>
                         </li>
                         <li>
-                          <Link className="dropdown-item" to="/support/my">View My Tickets</Link>
+                          <Link className="dropdown-item" to="/support/my">
+                            View My Tickets
+                          </Link>
                         </li>
                         {user?.role === "ADMIN" && (
                           <li>
-                            <Link className="dropdown-item" to="/support/incoming">Incoming Tickets</Link>
+                            <Link
+                              className="dropdown-item"
+                              to="/support/incoming"
+                            >
+                              Incoming Tickets
+                            </Link>
                           </li>
                         )}
                       </ul>

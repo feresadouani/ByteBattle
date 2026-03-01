@@ -22,6 +22,8 @@ import { RankModule } from './rank/rank.module';
 import { Rank } from './rank/rank.entity';
 import { SupportModule } from './support/support.module';
 import { SupportTicket } from './support/support-ticket.entity';
+import { PathLevelModule } from './path-level/path-level.module';
+import { PathLevel } from './path-level/path-level.entity';
 
 @Module({
   imports: [
@@ -40,7 +42,7 @@ import { SupportTicket } from './support/support-ticket.entity';
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank, SupportTicket],
+      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank, SupportTicket, PathLevel],
       synchronize: true,
     }),
     AuthModule,
@@ -51,6 +53,7 @@ import { SupportTicket } from './support/support-ticket.entity';
     MatchmakingModule,
     RankModule,
     SupportModule,
+    PathLevelModule,
   ],
   controllers: [AppController],
   providers: [

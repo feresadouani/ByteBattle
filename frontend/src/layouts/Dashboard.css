@@ -79,3 +79,58 @@ html[data-dashboard="true"] .footer {
   padding: 1rem 0;
   border-top: 1px solid #e9ecef;
 }
+
+/* Dashboard user dropdown – WCAG: dark background, high-contrast text (red fails contrast) */
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu,
+html[data-dashboard="true"] .nav-user .dropdown-menu {
+  background-color: #252532 !important;
+  border: 1px solid #4a4a5e;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-item,
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-header,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-item,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-header {
+  color: #ffffff !important;
+  background-color: transparent !important;
+}
+
+/* Welcome back header: force white text on dark (no grey/black for accessibility) */
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-header.noti-title,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-header.noti-title {
+  color: #ffffff !important;
+  background-color: #2d2d3d !important;
+  border-bottom: 1px solid #4a4a5e;
+  padding: 0.75rem 1rem;
+}
+
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-header.noti-title h6,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-header.noti-title h6 {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-item:hover,
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-item:focus,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-item:hover,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-item:focus {
+  background-color: #36364a !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-divider,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-divider {
+  border-top-color: #4a4a5e;
+}
+
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .noti-title,
+html[data-dashboard="true"] .nav-user .dropdown-menu .noti-title {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-item:focus-visible,
+html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-item:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: -2px;
+}

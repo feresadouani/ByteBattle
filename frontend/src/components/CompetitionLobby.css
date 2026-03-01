@@ -1,7 +1,8 @@
-/* CompetitionLobby – card & header */
+/* CompetitionLobby – card & header (WCAG contrast, focus, touch targets) */
+
 .lobby-card {
     background-color: #1a1a2e;
-    color: white;
+    color: #fff;
     border: 2px solid #4a4a6e;
 }
 
@@ -12,9 +13,10 @@
 
 .lobby-difficulty-badge {
     font-size: 14px;
+    color: #fff;
 }
 
-/* Invite: join code box */
+/* Invite: join code box – high contrast */
 .lobby-join-code {
     background-color: #2a2a3e;
     border: 3px solid #6c63ff;
@@ -24,14 +26,22 @@
     letter-spacing: 10px;
     font-family: monospace;
     display: inline-block;
+    color: #fff;
 }
 
-/* Share buttons (Copy code, Copy link, Show QR) */
+/* Share buttons – min 44px touch target (WCAG 2.5.5), focus visible (2.4.7) */
 .lobby-btn-share {
-    color: white;
-    border: 1px solid #6c63ff;
+    color: #fff;
+    border: 2px solid #6c63ff;
     border-radius: 8px;
-    padding: 10px 16px;
+    padding: 12px 18px;
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.lobby-btn-share:focus-visible {
+    outline: 2px solid #8b83ff;
+    outline-offset: 2px;
 }
 
 .lobby-btn-share-default {
@@ -39,7 +49,8 @@
 }
 
 .lobby-btn-share-copied {
-    background-color: #4CAF50;
+    background-color: #2e7d32;
+    border-color: #2e7d32;
 }
 
 .lobby-btn-share-qr {
@@ -91,9 +102,16 @@
 
 .lobby-dropdown-trigger {
     background-color: transparent;
-    color: #888;
+    color: #ccc;
     border: none;
-    padding: 4px 8px;
+    padding: 8px 12px;
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.lobby-dropdown-trigger:focus-visible {
+    outline: 2px solid #6c63ff;
+    outline-offset: 2px;
 }
 
 .lobby-dropdown-overlay {
@@ -115,17 +133,46 @@
 
 .lobby-dropdown-item-kick {
     background-color: transparent;
-    color: #f44336;
+    color: #e57373;
+}
+
+.lobby-dropdown-item-kick:focus {
+    outline: 2px solid #6c63ff;
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lobby-card,
+    .lobby-btn-share,
+    .lobby-participant-card {
+        transition: none;
+    }
 }
 
 .lobby-badge-ready {
-    background-color: #4CAF50;
+    background-color: #2e7d32;
+    color: #fff;
     margin-top: 4px;
 }
 
 .lobby-badge-not-ready {
-    background-color: #6c757d;
+    background-color: #5a6268;
+    color: #fff;
     margin-top: 4px;
+}
+
+/* Ready / Start / Leave – focus and touch targets */
+.lobby-btn-ready:focus-visible,
+.lobby-btn-start:focus-visible,
+.lobby-btn-leave:focus-visible {
+    outline: 2px solid #6c63ff;
+    outline-offset: 2px;
+}
+
+.lobby-btn-start,
+.lobby-btn-leave {
+    min-height: 48px;
+    padding: 12px 24px;
 }
 
 /* Empty / loading / waiting slots */
