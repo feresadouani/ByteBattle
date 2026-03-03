@@ -8,6 +8,12 @@ export class Rank {
     @Column({ unique: true })
     name_rank: string;
 
+    @Column({ unique: true })
+    rank_order: number;
+
+    @Column()
+    rank_points: number;
+
     @Column()
     createdAt: Date;
 
