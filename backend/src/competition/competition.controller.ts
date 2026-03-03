@@ -66,6 +66,19 @@ export class CompetitionController {
     }
 
     /**
+     * Run / test code without submitting (for testing during competition)
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/run')
+    async runSolution(
+        @Param('id') id: string,
+        @Request() req,
+        @Body() body: { solution: string; stdin?: string },
+    ) {
+        return this.competitionService.runSolution(id, req.user.sub, body.solution, body.stdin);
+    }
+
+    /**
      * Get an AI hint for the current challenge (during battle only)
      */
     @UseGuards(AuthGuard)

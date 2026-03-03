@@ -6,7 +6,7 @@ import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
 
 import { AiService } from '../ai/ai.service';
-
+import { CodeRunnerService } from '../code-runner/code-runner.service';
 import { User } from '../user/User.entity';
 
 @Injectable()
@@ -17,6 +17,7 @@ export class CompetitionService {
         @InjectRepository(User)
         private userRepository: Repository<User>,
         private aiService: AiService,
+        private codeRunner: CodeRunnerService,
     ) { }
 
 
@@ -225,6 +226,18 @@ export class CompetitionService {
         }
 
         return this.competitionRepository.save(competition);
+    }
+
+    /**
+     * Run/tests user code without submitting (stdout, stderr, exitCode).
+     */
+    async runSolution(competitionId: string, userId: string, solution: string, stdin?: string): Promise<{ stdout: string; stderr: string; exitCode: number | null; timedOut: boolean; error?: string }> {
+        const competition = await this.getCompetition(competitionId);
+        if (!competition.participants.includes(userId)) {
+            throw new ForbiddenException('You are not a participant in this competition');
+        }
+        const lang = competition.language || 'javascript';
+        return this.codeRunner.run(lang, solution, stdin);
     }
 
     /**

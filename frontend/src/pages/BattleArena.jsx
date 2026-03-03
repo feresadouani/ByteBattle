@@ -23,6 +23,9 @@ export default function BattleArena() {
     const [loading, setLoading] = useState(true);
     const [hint, setHint] = useState('');
     const [hintLoading, setHintLoading] = useState(false);
+    const [runInput, setRunInput] = useState('');
+    const [runOutput, setRunOutput] = useState(null);
+    const [runLoading, setRunLoading] = useState(false);
 
     useEffect(() => {
         loadCompetition();
@@ -105,6 +108,32 @@ export default function BattleArena() {
             setHint('Could not load hint: ' + (error.response?.data?.message || error.message));
         } finally {
             setHintLoading(false);
+        }
+    };
+
+    const handleRunCode = async () => {
+        if (!solution.trim()) {
+            setMessage('Please write some code first');
+            return;
+        }
+        setRunLoading(true);
+        setRunOutput(null);
+        try {
+            const { data } = await axios.post(
+                `${API}/competitions/${id}/run`,
+                { solution: solution.trim(), stdin: runInput.trim() || undefined },
+                { withCredentials: true }
+            );
+            setRunOutput(data);
+        } catch (error) {
+            setRunOutput({
+                stdout: '',
+                stderr: '',
+                exitCode: null,
+                error: error.response?.data?.message || error.message,
+            });
+        } finally {
+            setRunLoading(false);
         }
     };
 
@@ -321,6 +350,42 @@ export default function BattleArena() {
                                     </div>
                                 )}
 
+                                {!isFinished && (
+                                    <div className="mb-3">
+                                        <label className="form-label small text-muted mb-1">Entrée pour le test (optionnel)</label>
+                                        <textarea
+                                            className="form-control font-monospace small"
+                                            rows={2}
+                                            placeholder={competition.testCases?.[0]?.input ? `Ex: ${competition.testCases[0].input}` : 'Stdin (ex: valeur pour readline)...'}
+                                            value={runInput}
+                                            onChange={(e) => setRunInput(e.target.value)}
+                                            style={{ backgroundColor: '#1e1e2d', color: '#e0e0e0', border: '1px solid #4a4a6e' }}
+                                        />
+                                    </div>
+                                )}
+
+                                {runOutput && (
+                                    <div className="mb-3 battle-run-output p-3 rounded" style={{ backgroundColor: '#1e1e2d', border: '1px solid #4a4a6e' }}>
+                                        <strong className="text-info">Résultat de l’exécution</strong>
+                                        {runOutput.error && <div className="text-danger small mt-1">{runOutput.error}</div>}
+                                        {runOutput.stdout && (
+                                            <div className="mt-2">
+                                                <span className="text-muted small">Stdout:</span>
+                                                <pre className="mb-0 mt-1 p-2 rounded small" style={{ backgroundColor: '#0d1117', color: '#c9d1d9', overflow: 'auto', maxHeight: '120px' }}>{runOutput.stdout || '(vide)'}</pre>
+                                            </div>
+                                        )}
+                                        {runOutput.stderr && (
+                                            <div className="mt-2">
+                                                <span className="text-muted small">Stderr:</span>
+                                                <pre className="mb-0 mt-1 p-2 rounded small text-warning" style={{ backgroundColor: '#0d1117', overflow: 'auto', maxHeight: '120px' }}>{runOutput.stderr}</pre>
+                                            </div>
+                                        )}
+                                        <div className="mt-2 small text-muted">
+                                            Code de sortie: {runOutput.exitCode != null ? runOutput.exitCode : '—'} {runOutput.timedOut && '(timeout)'}
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="mt-3 d-flex justify-content-between flex-wrap gap-2">
                                     <div className="d-flex flex-wrap align-items-center gap-2">
                                         <button
@@ -334,6 +399,16 @@ export default function BattleArena() {
                                         </button>
                                         {!isFinished && (
                                             <>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-success battle-action-btn"
+                                                    onClick={handleRunCode}
+                                                    disabled={runLoading}
+                                                    aria-busy={runLoading}
+                                                    aria-label={runLoading ? 'Exécution…' : 'Exécuter le code'}
+                                                >
+                                                    {runLoading ? 'Exécution…' : 'Exécuter'}
+                                                </button>
                                                 <button
                                                     type="button"
                                                     className="btn btn-outline-info battle-action-btn"
