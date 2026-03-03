@@ -9,11 +9,14 @@ async function bootstrap() {
   app.use(cookieParser());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
   app.enableCors({
-    origin: "http://localhost:5173",
-    credentials: true
+    origin: true,
+    credentials: true,
   });
   app.use((req, res, next) => {
-    console.log(`[REQUEST] ${req.method} ${req.url}`);
+    // Skip logging static assets (e.g. default avatar) to avoid noise; they are cached
+    if (!req.url.startsWith('/public/')) {
+      console.log(`[REQUEST] ${req.method} ${req.url}`);
+    }
     next();
   });
   await app.listen(process.env.PORT ?? 3000);

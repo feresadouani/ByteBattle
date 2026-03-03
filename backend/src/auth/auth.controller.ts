@@ -4,6 +4,8 @@ import { AuthService } from './auth.service';
 import { AuthDto } from './dto/auth.dto';
 import { RegisterDto } from './dto/register.dto';
 import { InitiatePasswordChangeDto, VerifyAndChangePasswordDto, VerifyCodeDto, ChangePasswordAfterVerificationDto } from './dto/password-change.dto';
+import { SendRegistrationOtpDto, VerifyRegistrationOtpDto } from './dto/register-otp.dto';
+import { ConfirmTwoFactorDisableDto, ConfirmTwoFactorEnableDto, InitiateTwoFactorEnableDto, VerifyTwoFactorLoginDto } from './dto/two-factor.dto';
 import { Public } from './public.decorator';
 
 @Controller('auth')
@@ -19,9 +21,27 @@ export class AuthController {
   }
 
   @Public()
+  @Post('2fa/login/verify')
+  async verifyTwoFactorLogin(@Body() dto: VerifyTwoFactorLoginDto, @Res() res: Response) {
+    return this.authService.verifyTwoFactorLogin(dto, res);
+  }
+
+  @Public()
   @Post('register')
   async register(@Body() registerDto: RegisterDto, @Res() res: Response) {
     return this.authService.register(registerDto, res);
+  }
+
+  @Public()
+  @Post('register/send-otp')
+  async sendRegistrationOtp(@Body() dto: SendRegistrationOtpDto, @Res() res: Response) {
+    return this.authService.sendRegistrationOtp(dto, res);
+  }
+
+  @Public()
+  @Post('register/verify-otp')
+  async verifyRegistrationOtp(@Body() dto: VerifyRegistrationOtpDto, @Res() res: Response) {
+    return this.authService.verifyRegistrationOtp(dto, res);
   }
 
   @Get('me')
@@ -37,6 +57,59 @@ export class AuthController {
   @Post('logout')
   async logout(@Res() res: Response) {
     return this.authService.logout(res);
+  }
+
+  @Post('2fa/enable/initiate')
+  async initiateTwoFactorEnable(
+    @Req() req: Request & { user?: { sub?: string } },
+    @Body() dto: InitiateTwoFactorEnableDto,
+    @Res() res: Response,
+  ) {
+    const sub = req.user?.sub;
+    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    return this.authService.initiateTwoFactorEnable(sub, dto, res);
+  }
+
+  @Post('2fa/enable/confirm')
+  async confirmTwoFactorEnable(
+    @Req() req: Request & { user?: { sub?: string } },
+    @Body() dto: ConfirmTwoFactorEnableDto,
+    @Res() res: Response,
+  ) {
+    const sub = req.user?.sub;
+    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    return this.authService.confirmTwoFactorEnable(sub, dto, res);
+  }
+
+  @Post('2fa/disable/initiate')
+  async initiateTwoFactorDisable(
+    @Req() req: Request & { user?: { sub?: string } },
+    @Res() res: Response,
+  ) {
+    const sub = req.user?.sub;
+    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    return this.authService.initiateTwoFactorDisable(sub, res);
+  }
+
+  @Post('2fa/disable/confirm')
+  async confirmTwoFactorDisable(
+    @Req() req: Request & { user?: { sub?: string } },
+    @Body() dto: ConfirmTwoFactorDisableDto,
+    @Res() res: Response,
+  ) {
+    const sub = req.user?.sub;
+    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    return this.authService.confirmTwoFactorDisable(sub, dto, res);
+  }
+
+  @Post('2fa/backup-codes/download')
+  async downloadTwoFactorBackupCodes(
+    @Req() req: Request & { user?: { sub?: string } },
+    @Res() res: Response,
+  ) {
+    const sub = req.user?.sub;
+    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    return this.authService.downloadTwoFactorBackupCodes(sub, res);
   }
 
   @Public()

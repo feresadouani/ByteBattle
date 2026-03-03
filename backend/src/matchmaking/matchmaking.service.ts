@@ -25,7 +25,7 @@ export class MatchmakingService {
   private queues: Map<QueueKey, ClientInfo[]> = new Map();
   private offers: Map<string, Offer> = new Map();
 
-  constructor(@InjectRepository(Game) private readonly gameRepo: Repository<Game>) {}
+  constructor(@InjectRepository(Game) private readonly gameRepo: Repository<Game>) { }
 
   getQueue(key: QueueKey) {
     return this.queues.get(key) || [];
@@ -37,26 +37,52 @@ export class MatchmakingService {
     this.queues.set(key, q);
   }
 
+  /** Parse a settingsKey back into { language, difficulty } */
+  private parseKey(key: QueueKey): { language: string; difficulty: string } {
+    const langMatch = key.match(/lang:([^:]+)/);
+    const diffMatch = key.match(/diff:([^:]+)/);
+    return {
+      language: langMatch?.[1] ?? 'ALL',
+      difficulty: diffMatch?.[1] ?? 'ALL',
+    };
+  }
+
+  /** Returns true if two setting values are compatible (either is ALL, or they're equal) */
+  private settingMatches(a: string, b: string): boolean {
+    return a === 'ALL' || b === 'ALL' || a === b;
+  }
+
   dequeueBySocket(key: QueueKey, socketId: string) {
-    const q = this.getQueue(key).filter((c) => c.socketId !== socketId);
-    this.queues.set(key, q);
+    // Remove from all queues, not just the given key, to handle stale entries
+    for (const [k, q] of this.queues.entries()) {
+      this.queues.set(k, q.filter((c) => c.socketId !== socketId));
+    }
   }
 
   findMatchAndPop(key: QueueKey, client: ClientInfo): ClientInfo | null {
-    const q = this.getQueue(key);
-    // find a waiting client that is not the same socket
-    const idx = q.findIndex((c) => c.socketId !== client.socketId);
-    if (idx >= 0) {
-      const other = q.splice(idx, 1)[0];
-      // update queue
-      this.queues.set(key, q);
-      return other;
+    const { language: wantLang, difficulty: wantDiff } = this.parseKey(key);
+
+    for (const [otherKey, q] of this.queues.entries()) {
+      const { language: otherLang, difficulty: otherDiff } = this.parseKey(otherKey);
+
+      // Check compatibility both ways
+      const langOk = this.settingMatches(wantLang, otherLang);
+      const diffOk = this.settingMatches(wantDiff, otherDiff);
+      if (!langOk || !diffOk) continue;
+
+      // Find a different socket in this compatible queue
+      const idx = q.findIndex((c) => c.socketId !== client.socketId);
+      if (idx >= 0) {
+        const other = q.splice(idx, 1)[0];
+        this.queues.set(otherKey, q);
+        return other;
+      }
     }
     return null;
   }
 
   createOffer(a: ClientInfo, b: ClientInfo, settings: any) {
-    const id = `offer_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+    const id = `offer_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const offer: Offer = { id, a, b, settings, acceptances: new Set() };
     this.offers.set(id, offer);
     return offer;
@@ -82,21 +108,35 @@ export class MatchmakingService {
 
   async finalizeGame(offer: Offer) {
     const game = new Game();
-    // keep minimal player info for history: clientId, userId, firstname, lastname, email, and display name
-    game.players = [offer.a, offer.b].map((p) => ({
-      clientId: p.clientId,
-      userId: p.user?.id || p.user?._id || null,
-      firstname: p.user?.firstname || null,
-      lastname: p.user?.lastname || null,
-      email: p.user?.email || null,
-      name: p.user?.name || p.user?.firstname || p.user?.lastname || p.user?.email || p.clientId,
-    }));
+
+    // Build player display names directly from the offer (do not persist full player objects)
+    const names = [offer.a, offer.b].map((p) => {
+      const firstname = p.user?.firstname || null;
+      const lastname = p.user?.lastname || null;
+      const email = p.user?.email || null;
+      const fullName = [firstname, lastname].filter(Boolean).join(' ').trim() || email || p.clientId || 'Unknown';
+      return fullName;
+    });
+
+    // Flat list of display names — visible directly in the DB viewer
+    game.playerNames = names;
+
     game.settings = offer.settings;
-    game.createdAt = Date.now();
-    console.log('[MatchmakingService] saving game with players:', game.players.map(p => p.name));
+
+    // Store as readable ISO string for MongoDB and proper display
+    game.createdAt = new Date().toISOString();
+
+    console.log('[MatchmakingService] Before saving:');
+    console.log('  - playerNames:', JSON.stringify(game.playerNames));
+    console.log('  - settings:', JSON.stringify(game.settings));
+    console.log('  - createdAt:', game.createdAt);
+    
     try {
       const saved = await this.gameRepo.save(game as any);
       console.log('[MatchmakingService] game saved successfully:', saved._id || saved.id);
+      console.log('[MatchmakingService] Saved data:');
+      console.log('  - playerNames:', JSON.stringify(saved.playerNames));
+      // saved.players intentionally omitted
       this.offers.delete(offer.id);
       return saved;
     } catch (err) {

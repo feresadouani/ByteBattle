@@ -1,0 +1,17 @@
+/* Battle arena – WCAG focus visible and reduced motion */
+
+.battle-action-btn:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: 2px;
+}
+
+.battle-header-card .badge {
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-panel,
+  .battle-header-card {
+    transition: none;
+  }
+}

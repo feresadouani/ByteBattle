@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Param, UseGuards, Request, Get, Query } from '@nestjs/common';
+import { Body, Controller, Post, Param, UseGuards, Request, Get, Query, Patch } from '@nestjs/common';
 
 import { CompetitionService } from './competition.service';
 import { AuthGuard } from '../auth/auth.guard';
@@ -66,12 +66,57 @@ export class CompetitionController {
     }
 
     /**
+     * Get an AI hint for the current challenge (during battle only)
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/hint')
+    async getHint(@Param('id') id: string, @Request() req, @Body() body: { solution?: string }) {
+        return this.competitionService.getHint(id, req.user.sub, body?.solution);
+    }
+
+    /**
      * End the competition (host only)
      */
     @UseGuards(AuthGuard)
     @Post(':id/end')
     async endCompetition(@Param('id') id: string, @Request() req) {
         return this.competitionService.endCompetition(id, req.user.sub);
+    }
+
+    /**
+     * Set ready status in lobby
+     */
+    @UseGuards(AuthGuard)
+    @Patch(':id/ready')
+    async setReady(@Param('id') id: string, @Request() req, @Body() body: { ready: boolean }) {
+        return this.competitionService.setReady(id, req.user.sub, body.ready);
+    }
+
+    /**
+     * Kick a participant from the lobby (host only)
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/kick')
+    async kickParticipant(@Param('id') id: string, @Request() req, @Body() body: { userId: string }) {
+        return this.competitionService.kickParticipant(id, req.user.sub, body.userId);
+    }
+
+    /**
+     * Leave lobby (remove self from participants)
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/leave')
+    async leaveLobby(@Param('id') id: string, @Request() req) {
+        return this.competitionService.leaveLobby(id, req.user.sub);
+    }
+
+    /**
+     * Get lobby with participant details (names, ready status)
+     */
+    @UseGuards(AuthGuard)
+    @Get(':id/lobby')
+    async getLobbyDetails(@Param('id') id: string) {
+        return this.competitionService.getLobbyDetails(id);
     }
 
     /**

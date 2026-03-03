@@ -1,0 +1,942 @@
+/* ================================================================
+   PROFILE GAME THEME — League of Code
+   Full-screen, dark, gamified Profile page
+   ================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap');
+
+/* ── Page Shell ─────────────────────────────────────────────────── */
+.profile-page {
+    min-height: 100vh;
+    width: 100%;
+    background: #080810;
+    font-family: 'Poppins', sans-serif;
+    position: relative;
+    overflow-x: hidden;
+}
+
+/* ── Animated Background ─────────────────────────────────────────── */
+.profile-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.profile-bg::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse 70% 60% at 15% 50%, rgba(180, 0, 0, 0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 50% at 85% 50%, rgba(100, 0, 200, 0.08) 0%, transparent 70%),
+        linear-gradient(180deg, #080810 0%, #0c0c1a 50%, #080810 100%);
+}
+
+.profile-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 49px, rgba(180, 0, 0, 0.04) 50px),
+        repeating-linear-gradient(90deg, transparent, transparent 49px, rgba(180, 0, 0, 0.04) 50px);
+    background-size: 50px 50px;
+}
+
+/* Floating particles */
+.profile-particle {
+    position: fixed;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    color: rgba(200, 0, 0, 0.18);
+    animation: profile-float linear infinite;
+    user-select: none;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 1;
+}
+
+@keyframes profile-float {
+    0% {
+        transform: translateY(110vh) rotate(0deg);
+        opacity: 0;
+    }
+
+    5% {
+        opacity: 1;
+    }
+
+    95% {
+        opacity: 1;
+    }
+
+    100% {
+        transform: translateY(-20vh) rotate(360deg);
+        opacity: 0;
+    }
+}
+
+/* Glowing orbs */
+.profile-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    animation: profile-orb-pulse ease-in-out infinite alternate;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.profile-orb--red {
+    width: 500px;
+    height: 500px;
+    background: rgba(200, 0, 30, 0.12);
+    top: -100px;
+    left: -100px;
+    animation-duration: 8s;
+}
+
+.profile-orb--purple {
+    width: 400px;
+    height: 400px;
+    background: rgba(120, 0, 220, 0.08);
+    bottom: -80px;
+    right: -80px;
+    animation-duration: 6s;
+}
+
+@keyframes profile-orb-pulse {
+    from {
+        transform: scale(1) translate(0, 0);
+        opacity: 0.6;
+    }
+
+    to {
+        transform: scale(1.3) translate(20px, -20px);
+        opacity: 1;
+    }
+}
+
+/* ── Content wrapper ─────────────────────────────────────────────── */
+.profile-content {
+    position: relative;
+    z-index: 10;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+}
+
+/* ── Page title ──────────────────────────────────────────────────── */
+.profile-page-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 36px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+}
+
+.profile-page-title em {
+    font-style: normal;
+    color: #e60026;
+    text-shadow: 0 0 24px rgba(230, 0, 38, 0.5);
+}
+
+.profile-page-sub {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.35);
+    margin: 0 0 36px;
+}
+
+/* ── Hero Banner ─────────────────────────────────────────────────── */
+.profile-hero {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 20px;
+    padding: 32px 36px;
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+    animation: card-appear 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.profile-hero::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(230, 0, 38, 0.8), transparent);
+}
+
+@keyframes card-appear {
+    from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Avatar */
+.profile-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.profile-avatar-img {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid rgba(230, 0, 38, 0.5);
+    box-shadow: 0 0 30px rgba(230, 0, 38, 0.25);
+}
+
+.profile-level-pill {
+    position: absolute;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(135deg, #e60026, #8b0000);
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 2px 10px;
+    border-radius: 100px;
+    white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(230, 0, 38, 0.5);
+}
+
+/* Hero info */
+.profile-hero-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.profile-hero-name-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.profile-hero-name {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+.profile-role-badge {
+    background: rgba(230, 0, 38, 0.12);
+    border: 1px solid rgba(230, 0, 38, 0.3);
+    border-radius: 100px;
+    padding: 3px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #ff4466;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.profile-rank-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 100px;
+    padding: 4px 14px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    margin-bottom: 14px;
+}
+
+.profile-rank-lang {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+/* XP bar */
+.profile-xp-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.35);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+}
+
+.profile-xp-header span:last-child {
+    color: #e60026;
+    font-weight: 600;
+}
+
+.profile-xp-track {
+    height: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 100px;
+    overflow: hidden;
+}
+
+.profile-xp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #8b0000, #e60026);
+    border-radius: 100px;
+    transition: width 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+    box-shadow: 0 0 10px rgba(230, 0, 38, 0.5);
+}
+
+/* Hero stats */
+.profile-hero-stats {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding-left: 32px;
+    border-left: 1px solid rgba(230, 0, 38, 0.15);
+    flex-shrink: 0;
+}
+
+.profile-stat-box {
+    text-align: center;
+}
+
+.profile-stat-val {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: #e60026;
+    line-height: 1;
+    display: block;
+}
+
+.profile-stat-lbl {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.3);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-top: 2px;
+}
+
+/* ── Rank Badges Row ─────────────────────────────────────────────── */
+.profile-badges-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+
+.profile-badge-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(230, 0, 38, 0.2);
+    border-radius: 12px;
+    padding: 10px 16px;
+    animation: card-appear 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.profile-badge-card:hover {
+    border-color: rgba(230, 0, 38, 0.5);
+    box-shadow: 0 0 20px rgba(230, 0, 38, 0.1);
+}
+
+.profile-badge-icon {
+    font-size: 20px;
+    color: #e60026;
+    text-shadow: 0 0 12px rgba(230, 0, 38, 0.6);
+}
+
+.profile-badge-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    display: block;
+    letter-spacing: 0.5px;
+}
+
+.profile-badge-lang {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.35);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* ── Cards ───────────────────────────────────────────────────────── */
+.profile-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 20px;
+    padding: 36px 36px 32px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+    animation: card-appear 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    box-shadow: 0 0 0 1px rgba(230, 0, 38, 0.06), 0 20px 60px rgba(0, 0, 0, 0.4);
+}
+
+.profile-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(230, 0, 38, 0.7), transparent);
+}
+
+/* Card header */
+.profile-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.profile-card-icon {
+    width: 40px;
+    height: 40px;
+    background: rgba(230, 0, 38, 0.12);
+    border: 1px solid rgba(230, 0, 38, 0.25);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.profile-card-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+/* ── Form Fields ─────────────────────────────────────────────────── */
+.profile-field {
+    margin-bottom: 18px;
+}
+
+.profile-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.45);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+}
+
+.profile-input-wrap {
+    position: relative;
+}
+
+.profile-input-icon {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.25);
+    pointer-events: none;
+    transition: color 0.2s;
+}
+
+.profile-input {
+    width: 100%;
+    height: 50px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 0 16px 0 46px;
+    font-size: 14px;
+    color: #fff;
+    font-family: 'Poppins', sans-serif;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    box-sizing: border-box;
+}
+
+.profile-input::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+    font-weight: 300;
+}
+
+.profile-input:focus {
+    border-color: rgba(230, 0, 38, 0.6);
+    box-shadow: 0 0 0 3px rgba(230, 0, 38, 0.12), 0 0 20px rgba(230, 0, 38, 0.08);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.profile-input-wrap:focus-within .profile-input-icon {
+    color: rgba(230, 0, 38, 0.8);
+}
+
+/* Name row grid */
+.profile-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+/* ── Hint ────────────────────────────────────────────────────────── */
+.profile-hint {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.25);
+    margin-top: 6px;
+}
+
+/* ── Step indicator ──────────────────────────────────────────────── */
+.profile-steps {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+.profile-step-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.3);
+    transition: all 0.3s;
+}
+
+.profile-step-dot.active {
+    border-color: #e60026;
+    background: rgba(230, 0, 38, 0.15);
+    color: #ff4466;
+    box-shadow: 0 0 12px rgba(230, 0, 38, 0.3);
+}
+
+.profile-step-dot.done {
+    border-color: rgba(22, 163, 74, 0.6);
+    background: rgba(22, 163, 74, 0.12);
+    color: #6ee7a0;
+}
+
+.profile-step-line {
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+/* ── Upload Zone ─────────────────────────────────────────────────── */
+.profile-upload-zone {
+    border: 2px dashed rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.profile-upload-zone:hover,
+.profile-upload-zone--active {
+    border-color: rgba(230, 0, 38, 0.5);
+    background: rgba(230, 0, 38, 0.04);
+}
+
+.profile-upload-icon {
+    font-size: 36px;
+    margin-bottom: 10px;
+    display: block;
+}
+
+.profile-upload-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.7);
+    letter-spacing: 0.5px;
+    margin: 0 0 6px;
+}
+
+.profile-upload-text {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.3);
+    margin: 0 0 10px;
+}
+
+.profile-upload-btn {
+    display: inline-block;
+    background: linear-gradient(135deg, #e60026, #8b0000);
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 8px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 3px 14px rgba(230, 0, 38, 0.35);
+    margin-bottom: 8px;
+}
+
+.profile-upload-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(230, 0, 38, 0.5);
+}
+
+.profile-upload-hint {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.2);
+    margin: 0;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────── */
+.profile-submit {
+    width: 100%;
+    height: 52px;
+    background: linear-gradient(135deg, #e60026, #8b0000);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px rgba(230, 0, 38, 0.35);
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.profile-submit::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.profile-submit:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(230, 0, 38, 0.5);
+}
+
+.profile-submit:hover::before {
+    opacity: 1;
+}
+
+.profile-submit:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.profile-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.profile-submit-shine {
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    animation: profile-shine 3s ease infinite;
+}
+
+@keyframes profile-shine {
+    0% {
+        left: -100%;
+    }
+
+    30% {
+        left: 150%;
+    }
+
+    100% {
+        left: 150%;
+    }
+}
+
+/* Back link button */
+.profile-back-btn {
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.35);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+    transition: color 0.2s;
+    padding: 4px 0;
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.profile-back-btn--danger {
+    color: #ff4466;
+    background: rgba(230, 0, 38, 0.12);
+    border: 1px solid rgba(230, 0, 38, 0.35);
+    padding: 8px 12px;
+    border-radius: 10px;
+    margin-top: 10px;
+    justify-content: center;
+    width: fit-content;
+}
+
+.profile-back-btn:hover {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.profile-back-btn--danger:hover {
+    color: #fff;
+    background: rgba(230, 0, 38, 0.18);
+    border-color: rgba(230, 0, 38, 0.55);
+}
+
+/* ── Alerts ──────────────────────────────────────────────────────── */
+.profile-alert {
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 13px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    animation: alert-in 0.3s ease;
+}
+
+@keyframes alert-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.profile-alert--error {
+    background: rgba(220, 38, 38, 0.12);
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    color: #ff7070;
+}
+
+.profile-alert--success {
+    background: rgba(22, 163, 74, 0.12);
+    border: 1px solid rgba(22, 163, 74, 0.3);
+    color: #6ee7a0;
+}
+
+.profile-alert--neutral {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── Spinner ─────────────────────────────────────────────────────── */
+.profile-spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: profile-spin 0.7s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes profile-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Countdown timer */
+.profile-countdown {
+    text-align: center;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.25);
+    margin-top: 10px;
+}
+
+.profile-countdown strong {
+    color: rgba(255, 200, 0, 0.7);
+}
+
+/* ── Footer link ─────────────────────────────────────────────────── */
+.profile-footer-link {
+    text-align: center;
+    margin-top: 8px;
+}
+
+.profile-footer-link a {
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 13px;
+    text-decoration: none;
+    transition: color 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.profile-footer-link a:hover {
+    color: #e60026;
+}
+
+/* ── Loading state ───────────────────────────────────────────────── */
+.profile-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: #080810;
+    gap: 16px;
+}
+
+.profile-loading-spinner {
+    width: 48px;
+    height: 48px;
+    border: 3px solid rgba(230, 0, 38, 0.2);
+    border-top-color: #e60026;
+    border-radius: 50%;
+    animation: profile-spin 0.7s linear infinite;
+}
+
+.profile-loading-text {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.4);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+    .profile-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+        padding: 24px 20px;
+    }
+
+    .profile-hero-stats {
+        flex-direction: row;
+        border-left: none;
+        border-top: 1px solid rgba(230, 0, 38, 0.15);
+        padding-left: 0;
+        padding-top: 16px;
+        width: 100%;
+        justify-content: space-around;
+    }
+
+    .profile-card {
+        padding: 28px 20px 24px;
+    }
+
+    .profile-row-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-content {
+        padding: 24px 16px 60px;
+    }
+}
+
+/* ── Modal / Popup (2FA) ───────────────────────────────────────── */
+.profile-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.profile-modal {
+    width: 100%;
+    max-width: 520px;
+    background: linear-gradient(145deg, #12121f, #1a1a2e);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    padding: 22px 22px 18px;
+    box-shadow: 0 0 40px rgba(230, 0, 38, 0.18);
+    position: relative;
+}
+
+.profile-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.profile-modal-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+.profile-modal-close {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.8);
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.profile-modal-close:hover {
+    border-color: rgba(230, 0, 38, 0.35);
+    color: #fff;
+}

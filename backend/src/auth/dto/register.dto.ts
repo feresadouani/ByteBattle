@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MinLength, Matches } from 'class-validator';
 
 export class RegisterDto {
   @IsString()
@@ -16,5 +16,8 @@ export class RegisterDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(6, { message: 'Le mot de passe doit contenir au moins 6 caractères' })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{6,}$/, {
+    message: 'Password must contain at least one uppercase letter, one lowercase letter, one number and one special character',
+  })
   password: string;
 }

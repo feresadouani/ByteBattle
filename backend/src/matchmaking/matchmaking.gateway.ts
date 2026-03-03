@@ -8,7 +8,13 @@ import {
 import { Server, Socket } from 'socket.io';
 import { MatchmakingService } from './matchmaking.service';
 
-@WebSocketGateway({ namespace: '/match', cors: { origin: '*' } })
+@WebSocketGateway({
+  namespace: '/match',
+  cors: {
+    origin: (origin, callback) => callback(null, true),
+    credentials: true,
+  },
+})
 export class MatchmakingGateway {
   @WebSocketServer()
   server: Server;

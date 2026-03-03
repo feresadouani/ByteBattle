@@ -20,19 +20,29 @@ import { Game } from './matchmaking/game.entity';
 import { PasswordResetToken } from './auth/password-reset-token.entity';
 import { RankModule } from './rank/rank.module';
 import { Rank } from './rank/rank.entity';
+import { SupportModule } from './support/support.module';
+import { SupportTicket } from './support/support-ticket.entity';
+import { PathLevelModule } from './path-level/path-level.module';
+import { PathLevel } from './path-level/path-level.entity';
 
 @Module({
   imports: [
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'public'),
       serveRoot: '/public',
+      serveStaticOptions: {
+        maxAge: 86400 * 7, // 7 days in seconds - browser caches and reuses, one request per week
+        setHeaders: (res) => {
+          res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        },
+      },
     }),
     TypeOrmModule.forRoot({
       type: 'mongodb',
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank],
+      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank, SupportTicket, PathLevel],
       synchronize: true,
     }),
     AuthModule,
@@ -42,6 +52,8 @@ import { Rank } from './rank/rank.entity';
     LanguageModule,
     MatchmakingModule,
     RankModule,
+    SupportModule,
+    PathLevelModule,
   ],
   controllers: [AppController],
   providers: [

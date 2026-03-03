@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../config/api';
 
-const API = 'http://localhost:3000';
+const API = API_BASE_URL;
 
 export default function AdminChallengeForm({ onClose, onSuccess }) {
     const [formData, setFormData] = useState({

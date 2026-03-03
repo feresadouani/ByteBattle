@@ -41,7 +41,13 @@ export class Competition {
     hostId: string;
 
     @Column()
-    participants: string[]; // Array of user IDs (max 2 for 1v1)
+    participants: string[]; // Array of user IDs
+
+    @Column({ default: 2 })
+    maxParticipants: number; // 0 = no limit
+
+    @Column({ type: 'json', nullable: true })
+    participantReady?: Record<string, boolean>; // userId -> ready
 
     @Column({ type: 'string', default: CompetitionStatus.WAITING })
     status: CompetitionStatus;
