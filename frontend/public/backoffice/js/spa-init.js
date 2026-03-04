@@ -37,14 +37,15 @@
   }
   function runInit() {
     try {
+      // Re-init lightweight widgets (counters, dropdowns, date pickers)
       initCounters();
       if (typeof bootstrap !== 'undefined') {
-        document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(function(el) {
+        document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(function (el) {
           if (!el._dropdown) try { new bootstrap.Dropdown(el); } catch (_) {}
         });
       }
       if (typeof flatpickr !== 'undefined') {
-        document.querySelectorAll('[data-provider="flatpickr"]').forEach(function(el) {
+        document.querySelectorAll('[data-provider="flatpickr"]').forEach(function (el) {
           if (!el._flatpickr) {
             var opts = { disableMobile: true, defaultDate: 'today' };
             var fmt = el.getAttribute('data-date-format');
@@ -53,6 +54,36 @@
             flatpickr(el, opts);
           }
         });
+      }
+
+      // In SPA mode, DOMContentLoaded has already fired when app.js is loaded.
+      // Manually bootstrap the admin layout so sidenav toggle, layout customizer,
+      // and i18n all work (including sidebar open/close on mobile).
+      // We allow this to run multiple times so that newly mounted React content
+      // (sidenav toggle button, dropdowns, etc.) always get their listeners.
+      try {
+        // Note: app.js defines these classes with `class App {}`, `class LayoutCustomizer {}`, etc.
+        // They are available as global identifiers, not as window.App/window.LayoutCustomizer.
+        if (typeof App !== 'undefined') {
+          var app = new App();
+          app.init();
+        }
+        if (typeof Plugins !== 'undefined') {
+          var plugins = new Plugins();
+          plugins.init();
+        }
+        var layoutCustomizer = null;
+        if (typeof LayoutCustomizer !== 'undefined') {
+          layoutCustomizer = new LayoutCustomizer();
+          window.__dashboardLayoutCustomizer = layoutCustomizer;
+          layoutCustomizer.init();
+        }
+        if (typeof I18nManager !== 'undefined') {
+          var i18n = new I18nManager();
+          i18n.init(layoutCustomizer);
+        }
+      } catch (e) {
+        console.warn('Dashboard app bootstrap error:', e);
       }
     } catch (e) {
       console.warn('SPA init:', e);

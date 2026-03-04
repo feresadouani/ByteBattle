@@ -1,172 +1,224 @@
-import { useEffect } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
+import { API_BASE_URL } from '../config/api';
 
-const BACKOFFICE = '/backoffice';
-const avatar = (name, i) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=40&background=random`;
+const API = API_BASE_URL;
+const avatar = (name, i) =>
+  `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'U')}&size=40&background=random`;
+
+const statusTicketBadge = (status) => {
+  if (status === 'OPEN') return 'badge-soft-info';
+  if (status === 'IN_PROGRESS') return 'badge-soft-warning';
+  if (status === 'CLOSED') return 'badge-soft-success';
+  return 'badge-soft-secondary';
+};
+
+const formatDate = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
 
 export default function DashboardProjects() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [recentUsers, setRecentUsers] = useState([]);
+  const [recentTickets, setRecentTickets] = useState([]);
+
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await axios.get(`${API}/admin/dashboard`, {
+        withCredentials: true,
+      });
+      setStats(data.stats || null);
+      setRecentUsers(Array.isArray(data.recentUsers) ? data.recentUsers : []);
+      setRecentTickets(Array.isArray(data.recentTickets) ? data.recentTickets : []);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to load dashboard data');
+      setStats(null);
+      setRecentUsers([]);
+      setRecentTickets([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  useEffect(() => {
+    if (loading) return;
     const t = setTimeout(() => {
       if (window.runDashboardInit) window.runDashboardInit();
     }, 300);
     return () => clearTimeout(t);
-  }, []);
+  }, [loading]);
+
+  if (loading && !stats) {
+    return (
+      <div className="content-page">
+        <div className="container-fluid d-flex justify-content-center align-items-center min-vh-50">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="content-page">
       <div className="container-fluid">
         <div className="page-title-head d-flex align-items-center">
           <div className="flex-grow-1">
-            <h4 className="page-main-title m-0">Projects</h4>
+            <h4 className="page-main-title m-0">Dashboard</h4>
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">
-              <li className="breadcrumb-item"><a href="javascript:void(0);">League of Codes</a></li>
-              <li className="breadcrumb-item"><a href="javascript:void(0);">Dashboard</a></li>
-              <li className="breadcrumb-item active">Projects</li>
+              <li className="breadcrumb-item"><Link to="/">League of Codes</Link></li>
+              <li className="breadcrumb-item"><Link to="/dashboard">Dashboard</Link></li>
+              <li className="breadcrumb-item active">Home</li>
             </ol>
           </div>
         </div>
 
+        {error && (
+          <div className="alert alert-danger alert-dismissible fade show" role="alert">
+            {error}
+            <button type="button" className="btn-close" onClick={() => setError(null)} aria-label="Close" />
+          </div>
+        )}
+
         <div className="row">
           <div className="col-xxl-9">
+            {/* Stats cards */}
             <div className="card">
               <div className="card-body p-0">
                 <div className="row row-cols-xxl-5 row-cols-md-3 row-cols-1 g-0 text-center align-items-center">
                   <div className="col border-end border-light border-dashed">
                     <div className="mt-3 mt-md-0 p-3">
-                      <h5 className="text-muted fs-13 text-uppercase">Total Projects</h5>
-                      <div className="d-flex align-items-center justify-content-center gap-2 my-3">
-                        <div className="avatar-sm flex-shrink-0">
-                          <span className="avatar-title bg-secondary-subtle text-secondary rounded-circle fs-22">
-                            <i className="ti ti-briefcase" />
-                          </span>
-                        </div>
-                        <h3 className="mb-0 fw-bold"><span data-target="6847">0</span></h3>
-                      </div>
-                      <p className="mb-0 text-muted">
-                        <span className="text-danger me-2"><i className="ti ti-chevron-down" /> 9.19%</span>
-                        <span className="text-nowrap">Since last month</span>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="col border-end border-light border-dashed">
-                    <div className="mt-3 mt-md-0 p-3">
-                      <h5 className="text-muted fs-13 text-uppercase">Total Tasks</h5>
+                      <h5 className="text-muted fs-13 text-uppercase">Users</h5>
                       <div className="d-flex align-items-center justify-content-center gap-2 my-3">
                         <div className="avatar-sm flex-shrink-0">
                           <span className="avatar-title bg-primary-subtle text-primary rounded-circle fs-22">
-                            <i className="ti ti-invoice" />
+                            <i className="ti ti-users" />
                           </span>
                         </div>
-                        <h3 className="mb-0 fw-bold"><span data-target="9.6">0</span>k</h3>
+                        <h3 className="mb-0 fw-bold">{stats?.users ?? 0}</h3>
                       </div>
                       <p className="mb-0 text-muted">
-                        <span className="text-success me-2"><i className="ti ti-chevron-up" /> 26.87%</span>
-                        <span className="text-nowrap">Since last month</span>
+                        <Link to="/dashboard/users" className="text-primary text-decoration-none">View all</Link>
                       </p>
                     </div>
                   </div>
                   <div className="col border-end border-light border-dashed">
                     <div className="mt-3 mt-md-0 p-3">
-                      <h5 className="text-muted fs-13 text-uppercase">Avg. Project Earnings</h5>
-                      <div className="d-flex align-items-center justify-content-center gap-2 my-3">
-                        <div className="avatar-sm flex-shrink-0">
-                          <span className="avatar-title bg-warning-subtle text-warning rounded-circle fs-22">
-                            <i className="ti ti-wallet" />
-                          </span>
-                        </div>
-                        <h3 className="mb-0 fw-bold">$<span data-target="98.24">0</span>k</h3>
-                      </div>
-                      <p className="mb-0 text-muted">
-                        <span className="text-success me-2"><i className="ti ti-chevron-up" /> 3.51%</span>
-                        <span className="text-nowrap">Since last month</span>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="col border-end border-light border-dashed">
-                    <div className="mt-3 mt-md-0 p-3">
-                      <h5 className="text-muted fs-13 text-uppercase">Productivity</h5>
+                      <h5 className="text-muted fs-13 text-uppercase">Challenges</h5>
                       <div className="d-flex align-items-center justify-content-center gap-2 my-3">
                         <div className="avatar-sm flex-shrink-0">
                           <span className="avatar-title bg-success-subtle text-success rounded-circle fs-22">
-                            <i className="ti ti-trending-up" />
+                            <i className="ti ti-code" />
                           </span>
                         </div>
-                        <h3 className="mb-0 fw-bold"><span data-target="87.84">0</span>%</h3>
+                        <h3 className="mb-0 fw-bold">{stats?.challenges ?? 0}</h3>
                       </div>
                       <p className="mb-0 text-muted">
-                        <span className="text-danger me-2"><i className="ti ti-chevron-down" /> 1.05%</span>
-                        <span className="text-nowrap">Since last month</span>
+                        <Link to="/dashboard/challenges" className="text-success text-decoration-none">View all</Link>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="col border-end border-light border-dashed">
+                    <div className="mt-3 mt-md-0 p-3">
+                      <h5 className="text-muted fs-13 text-uppercase">Competitions</h5>
+                      <div className="d-flex align-items-center justify-content-center gap-2 my-3">
+                        <div className="avatar-sm flex-shrink-0">
+                          <span className="avatar-title bg-warning-subtle text-warning rounded-circle fs-22">
+                            <i className="ti ti-trophy" />
+                          </span>
+                        </div>
+                        <h3 className="mb-0 fw-bold">{stats?.competitions ?? 0}</h3>
+                      </div>
+                      <p className="mb-0 text-muted">
+                        <span className="text-nowrap">Total created</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="col border-end border-light border-dashed">
+                    <div className="mt-3 mt-md-0 p-3">
+                      <h5 className="text-muted fs-13 text-uppercase">Support tickets</h5>
+                      <div className="d-flex align-items-center justify-content-center gap-2 my-3">
+                        <div className="avatar-sm flex-shrink-0">
+                          <span className="avatar-title bg-info-subtle text-info rounded-circle fs-22">
+                            <i className="ti ti-headset" />
+                          </span>
+                        </div>
+                        <h3 className="mb-0 fw-bold">{stats?.supportTickets ?? 0}</h3>
+                      </div>
+                      <p className="mb-0 text-muted">
+                        <Link to="/dashboard/support" className="text-info text-decoration-none">View all</Link>
                       </p>
                     </div>
                   </div>
                   <div className="col">
                     <div className="mt-3 mt-md-0 p-3">
-                      <h5 className="text-muted fs-13 text-uppercase">Today&apos;s Hours</h5>
+                      <h5 className="text-muted fs-13 text-uppercase">Open tickets</h5>
                       <div className="d-flex align-items-center justify-content-center gap-2 my-3">
                         <div className="avatar-sm flex-shrink-0">
-                          <span className="avatar-title bg-info-subtle text-info rounded-circle fs-22">
-                            <i className="ti ti-clock" />
+                          <span className="avatar-title bg-secondary-subtle text-secondary rounded-circle fs-22">
+                            <i className="ti ti-message-circle" />
                           </span>
                         </div>
-                        <h3 className="mb-0 fw-bold"><span id="tracker-time">05:30:57</span></h3>
+                        <h3 className="mb-0 fw-bold">{stats?.supportOpen ?? 0}</h3>
                       </div>
-                      <button type="button" className="btn btn-sm btn-info time-tracker-btn fw-semibold w-100">Start Tracker</button>
+                      <p className="mb-0 text-muted">
+                        <span className="text-nowrap">{stats?.supportClosed ?? 0} closed</span>
+                      </p>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
 
+            {/* Support breakdown + Summary */}
             <div className="row">
               <div className="col-xl-4">
                 <div className="card card-h-100">
                   <div className="card-header justify-content-between">
-                    <h4 className="card-title">Project Status Breakdown</h4>
-                    <div className="dropdown ms-auto">
-                      <a href="#!" className="btn btn-sm btn-default btn-icon" data-bs-toggle="dropdown">
-                        <i className="ti ti-dots-vertical fs-lg" />
-                      </a>
-                      <ul className="dropdown-menu dropdown-menu-end">
-                        <li><a className="dropdown-item" href="#!"><i className="ti ti-eye me-2" /> View All Status Details</a></li>
-                        <li><a className="dropdown-item" href="#!"><i className="ti ti-download me-2" /> Export Breakdown</a></li>
-                      </ul>
-                    </div>
+                    <h4 className="card-title">Support – Breakdown</h4>
+                    <Link to="/dashboard/support" className="btn btn-sm btn-soft-primary">View all</Link>
                   </div>
                   <div className="card-body pt-0">
-                    <div id="project-status-chart" className="apex-charts" />
                     <div className="row mt-2">
-                      <div className="col">
-                        <div className="d-flex justify-content-between align-items-center p-1">
+                      <div className="col-12">
+                        <div className="d-flex justify-content-between align-items-center p-2 border-bottom border-light">
                           <div>
-                            <i className="ti ti-circle-filled fs-12 align-middle me-1 text-secondary" />
-                            <span className="align-middle fw-semibold">Completed</span>
+                            <i className="ti ti-circle-filled fs-12 align-middle me-1 text-info" />
+                            <span className="align-middle fw-semibold">Open</span>
                           </div>
-                          <span className="fw-semibold text-muted float-end"><i className="ti ti-chevron-down text-danger" /> 965</span>
+                          <span className="fw-semibold">{stats?.supportOpen ?? 0}</span>
                         </div>
-                        <div className="d-flex justify-content-between align-items-center p-1">
+                        <div className="d-flex justify-content-between align-items-center p-2 border-bottom border-light">
                           <div>
                             <i className="ti ti-circle-filled fs-12 align-middle me-1 text-warning" />
-                            <span className="align-middle fw-semibold">In Progress</span>
+                            <span className="align-middle fw-semibold">In progress</span>
                           </div>
-                          <span className="fw-semibold text-muted float-end"><i className="ti ti-chevron-up text-success" /> 75</span>
+                          <span className="fw-semibold">{(stats?.supportTickets ?? 0) - (stats?.supportOpen ?? 0) - (stats?.supportClosed ?? 0)}</span>
                         </div>
-                      </div>
-                      <div className="col">
-                        <div className="d-flex justify-content-between align-items-center p-1">
+                        <div className="d-flex justify-content-between align-items-center p-2">
                           <div>
-                            <i className="ti ti-circle-filled fs-12 align-middle me-1 text-secondary" />
-                            <span className="align-middle fw-semibold">Yet to Start</span>
+                            <i className="ti ti-circle-filled fs-12 align-middle me-1 text-success" />
+                            <span className="align-middle fw-semibold">Closed</span>
                           </div>
-                          <span className="fw-semibold text-muted float-end"><i className="ti ti-chevron-up text-success" /> 102</span>
-                        </div>
-                        <div className="d-flex justify-content-between align-items-center p-1">
-                          <div>
-                            <i className="ti ti-circle-filled fs-12 align-middle me-1 text-danger" />
-                            <span className="align-middle fw-semibold">Cancelled</span>
-                          </div>
-                          <span className="fw-semibold text-muted float-end"><i className="ti ti-chevron-down text-danger" /> 96</span>
+                          <span className="fw-semibold">{stats?.supportClosed ?? 0}</span>
                         </div>
                       </div>
                     </div>
@@ -176,46 +228,34 @@ export default function DashboardProjects() {
               <div className="col-xl-8">
                 <div className="card card-h-100">
                   <div className="card-header justify-content-between">
-                    <h4 className="card-title">Projects Performance Overview</h4>
-                    <div className="dropdown ms-auto">
-                      <a href="#!" className="btn btn-sm btn-default btn-icon" data-bs-toggle="dropdown">
-                        <i className="ti ti-dots-vertical fs-lg" />
-                      </a>
-                      <ul className="dropdown-menu dropdown-menu-end">
-                        <li><a className="dropdown-item" href="#!"><i className="ti ti-chart-histogram me-2" /> View Detailed Report</a></li>
-                        <li><a className="dropdown-item" href="#!"><i className="ti ti-download me-2" /> Export as CSV</a></li>
-                      </ul>
-                    </div>
+                    <h4 className="card-title">Platform summary</h4>
                   </div>
                   <div className="card-body">
                     <div className="row text-center g-2">
-                      <div className="col">
-                        <div className="border bg-light-subtle border-dashed border-light p-2 rounded">
-                          <h4><span data-target="7845">0</span></h4>
-                          <p className="mb-0 text-muted">Number of Projects</p>
+                      <div className="col-6 col-md-3">
+                        <div className="border bg-light-subtle border-dashed border-light p-3 rounded">
+                          <h4 className="mb-0">{stats?.users ?? 0}</h4>
+                          <p className="mb-0 text-muted small">Users</p>
                         </div>
                       </div>
-                      <div className="col">
-                        <div className="border bg-light-subtle border-dashed border-light p-2 rounded">
-                          <h4><span data-target="289">0</span></h4>
-                          <p className="mb-0 text-muted">Active Projects</p>
+                      <div className="col-6 col-md-3">
+                        <div className="border bg-light-subtle border-dashed border-light p-3 rounded">
+                          <h4 className="mb-0">{stats?.challenges ?? 0}</h4>
+                          <p className="mb-0 text-muted small">Challenges</p>
                         </div>
                       </div>
-                      <div className="col">
-                        <div className="border bg-light-subtle border-dashed border-light p-2 rounded">
-                          <h4>$<span data-target="982.5">0</span>k</h4>
-                          <p className="mb-0 text-muted">Revenue</p>
+                      <div className="col-6 col-md-3">
+                        <div className="border bg-light-subtle border-dashed border-light p-3 rounded">
+                          <h4 className="mb-0">{stats?.competitions ?? 0}</h4>
+                          <p className="mb-0 text-muted small">Competitions</p>
                         </div>
                       </div>
-                      <div className="col">
-                        <div className="border bg-light-subtle border-dashed border-light p-2 rounded">
-                          <h4>~<span data-target="12559">0</span>h</h4>
-                          <p className="mb-0 text-muted">Working Hours</p>
+                      <div className="col-6 col-md-3">
+                        <div className="border bg-light-subtle border-dashed border-light p-3 rounded">
+                          <h4 className="mb-0">{stats?.supportTickets ?? 0}</h4>
+                          <p className="mb-0 text-muted small">Tickets</p>
                         </div>
                       </div>
-                    </div>
-                    <div dir="ltr">
-                      <div id="dash-projects-overviews" className="apex-charts" />
                     </div>
                   </div>
                 </div>
@@ -226,81 +266,37 @@ export default function DashboardProjects() {
           <div className="col-xxl-3">
             <div className="card">
               <div className="card-body">
-                <input
-                  type="text"
-                  className="form-control card-calendar-widget"
-                  data-provider="flatpickr"
-                  data-date-format="d M, Y"
-                  data-default-date="today"
-                  data-inline-date="true"
-                  readOnly
-                  placeholder="Select date"
-                />
-                <h4 className="card-title my-3">Today&apos;s Schedule: <a href="#!" className="float-end fs-sm">View All</a></h4>
-                <ul className="list-unstyled mt-1 mb-0">
-                  <li className="mb-3">
-                    <div className="d-flex gap-2 align-items-center">
-                      <div className="avatar-sm">
-                        <span className="avatar-title bg-soft-primary rounded-circle fs-22 text-primary rounded">
-                          <i className="ti ti-briefcase" />
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-muted mb-1 fs-13"><i className="ti ti-calendar" /> 08:00 AM - 09:30 AM</p>
-                        <h5 className="m-0 fs-14">Project Kickoff Meeting</h5>
-                      </div>
-                      <div className="ms-auto">
-                        <button type="button" className="btn btn-sm btn-default btn-icon"><i className="ti ti-x fs-md" /></button>
-                      </div>
-                    </div>
+                <h4 className="card-title mb-3">Quick access</h4>
+                <ul className="list-unstyled mb-0">
+                  <li className="mb-2">
+                    <Link to="/dashboard/users" className="d-flex align-items-center gap-2 p-2 rounded hover-bg-light text-body">
+                      <i className="ti ti-users fs-5 text-primary" />
+                      <span>Users</span>
+                    </Link>
                   </li>
-                  <li className="mb-3">
-                    <div className="d-flex gap-2 align-items-center">
-                      <div className="avatar-sm">
-                        <span className="avatar-title bg-soft-info rounded-circle fs-22 text-info rounded">
-                          <i className="ti ti-brand-figma" />
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-muted mb-1 fs-13"><i className="ti ti-calendar" /> 10:00 AM - 11:15 AM</p>
-                        <h5 className="m-0 fs-14">UI/UX Review Session</h5>
-                      </div>
-                      <div className="ms-auto">
-                        <button type="button" className="btn btn-sm btn-default btn-icon"><i className="ti ti-x fs-md" /></button>
-                      </div>
-                    </div>
+                  <li className="mb-2">
+                    <Link to="/dashboard/challenges" className="d-flex align-items-center gap-2 p-2 rounded hover-bg-light text-body">
+                      <i className="ti ti-code fs-5 text-success" />
+                      <span>Challenges</span>
+                    </Link>
                   </li>
-                  <li className="mb-3">
-                    <div className="d-flex gap-2 align-items-center">
-                      <div className="avatar-sm">
-                        <span className="avatar-title bg-soft-dark rounded-circle fs-22 text-dark rounded">
-                          <i className="ti ti-bolt" />
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-muted mb-1 fs-13"><i className="ti ti-calendar" /> 01:00 PM - 02:30 PM</p>
-                        <h5 className="m-0 fs-14">API Integration Work</h5>
-                      </div>
-                      <div className="ms-auto">
-                        <button type="button" className="btn btn-sm btn-default btn-icon"><i className="ti ti-x fs-md" /></button>
-                      </div>
-                    </div>
+                  <li className="mb-2">
+                    <Link to="/dashboard/languages" className="d-flex align-items-center gap-2 p-2 rounded hover-bg-light text-body">
+                      <i className="ti ti-language fs-5 text-info" />
+                      <span>Languages</span>
+                    </Link>
+                  </li>
+                  <li className="mb-2">
+                    <Link to="/dashboard/ranks" className="d-flex align-items-center gap-2 p-2 rounded hover-bg-light text-body">
+                      <i className="ti ti-medal fs-5 text-warning" />
+                      <span>Ranks</span>
+                    </Link>
                   </li>
                   <li>
-                    <div className="d-flex gap-2 align-items-center">
-                      <div className="avatar-sm">
-                        <span className="avatar-title bg-soft-secondary rounded-circle fs-22 text-secondary rounded">
-                          <i className="ti ti-users" />
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-muted mb-1 fs-13"><i className="ti ti-calendar" /> 04:00 PM - 05:30 PM</p>
-                        <h5 className="m-0 fs-14">Team Collaboration Session</h5>
-                      </div>
-                      <div className="ms-auto">
-                        <button type="button" className="btn btn-sm btn-default btn-icon"><i className="ti ti-x fs-md" /></button>
-                      </div>
-                    </div>
+                    <Link to="/dashboard/support" className="d-flex align-items-center gap-2 p-2 rounded hover-bg-light text-body">
+                      <i className="ti ti-headset fs-5 text-secondary" />
+                      <span>Support</span>
+                    </Link>
                   </li>
                 </ul>
               </div>
@@ -308,169 +304,115 @@ export default function DashboardProjects() {
           </div>
         </div>
 
+        {/* Tableaux */}
         <div className="row">
           <div className="col-xxl-6">
-            <div data-table data-table-rows-per-page="5" className="card">
-              <div className="card-header border-light justify-content-between">
-                <h4 className="card-title">Ongoing Projects</h4>
-                <div className="d-flex align-items-center gap-2">
-                  <div className="app-search">
-                    <input data-table-search type="text" className="form-control" placeholder="Search project..." />
-                    <i className="ti ti-search app-search-icon text-muted" />
-                  </div>
-                  <select data-table-set-rows-per-page className="form-select form-control my-1 my-md-0" defaultValue={10}>
-                    <option value="5">5 rows</option>
-                    <option value="10">10 rows</option>
-                    <option value="15">15 rows</option>
-                    <option value="20">20 rows</option>
-                    <option value="50">50 rows</option>
-                  </select>
-                </div>
+            <div className="card">
+              <div className="card-header border-light justify-content-between d-flex align-items-center flex-wrap gap-2">
+                <h4 className="card-title mb-0 text-dark">Latest users</h4>
+                <Link to="/dashboard/users" className="btn btn-sm btn-soft-primary">View all</Link>
               </div>
               <div className="bg-light bg-opacity-25 p-2 text-center border-bottom border-dashed">
-                <p className="m-0"><b>31</b> Active projects out of <span className="fw-medium">958</span></p>
+                <p className="m-0 text-dark"><b>{recentUsers.length}</b> recent users</p>
               </div>
               <div className="table-responsive">
                 <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th style={{ width: 30 }}></th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    {[
-                      { company: 'Google', project: 'New Dashboard', deadline: '17 Aug, 26', budget: '$8,950', team: 'UI/UX Team', lead: 'Sean Kemper', status: 'Early Stage', statusClass: 'text-info' },
-                      { company: 'Microsoft', project: 'Azure Migration', deadline: '05 Sep, 26', budget: '$12,500', team: 'Cloud Team', lead: 'Emily Carter', status: 'In Progress', statusClass: 'text-warning' },
-                      { company: 'Amazon', project: 'E-Commerce Redesign', deadline: '29 Oct, 26', budget: '$18,200', team: 'Frontend Team', lead: 'Jacob Wilson', status: 'On Track', statusClass: 'text-success' },
-                      { company: 'Spotify', project: 'Music Analytics Tool', deadline: '11 Nov, 26', budget: '$9,750', team: 'Analytics Team', lead: 'Laura Chen', status: 'Delayed', statusClass: 'text-danger' },
-                      { company: 'Tesla', project: 'EV Monitoring System', deadline: '06 Dec, 26', budget: '$21,300', team: 'Tech Team', lead: 'Daniel Foster', status: 'On Schedule', statusClass: 'text-success' },
-                      { company: 'Meta', project: 'Social Feed Optimization', deadline: '21 Jan, 26', budget: '$14,680', team: 'AI Team', lead: 'Chloe Martin', status: 'Planning', statusClass: 'text-info' },
-                    ].map((row, i) => (
-                      <tr key={i}>
-                        <td>
-                          <span className="text-muted fs-12">{row.company}</span>
-                          <h5 className="fs-base mb-0"><a href="#!" className="text-body">{row.project}</a></h5>
-                        </td>
-                        <td>
-                          <span className="text-muted fs-12">Deadline</span><br />
-                          <h5 className="fs-base mb-0 fw-normal">{row.deadline}</h5>
-                        </td>
-                        <td>
-                          <span className="text-muted fs-12">Budget</span>
-                          <h5 className="fs-base mb-0 fw-normal">{row.budget}</h5>
-                        </td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <img src={avatar(row.lead, i + 2)} alt="" className="avatar-sm rounded-circle me-2" />
-                            <div>
-                              <span className="text-muted fs-12">{row.team}</span>
-                              <h5 className="fs-base mb-0 fw-normal">{row.lead}</h5>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className="text-muted fs-12">Status</span>
-                          <h5 className="fs-base mb-0 fw-normal"><i className={`ti ti-circle fs-12 ${row.statusClass}`} /> {row.status}</h5>
-                        </td>
-                        <td style={{ width: 30 }}>
-                          <div className="dropdown">
-                            <a href="#!" className="btn btn-sm btn-default btn-icon" data-bs-toggle="dropdown">
-                              <i className="ti ti-dots-vertical fs-lg" />
-                            </a>
-                            <div className="dropdown-menu dropdown-menu-end">
-                              <a href="#!" className="dropdown-item">View Project</a>
-                              <a href="#!" className="dropdown-item">Edit Project</a>
-                              <a href="#!" className="dropdown-item">Archive Project</a>
-                            </div>
-                          </div>
-                        </td>
+                    {recentUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="text-center text-muted py-4">No users</td>
                       </tr>
-                    ))}
+                    ) : (
+                      recentUsers.map((u) => (
+                        <tr key={u._id}>
+                          <td>
+                            <div className="d-flex align-items-center">
+                              <img src={avatar(`${u.firstname || ''} ${u.lastname || ''}`.trim() || u.email, u._id)} alt="" className="avatar-sm rounded-circle me-2" />
+                              <div>
+                                <h6 className="fs-base mb-0">{`${u.firstname || ''} ${u.lastname || ''}`.trim() || '—'}</h6>
+                                <span className="text-muted fs-12">{u.email}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td><span className="text-muted">{u.email}</span></td>
+                          <td><span className="badge badge-soft-secondary">{u.role || 'USER'}</span></td>
+                          <td>
+                            <span className={u.active !== false ? 'text-success' : 'text-danger'}>
+                              {u.active !== false ? 'Active' : 'Disabled'}
+                            </span>
+                          </td>
+                          <td>
+                            <Link to="/dashboard/users" className="btn btn-sm btn-default btn-icon" title="View">
+                              <i className="ti ti-arrow-right" />
+                            </Link>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
-              </div>
-              <div className="card-footer border-0">
-                <div className="d-flex justify-content-between align-items-center">
-                  <div data-table-pagination-info="projects" />
-                  <div data-table-pagination />
-                </div>
               </div>
             </div>
           </div>
 
           <div className="col-xxl-6">
-            <div data-table data-table-rows-per-page="5" className="card">
-              <div className="card-header border-light justify-content-between">
-                <h4 className="card-title">Tasks</h4>
-                <div className="d-flex align-items-center gap-2">
-                  <div className="app-search">
-                    <input data-table-search type="text" className="form-control" placeholder="Search task..." />
-                    <i className="ti ti-search app-search-icon text-muted" />
-                  </div>
-                  <select data-table-set-rows-per-page className="form-select form-control my-1 my-md-0" defaultValue={10}>
-                    <option value="5">5 rows</option>
-                    <option value="10">10 rows</option>
-                    <option value="15">15 rows</option>
-                    <option value="20">20 rows</option>
-                    <option value="50">50 rows</option>
-                  </select>
-                </div>
+            <div className="card">
+              <div className="card-header border-light justify-content-between d-flex align-items-center flex-wrap gap-2">
+                <h4 className="card-title mb-0 text-dark">Recent support tickets</h4>
+                <Link to="/dashboard/support" className="btn btn-sm btn-soft-primary">View all</Link>
               </div>
               <div className="bg-light bg-opacity-25 p-2 text-center border-bottom border-dashed">
-                <p className="m-0"><b>107</b> Tasks completed out of <span className="fw-medium">195</span></p>
+                <p className="m-0 text-dark"><b>{recentTickets.length}</b> recent tickets</p>
               </div>
               <div className="table-responsive">
                 <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>Requester</th>
+                      <th>Status</th>
+                      <th>Date</th>
+                      <th style={{ width: 30 }}></th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    {[
-                      { due: 'Due in 2 days', task: 'Fix Homepage Layout Issues', date: '14 Sep, 26', assignee: 'Mia Turner', status: 'Pending', statusBadge: 'badge-soft-warning', time: '0h 00min' },
-                      { due: 'Due in 7 days', task: 'Fix Login Authentication Bug', date: '21 Sep, 26', assignee: 'Henry Adams', status: 'Blocked', statusBadge: 'badge-soft-danger', time: '1h 05min' },
-                      { due: 'Due today', task: 'Write Release Notes for v2.1', date: '14 Sep, 26', assignee: 'Chloe Martin', status: 'Reviewing', statusBadge: 'badge-soft-primary', time: '45min' },
-                      { due: 'Due in 4 days', task: 'Design New Notification Icons', date: '18 Sep, 26', assignee: 'Victoria Mills', status: 'Completed', statusBadge: 'badge-soft-success', time: '2h 30min' },
-                    ].map((row, i) => (
-                      <tr key={i}>
-                        <td>
-                          <span className="text-muted fs-12">{row.due}</span>
-                          <h5 className="fs-base mb-0"><a href="#!" className="text-body">{row.task}</a></h5>
-                        </td>
-                        <td>
-                          <span className="text-muted fs-12">Due Date</span><br />
-                          <h5 className="fs-base mb-0 fw-normal">{row.date}</h5>
-                        </td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <img src={avatar(row.assignee, i + 5)} alt="" className="avatar-sm rounded-circle me-2" />
-                            <div>
-                              <span className="text-muted fs-12">Assigned To</span>
-                              <h5 className="fs-base mb-0 fw-normal">{row.assignee}</h5>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className="text-muted fs-12">Status</span>
-                          <h5 className="fs-base mb-0 fw-normal"><span className={`badge ${row.statusBadge}`}>{row.status}</span></h5>
-                        </td>
-                        <td>
-                          <span className="text-muted fs-12">Total time spent</span>
-                          <h5 className="fs-base mb-0 fw-normal">{row.time}</h5>
-                        </td>
-                        <td style={{ width: 30 }}>
-                          <div className="dropdown">
-                            <a href="#!" className="btn btn-sm btn-default btn-icon" data-bs-toggle="dropdown">
-                              <i className="ti ti-dots-vertical fs-lg" />
-                            </a>
-                            <div className="dropdown-menu dropdown-menu-end">
-                              <a href="#!" className="dropdown-item">View Task</a>
-                              <a href="#!" className="dropdown-item">Edit Task</a>
-                              <a href="#!" className="dropdown-item">Mark as Completed</a>
-                            </div>
-                          </div>
-                        </td>
+                    {recentTickets.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="text-center text-muted py-4">No tickets</td>
                       </tr>
-                    ))}
+                    ) : (
+                      recentTickets.map((t) => (
+                        <tr key={t._id}>
+                          <td>
+                            <h6 className="fs-base mb-0 text-body">{t.subject}</h6>
+                            {t.contactEmail && (
+                              <span className="text-muted fs-12">{t.contactEmail}</span>
+                            )}
+                          </td>
+                          <td>{t.createdByName || '—'}</td>
+                          <td>
+                            <span className={`badge ${statusTicketBadge(t.status)}`}>{t.status}</span>
+                          </td>
+                          <td><span className="text-muted fs-12">{formatDate(t.updatedAt || t.createdAt)}</span></td>
+                          <td>
+                            <Link to={`/dashboard/support/${t._id}`} className="btn btn-sm btn-success">
+                              View
+                            </Link>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
-              </div>
-              <div className="card-footer border-0">
-                <div className="d-flex justify-content-between align-items-center">
-                  <div data-table-pagination-info="tasks" />
-                  <div data-table-pagination />
-                </div>
               </div>
             </div>
           </div>
@@ -481,11 +423,11 @@ export default function DashboardProjects() {
         <div className="container-fluid">
           <div className="row">
             <div className="col-md-6 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Projects</span>
+              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">League of Codes</span>
             </div>
             <div className="col-md-6">
               <div className="text-md-end d-none d-md-block">
-                <Link to="/">Back to Home</Link>
+                <Link to="/">Back to home</Link>
               </div>
             </div>
           </div>

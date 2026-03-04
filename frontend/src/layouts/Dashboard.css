@@ -80,6 +80,39 @@ html[data-dashboard="true"] .footer {
   border-top: 1px solid #e9ecef;
 }
 
+/* ------------------------------------------------------------------
+ * Sidebar behaviour controlled by React (sidebar-open / sidebar-closed)
+ * Simple, reliable show/hide logic.
+ * ------------------------------------------------------------------ */
+
+html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu {
+  display: block !important;
+}
+
+html[data-dashboard="true"] .wrapper.sidebar-closed .sidenav-menu {
+  display: none !important;
+}
+
+/* When sidebar is closed, let topbar and content use full width */
+html[data-dashboard="true"] .wrapper.sidebar-closed .app-topbar,
+html[data-dashboard="true"] .wrapper.sidebar-closed .content-page {
+  margin-left: 0 !important;
+}
+
+/* Always keep a visible toggle button when sidebar is closed */
+html[data-dashboard="true"] .wrapper.sidebar-closed .sidenav-toggle-button {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1100;
+}
+
+html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-toggle-button {
+  position: relative;
+  top: auto;
+  left: auto;
+}
+
 /* Dashboard user dropdown – WCAG: dark background, high-contrast text (red fails contrast) */
 html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu,
 html[data-dashboard="true"] .nav-user .dropdown-menu {

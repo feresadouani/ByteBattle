@@ -24,6 +24,7 @@ import { SupportModule } from './support/support.module';
 import { SupportTicket } from './support/support-ticket.entity';
 import { PathLevelModule } from './path-level/path-level.module';
 import { PathLevel } from './path-level/path-level.entity';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { PathLevel } from './path-level/path-level.entity';
     RankModule,
     SupportModule,
     PathLevelModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [

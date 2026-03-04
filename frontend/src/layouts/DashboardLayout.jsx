@@ -8,6 +8,8 @@ const BACKOFFICE = "/backoffice";
 export default function DashboardLayout() {
   const [scriptsLoaded, setScriptsLoaded] = useState(false);
   const [assetsReady, setAssetsReady] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading, logout } = useAuth();
@@ -35,6 +37,24 @@ export default function DashboardLayout() {
     navigate("/login");
   };
 
+  const handleFullscreenToggle = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        setIsFullscreen(true);
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+        setIsFullscreen(false);
+      }
+    } catch {
+      // Fail silently; fullscreen is a nice-to-have
+    }
+  };
+
   const displayName = user
     ? `${user.firstname || ""} ${user.lastname || ""}`.trim() || user.email
     : "";
@@ -51,6 +71,13 @@ export default function DashboardLayout() {
   useEffect(() => {
     document.documentElement.setAttribute("data-dashboard", "true");
     return () => document.documentElement.removeAttribute("data-dashboard");
+  }, []);
+
+  // Initial sidebar state: open on desktop, closed on small screens
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isSmall = window.innerWidth < 992;
+    setSidebarOpen(!isSmall);
   }, []);
 
   // Load config + backoffice CSS in parallel
@@ -137,7 +164,7 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="wrapper">
+    <div className={`wrapper ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
       {/* Topbar */}
       <header className="app-topbar">
         <div className="container-fluid topbar-menu d-flex justify-content-between align-items-center flex-wrap">
@@ -188,7 +215,7 @@ export default function DashboardLayout() {
             <button
               className="sidenav-toggle-button btn btn-primary btn-icon"
               type="button"
-              data-sidenav-toggle
+              onClick={() => setSidebarOpen((open) => !open)}
             >
               <i className="ti ti-menu-4" />
             </button>
@@ -309,11 +336,11 @@ export default function DashboardLayout() {
                       >
                         <span className="avatar-sm d-block mx-auto mb-1">
                           <span className="avatar-title text-bg-light rounded-circle">
-                            <i className="ti ti-briefcase fs-18" />
+                            <i className="ti ti-dashboard fs-18" />
                           </span>
                         </span>
                         <span className="align-middle fw-medium d-block">
-                          Projects
+                          Dashboard
                         </span>
                       </Link>
                     </div>
@@ -367,7 +394,7 @@ export default function DashboardLayout() {
               <button
                 className="topbar-link"
                 type="button"
-                data-toggle="fullscreen"
+                onClick={handleFullscreenToggle}
               >
                 <i className="ti ti-maximize topbar-link-icon" />
               </button>
@@ -515,10 +542,11 @@ export default function DashboardLayout() {
           </span>
         </Link>
 
-        <button className="button-on-hover" type="button">
-          <i className="ti ti-circle align-middle" />
-        </button>
-        <button className="button-close-offcanvas" type="button">
+        <button
+          className="button-close-offcanvas"
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+        >
           <i className="ti ti-menu-2 align-middle" />
         </button>
 
@@ -548,34 +576,14 @@ export default function DashboardLayout() {
             <ul className="side-nav">
               <li className="side-nav-title mt-2">Main</li>
               <li
-                className={`side-nav-item ${location.pathname.includes("dashboard") ? "active" : ""}`}
+                className={`side-nav-item ${location.pathname === "/dashboard" ? "active" : ""}`}
               >
-                <a
-                  data-bs-toggle="collapse"
-                  href="#dashboards"
-                  aria-expanded="true"
-                  aria-controls="dashboards"
-                  className="side-nav-link"
-                >
+                <Link to="/dashboard" className="side-nav-link">
                   <span className="menu-icon">
                     <i className="ti ti-dashboard" />
                   </span>
-                  <span className="menu-text">Dashboards</span>
-                  <span className="menu-arrow" />
-                </a>
-                <div
-                  className="collapse show"
-                  id="dashboards"
-                  style={{ height: "auto" }}
-                >
-                  <ul className="sub-menu">
-                    <li className="side-nav-item active">
-                      <Link to="/dashboard" className="side-nav-link">
-                        <span className="menu-text">Projects</span>
-                      </Link>
-                    </li>
-                  </ul>
-                </div>
+                  <span className="menu-text">Dashboard</span>
+                </Link>
               </li>
               <li
                 className={`side-nav-item ${location.pathname.includes("users") ? "active" : ""}`}
