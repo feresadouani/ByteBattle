@@ -15,3 +15,107 @@
     transition: none;
   }
 }
+
+/* Cheat alert modal – custom design when user violates fair play */
+.cheat-alert-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+  animation: cheat-alert-fade-in 0.25s ease-out;
+}
+
+@keyframes cheat-alert-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.cheat-alert-card {
+  max-width: 420px;
+  width: 100%;
+  padding: 2rem;
+  text-align: center;
+  background: linear-gradient(160deg, #1a1a2e 0%, #16213e 100%);
+  border: 2px solid #e57373;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(229, 115, 115, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  animation: cheat-alert-scale-in 0.3s ease-out;
+}
+
+@keyframes cheat-alert-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.cheat-alert-icon {
+  margin: 0 auto 1.25rem;
+  color: #e57373;
+  filter: drop-shadow(0 0 12px rgba(229, 115, 115, 0.4));
+}
+
+.cheat-alert-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #fff;
+  margin: 0 0 0.75rem;
+  letter-spacing: 0.02em;
+}
+
+.cheat-alert-message {
+  font-size: 1rem;
+  color: #e0e0e0;
+  margin: 0 0 0.5rem;
+  line-height: 1.5;
+}
+
+.cheat-alert-verdict {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #e57373;
+  margin: 0 0 1.5rem;
+}
+
+.cheat-alert-btn {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1a1a2e;
+  background: linear-gradient(135deg, #6c63ff 0%, #5a52d5 100%);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cheat-alert-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(108, 99, 255, 0.4);
+}
+
+.cheat-alert-btn:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cheat-alert-overlay,
+  .cheat-alert-card {
+    animation: none;
+  }
+}

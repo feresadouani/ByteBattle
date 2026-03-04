@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react';
+import { useState, useEffect, useRef, Fragment } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Editor } from '@monaco-editor/react';
@@ -26,9 +26,66 @@ export default function BattleArena() {
     const [runInput, setRunInput] = useState('');
     const [runOutput, setRunOutput] = useState(null);
     const [runLoading, setRunLoading] = useState(false);
+    const [cheatAlert, setCheatAlert] = useState(null); // { reason: string } when user cheated
+    const gaveUpRef = useRef(false);
+    const editorContainerRef = useRef(null);
+    const inProgressRef = useRef(false);
 
     useEffect(() => {
         loadCompetition();
+    }, [id]);
+
+    inProgressRef.current = competition?.status === 'IN_PROGRESS';
+
+    /** Strict anti-cheat: on tab switch or paste, give up and lose immediately */
+    const giveUpAndLose = async (reason) => {
+        if (gaveUpRef.current || !id) return;
+        gaveUpRef.current = true;
+        try {
+            await axios.post(`${API}/competitions/${id}/give-up`, {}, { withCredentials: true });
+        } catch (err) {
+            console.error('Give-up error:', err);
+        }
+        setCheatAlert({ reason });
+    };
+
+    const closeCheatAlertAndLeave = () => {
+        setCheatAlert(null);
+        navigate('/competitions', { replace: true });
+    };
+
+    useEffect(() => {
+        if (!competition || competition.status !== 'IN_PROGRESS') return;
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') {
+                giveUpAndLose('You left the competition tab.');
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, [competition?.status, id]);
+
+    useEffect(() => {
+        if (!competition || competition.status !== 'IN_PROGRESS') return;
+        const onPaste = (e) => {
+            if (editorContainerRef.current?.contains(e.target)) {
+                e.preventDefault();
+                e.stopPropagation();
+                giveUpAndLose('Copy-paste is not allowed.');
+            }
+        };
+        document.addEventListener('paste', onPaste, true);
+        return () => document.removeEventListener('paste', onPaste, true);
+    }, [competition?.status, id]);
+
+    // If user navigates away from battle page (e.g. clicks another route), count as give-up
+    useEffect(() => {
+        const compId = id;
+        return () => {
+            if (inProgressRef.current && !gaveUpRef.current && compId) {
+                axios.post(`${API}/competitions/${compId}/give-up`, {}, { withCredentials: true }).catch(() => {});
+            }
+        };
     }, [id]);
 
     useEffect(() => {
@@ -224,6 +281,33 @@ export default function BattleArena() {
     return (
         <div className="body_bg">
             <Header />
+
+            {/* Custom cheat alert modal */}
+            {cheatAlert && (
+                <div className="cheat-alert-overlay" role="alertdialog" aria-modal="true" aria-labelledby="cheat-alert-title" aria-describedby="cheat-alert-desc">
+                    <div className="cheat-alert-card">
+                        <div className="cheat-alert-icon" aria-hidden="true">
+                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="12" y1="8" x2="12" y2="12" />
+                                <line x1="12" y1="16" x2="12.01" y2="16" />
+                            </svg>
+                        </div>
+                        <h2 id="cheat-alert-title" className="cheat-alert-title">Fair play violation</h2>
+                        <p id="cheat-alert-desc" className="cheat-alert-message">{cheatAlert.reason}</p>
+                        <p className="cheat-alert-verdict">You lose this battle.</p>
+                        <button
+                            type="button"
+                            className="cheat-alert-btn"
+                            onClick={closeCheatAlertAndLeave}
+                            autoFocus
+                        >
+                            Back to Competitions
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <main className="container-fluid py-4" id="main-content" aria-label="Battle arena">
                 {/* Header Bar – live region for timer and status */}
                 <header className="row mb-3" aria-label="Battle status">
@@ -291,7 +375,16 @@ export default function BattleArena() {
                             <div className="card-header" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
                                 <h2 id="solution-heading" className="h5 mb-0">Your Solution</h2>
                             </div>
-                            <div className="card-body d-flex flex-column p-0" style={{ height: '500px', position: 'relative' }}>
+                            <div
+                                ref={editorContainerRef}
+                                className="card-body d-flex flex-column p-0"
+                                style={{ height: '500px', position: 'relative' }}
+                                onPaste={!isFinished ? (e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    giveUpAndLose('Copy-paste is not allowed.');
+                                } : undefined}
+                            >
                                 <Editor
                                     height="100%"
                                     defaultLanguage={competition.language === 'cpp' ? 'cpp' : (competition.language === 'python' ? 'python' : 'javascript')}
