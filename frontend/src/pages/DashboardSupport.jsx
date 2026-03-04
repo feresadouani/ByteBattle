@@ -94,11 +94,11 @@ export default function DashboardSupport() {
   };
 
   return (
-    <div className="content-page">
+    <div className="content-page" role="region" aria-label="Support tickets">
       <div className="container-fluid">
         <div className="page-title-head d-flex align-items-center">
           <div className="flex-grow-1">
-            <h4 className="page-main-title m-0">Support</h4>
+            <h1 className="page-main-title m-0 fs-4">Support</h1>
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">

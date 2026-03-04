@@ -76,11 +76,11 @@ export default function DashboardProjects() {
   }
 
   return (
-    <div className="content-page">
+    <div className="content-page" role="region" aria-label="Dashboard home">
       <div className="container-fluid">
         <div className="page-title-head d-flex align-items-center">
           <div className="flex-grow-1">
-            <h4 className="page-main-title m-0">Dashboard</h4>
+            <h1 className="page-main-title m-0 fs-4">Dashboard</h1>
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">
@@ -101,7 +101,7 @@ export default function DashboardProjects() {
         <div className="row">
           <div className="col-xxl-9">
             {/* Stats cards */}
-            <div className="card">
+            <section className="card" aria-label="Platform statistics">
               <div className="card-body p-0">
                 <div className="row row-cols-xxl-5 row-cols-md-3 row-cols-1 g-0 text-center align-items-center">
                   <div className="col border-end border-light border-dashed">
@@ -186,7 +186,7 @@ export default function DashboardProjects() {
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
 
             {/* Support breakdown + Summary */}
             <div className="row">
@@ -316,14 +316,14 @@ export default function DashboardProjects() {
                 <p className="m-0 text-dark"><b>{recentUsers.length}</b> recent users</p>
               </div>
               <div className="table-responsive">
-                <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
+                <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0" aria-label="Latest users">
                   <thead>
                     <tr>
-                      <th>User</th>
-                      <th>Email</th>
-                      <th>Role</th>
-                      <th>Status</th>
-                      <th style={{ width: 30 }}></th>
+                      <th scope="col">User</th>
+                      <th scope="col">Email</th>
+                      <th scope="col">Role</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" style={{ width: 30 }} aria-hidden="true"></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -374,14 +374,14 @@ export default function DashboardProjects() {
                 <p className="m-0 text-dark"><b>{recentTickets.length}</b> recent tickets</p>
               </div>
               <div className="table-responsive">
-                <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
+                <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0" aria-label="Recent support tickets">
                   <thead>
                     <tr>
-                      <th>Subject</th>
-                      <th>Requester</th>
-                      <th>Status</th>
-                      <th>Date</th>
-                      <th style={{ width: 30 }}></th>
+                      <th scope="col">Subject</th>
+                      <th scope="col">Requester</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Date</th>
+                      <th scope="col" style={{ width: 30 }} aria-hidden="true"></th>
                     </tr>
                   </thead>
                   <tbody>

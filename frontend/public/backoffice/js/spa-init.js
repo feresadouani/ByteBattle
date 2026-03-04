@@ -78,10 +78,7 @@
           window.__dashboardLayoutCustomizer = layoutCustomizer;
           layoutCustomizer.init();
         }
-        if (typeof I18nManager !== 'undefined') {
-          var i18n = new I18nManager();
-          i18n.init(layoutCustomizer);
-        }
+        /* I18nManager désactivé : évite "Translation load error" (fichiers JSON absents en SPA) */
       } catch (e) {
         console.warn('Dashboard app bootstrap error:', e);
       }

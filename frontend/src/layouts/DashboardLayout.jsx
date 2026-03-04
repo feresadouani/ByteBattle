@@ -92,12 +92,12 @@ export default function DashboardLayout() {
   useEffect(() => {
     if (!scriptsLoaded) return;
     const links = [];
-    let pending = 2;
+    let pending = 3;
     const onLoad = () => {
       pending--;
       if (pending <= 0) setAssetsReady(true);
     };
-    ["vendors.min.css", "app.min.css"].forEach((file) => {
+    ["vendors.min.css", "app.min.css", "dashboard-fonts.css"].forEach((file) => {
       const link = document.createElement("link");
       link.href = `${BACKOFFICE}/css/${file}`;
       link.rel = "stylesheet";
@@ -165,8 +165,12 @@ export default function DashboardLayout() {
 
   return (
     <div className={`wrapper ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
+      {/* Accessibility: skip link for keyboard users */}
+      <a href="#dashboard-main" className="visually-hidden-focusable">
+        Skip to main content
+      </a>
       {/* Topbar */}
-      <header className="app-topbar">
+      <header className="app-topbar" role="banner">
         <div className="container-fluid topbar-menu d-flex justify-content-between align-items-center flex-wrap">
           <div className="d-flex align-items-center gap-2">
             <div className="logo-topbar">
@@ -216,6 +220,9 @@ export default function DashboardLayout() {
               className="sidenav-toggle-button btn btn-primary btn-icon"
               type="button"
               onClick={() => setSidebarOpen((open) => !open)}
+              aria-label="Toggle sidebar"
+              aria-expanded={sidebarOpen}
+              aria-controls="dashboard-sidenav"
             >
               <i className="ti ti-menu-4" />
             </button>
@@ -225,8 +232,9 @@ export default function DashboardLayout() {
               type="button"
               data-bs-toggle="collapse"
               data-bs-target="#topnav-menu"
+              aria-label="Toggle top navigation menu"
             >
-              <i className="ti ti-menu-4" />
+              <i className="ti ti-menu-4" aria-hidden="true" />
             </button>
 
             <div
@@ -395,6 +403,8 @@ export default function DashboardLayout() {
                 className="topbar-link"
                 type="button"
                 onClick={handleFullscreenToggle}
+                aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                aria-pressed={isFullscreen}
               >
                 <i className="ti ti-maximize topbar-link-icon" />
               </button>
@@ -498,7 +508,13 @@ export default function DashboardLayout() {
       </header>
 
       {/* Sidebar */}
-      <div className="sidenav-menu">
+      <nav
+        className="sidenav-menu"
+        role="navigation"
+        aria-label="Admin sidebar"
+        id="dashboard-sidenav"
+        aria-hidden={!sidebarOpen}
+      >
         <Link to="/" className="logo">
           <span className="logo logo-light">
             <span className="logo-lg">
@@ -546,6 +562,7 @@ export default function DashboardLayout() {
           className="button-close-offcanvas"
           type="button"
           onClick={() => setSidebarOpen(false)}
+          aria-label="Close sidebar"
         >
           <i className="ti ti-menu-2 align-middle" />
         </button>
@@ -657,10 +674,16 @@ export default function DashboardLayout() {
             </ul>
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* Main Content */}
-      <Outlet />
+      <main
+        id="dashboard-main"
+        className="dashboard-main"
+        aria-label="Dashboard main content"
+      >
+        <Outlet />
+      </main>
 
       {/* Theme Settings Offcanvas */}
       <div

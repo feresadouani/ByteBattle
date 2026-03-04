@@ -1,0 +1,23 @@
+/**
+ * Override broken font URLs from vendors.min.css (relative paths return HTML and cause OTS errors).
+ * Load this after vendors.min.css so these @font-face rules take precedence.
+ */
+@font-face {
+  font-family: "tabler-icons";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.35.0/dist/fonts/tabler-icons.woff2?v3.35.0") format("woff2"),
+       url("https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.35.0/dist/fonts/tabler-icons.woff") format("woff"),
+       url("https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.35.0/dist/fonts/tabler-icons.ttf?v3.35.0") format("truetype");
+}
+
+@font-face {
+  font-family: "remixicon";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/remixicon@4.8.0/fonts/remixicon.woff2?t=1766743011500") format("woff2"),
+       url("https://cdn.jsdelivr.net/npm/remixicon@4.8.0/fonts/remixicon.woff?t=1766743011500") format("woff"),
+       url("https://cdn.jsdelivr.net/npm/remixicon@4.8.0/fonts/remixicon.ttf?t=1766743011500") format("truetype");
+}
