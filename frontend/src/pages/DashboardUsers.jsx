@@ -117,7 +117,10 @@ export default function DashboardUsers() {
       const userRanksMap = {};
       if (user.ranks && Array.isArray(user.ranks)) {
         user.ranks.forEach((rank) => {
-          userRanksMap[rank.languageId] = rank.rankId;
+          userRanksMap[rank.languageId] = {
+            rankId: rank.rankId,
+            rank_points: rank.rank_points || 0,
+          };
         });
       }
       setUserRanks(userRanksMap);
@@ -191,11 +194,15 @@ export default function DashboardUsers() {
       );
 
       // Update user ranks
-      for (const [languageId, rankId] of Object.entries(userRanks)) {
-        if (rankId) {
+      for (const [languageId, rankData] of Object.entries(userRanks)) {
+        if (rankData && rankData.rankId) {
           await axios.post(
             `${API}/user/${editingUser._id}/ranks`,
-            { languageId, rankId },
+            {
+              languageId,
+              rankId: rankData.rankId,
+              rank_points: rankData.rank_points,
+            },
             { withCredentials: true },
           );
         }
@@ -638,14 +645,17 @@ export default function DashboardUsers() {
                               {lang.displayName || lang.name}
                             </label>
                           </div>
-                          <div className="col-auto flex-grow-1">
+                          <div className="col flex-grow-1">
                             <select
                               className="form-select form-select-sm"
-                              value={userRanks[lang._id] || ""}
+                              value={userRanks[lang._id]?.rankId || ""}
                               onChange={(e) =>
                                 setUserRanks((prev) => ({
                                   ...prev,
-                                  [lang._id]: e.target.value,
+                                  [lang._id]: {
+                                    rankId: e.target.value,
+                                    rank_points: prev[lang._id]?.rank_points || 0,
+                                  },
                                 }))
                               }
                             >
@@ -658,6 +668,24 @@ export default function DashboardUsers() {
                                 </option>
                               ))}
                             </select>
+                          </div>
+                          <div className="col-auto" style={{ minWidth: "120px" }}>
+                            <input
+                              type="number"
+                              className="form-control form-control-sm"
+                              placeholder="Points"
+                              value={userRanks[lang._id]?.rank_points || ""}
+                              onChange={(e) =>
+                                setUserRanks((prev) => ({
+                                  ...prev,
+                                  [lang._id]: {
+                                    rankId: prev[lang._id]?.rankId || "",
+                                    rank_points: Number(e.target.value) || 0,
+                                  },
+                                }))
+                              }
+                              min="0"
+                            />
                           </div>
                         </div>
                       </div>

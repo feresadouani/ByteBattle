@@ -15,7 +15,6 @@ export default function Leaderboard() {
 
   // Filter states
   const [selectedLanguage, setSelectedLanguage] = useState('');
-  const [selectedRank, setSelectedRank] = useState('');
   const [searchName, setSearchName] = useState('');
 
   useEffect(() => {
@@ -51,6 +50,28 @@ export default function Leaderboard() {
     return user.ranks.find((r) => r.languageId === languageId) || null;
   };
 
+  const getBestRank = (user) => {
+    if (!user.ranks || !Array.isArray(user.ranks) || user.ranks.length === 0) {
+      return null;
+    }
+    // Find rank with highest rank_order, tiebreak by rank_points
+    return user.ranks.reduce((best, current) => {
+      if (!best) return current;
+      
+      const bestOrder = Number(best.rank_order) || 0;
+      const currentOrder = Number(current.rank_order) || 0;
+      
+      if (currentOrder > bestOrder) {
+        return current;
+      } else if (currentOrder === bestOrder) {
+        const bestPoints = Number(best.rank_points) || 0;
+        const currentPoints = Number(current.rank_points) || 0;
+        return currentPoints > bestPoints ? current : best;
+      }
+      return best;
+    });
+  };
+
   const displayUserName = (user) => {
     const name = [user.firstname || '', user.lastname || '']
       .filter(Boolean)
@@ -74,17 +95,11 @@ export default function Leaderboard() {
 
   // Filter users based on selected filters
   const filteredUsers = useMemo(() => {
-    return users.filter((user) => {
+    let filtered = users.filter((user) => {
       // Language filter
       if (selectedLanguage) {
         const hasRankInLanguage = user.ranks && user.ranks.some((r) => r.languageId === selectedLanguage);
         if (!hasRankInLanguage) return false;
-      }
-
-      // Rank filter
-      if (selectedRank) {
-        const hasRank = user.ranks && user.ranks.some((r) => r.rankName === selectedRank);
-        if (!hasRank) return false;
       }
 
       // Name search filter
@@ -96,7 +111,41 @@ export default function Leaderboard() {
 
       return true;
     });
-  }, [users, selectedLanguage, selectedRank, searchName]);
+
+    // Sort by rank
+    return filtered.sort((a, b) => {
+      let rankA, rankB;
+
+      if (selectedLanguage) {
+        // Sort by the selected language's rank
+        rankA = getRankForUserLanguage(a, selectedLanguage);
+        rankB = getRankForUserLanguage(b, selectedLanguage);
+      } else {
+        // Sort by best rank across all languages
+        rankA = getBestRank(a);
+        rankB = getBestRank(b);
+      }
+
+      // If one user has no rank, unranked goes to bottom
+      if (!rankA && !rankB) return 0;
+      if (!rankA) return 1;
+      if (!rankB) return -1;
+
+      // Compare by rank_order (higher is better) - ensure numeric comparison
+      const orderA = Number(rankA.rank_order) || 0;
+      const orderB = Number(rankB.rank_order) || 0;
+
+      if (orderA !== orderB) {
+        return orderB - orderA; // Higher rank_order first
+      }
+
+      // Tiebreak by rank_points (higher is better) - ensure numeric comparison
+      const pointsA = Number(rankA.rank_points) || 0;
+      const pointsB = Number(rankB.rank_points) || 0;
+
+      return pointsB - pointsA; // Higher points first
+    });
+  }, [users, selectedLanguage, searchName]);
 
   return (
     <div className="body_bg">
@@ -167,33 +216,6 @@ export default function Leaderboard() {
 
                 <div style={{ flex: '0 1 auto', minWidth: '200px' }}>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: '#ccc' }}>
-                    Rank:
-                  </label>
-                  <select
-                    value={selectedRank}
-                    onChange={(e) => setSelectedRank(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '8px',
-                      backgroundColor: '#0f0f1e',
-                      color: '#fff',
-                      border: '1px solid #4a4a6e',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      fontSize: '0.9rem',
-                    }}
-                  >
-                    <option value="">All Ranks</option>
-                    {getAllRankNames.map((rankName) => (
-                      <option key={rankName} value={rankName}>
-                        {rankName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ flex: '0 1 auto', minWidth: '200px' }}>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: '#ccc' }}>
                     Search Name:
                   </label>
                   <input
@@ -214,12 +236,11 @@ export default function Leaderboard() {
                   />
                 </div>
                 
-                {(selectedLanguage || selectedRank || searchName) && (
+                {(selectedLanguage || searchName) && (
                   <div style={{ flex: '0 1 auto', minWidth: '200px' }}>
                     <button
                       onClick={() => {
                         setSelectedLanguage('');
-                        setSelectedRank('');
                         setSearchName('');
                       }}
                       style={{
@@ -281,7 +302,6 @@ export default function Leaderboard() {
               <button
                 onClick={() => {
                   setSelectedLanguage('');
-                  setSelectedRank('');
                   setSearchName('');
                 }}
                 className="btn btn-sm"
@@ -325,7 +345,7 @@ export default function Leaderboard() {
                         }}>
                           Player Name
                         </th>
-                        {languages.map((lang) => (
+                        {(selectedLanguage ? languages.filter((l) => l._id === selectedLanguage) : languages).map((lang) => (
                           <th
                             key={lang._id}
                             style={{
@@ -387,8 +407,13 @@ export default function Leaderboard() {
                             />
                             <span>{displayUserName(user)}</span>
                           </td>
-                          {languages.map((lang) => {
+                          {(selectedLanguage ? languages.filter((l) => l._id === selectedLanguage) : languages).map((lang) => {
                             const userRank = getRankForUserLanguage(user, lang._id);
+                            const userBestRank = !selectedLanguage ? getBestRank(user) : null;
+                            const isBestRank = !selectedLanguage && userRank && userBestRank && 
+                              Number(userRank.rank_order) === Number(userBestRank.rank_order) &&
+                              Number(userRank.rank_points || 0) === Number(userBestRank.rank_points || 0);
+                            
                             return (
                               <td
                                 key={lang._id}
@@ -401,13 +426,24 @@ export default function Leaderboard() {
                               >
                                 {userRank ? (
                                   <span style={{
-                                    display: 'inline-block',
-                                    backgroundColor: '#1a1a3e',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    backgroundColor: isBestRank ? '#2a2a5e' : '#1a1a3e',
                                     padding: '6px 12px',
                                     borderRadius: '4px',
-                                    border: '1px solid #4a4a6e',
+                                    border: isBestRank ? '2px solid #FFD700' : '1px solid #4a4a6e',
+                                    boxShadow: isBestRank ? '0 0 10px rgba(255, 215, 0, 0.4)' : 'none',
+                                    fontWeight: isBestRank ? 'bold' : '500',
                                   }}>
-                                    {userRank.rankName}
+                                    <span>{userRank.rankName}</span>
+                                    <span style={{
+                                      color: '#FFD700',
+                                      fontWeight: 'bold',
+                                      fontSize: '13px',
+                                    }}>
+                                      {userRank.rank_points || 0} LP
+                                    </span>
                                   </span>
                                 ) : (
                                   <span style={{
