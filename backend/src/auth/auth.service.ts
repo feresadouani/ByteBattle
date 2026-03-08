@@ -12,6 +12,7 @@ import { PasswordResetService } from './password-reset.service';
 import { InitiatePasswordChangeDto, VerifyAndChangePasswordDto, VerifyCodeDto, ChangePasswordAfterVerificationDto } from './dto/password-change.dto';
 import { SendRegistrationOtpDto, VerifyRegistrationOtpDto } from './dto/register-otp.dto';
 import { ConfirmTwoFactorDisableDto, ConfirmTwoFactorEnableDto, InitiateTwoFactorEnableDto, VerifyTwoFactorLoginDto } from './dto/two-factor.dto';
+import { BADGE_KEYS, BadgeService } from '../badge/badge.service';
 
 function parseExpiresIn(value: string): number {
     const match = value.match(/^(\d+)([smhd])?$/);
@@ -32,6 +33,7 @@ export class AuthService {
         private jwtService: JwtService,
         private readonly emailService: EmailService,
         private readonly passwordResetService: PasswordResetService,
+        private readonly badgeService: BadgeService,
     ) { }
 
     private normalizeTwoFactorCode(input: string): string {
@@ -303,6 +305,15 @@ export class AuthService {
                 twoFactorEmail: dto.email,
             });
 
+            // Gamification: award the 2FA badge once the feature is enabled
+            await this.badgeService.ensureBadgeDefinition({
+                key: BADGE_KEYS.TWO_FACTOR_ENABLED,
+                name: '2FA Enabled',
+                description: 'Enabled two-factor authentication to secure your account.',
+                imagePath: '/public/Badges/2FAbadge.png',
+            });
+            await this.badgeService.awardBadgeToUser(userId, BADGE_KEYS.TWO_FACTOR_ENABLED);
+
             return res.status(200).send({ message: 'Two-factor authentication enabled successfully.' });
         } catch (error) {
             if (error instanceof BadRequestException) {
@@ -367,6 +378,9 @@ export class AuthService {
                 twoFactorBackupCodesGenerated: false,
                 twoFactorBackupCodes: null,
             });
+
+            // Gamification: revoke the 2FA badge when 2FA is disabled
+            await this.badgeService.revokeBadgeFromUser(userId, BADGE_KEYS.TWO_FACTOR_ENABLED);
 
             return res.status(200).send({ message: 'Two-factor authentication disabled successfully.' });
         } catch (error) {

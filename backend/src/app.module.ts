@@ -24,6 +24,9 @@ import { SupportModule } from './support/support.module';
 import { SupportTicket } from './support/support-ticket.entity';
 import { PathLevelModule } from './path-level/path-level.module';
 import { PathLevel } from './path-level/path-level.entity';
+import { BadgeModule } from './badge/badge.module';
+import { Badge } from './badge/badge.entity';
+import { UserBadge } from './badge/user-badge.entity';
 
 @Module({
   imports: [
@@ -42,7 +45,19 @@ import { PathLevel } from './path-level/path-level.entity';
       host: 'localhost',
       port: 27017,
       database: 'LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank, SupportTicket, PathLevel],
+      entities: [
+        User,
+        Competition,
+        Challenge,
+        Language,
+        Game,
+        PasswordResetToken,
+        Rank,
+        SupportTicket,
+        PathLevel,
+        Badge,
+        UserBadge,
+      ],
       synchronize: true,
     }),
     AuthModule,
@@ -54,6 +69,7 @@ import { PathLevel } from './path-level/path-level.entity';
     RankModule,
     SupportModule,
     PathLevelModule,
+    BadgeModule,
   ],
   controllers: [AppController],
   providers: [

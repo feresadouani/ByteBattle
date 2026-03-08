@@ -434,6 +434,126 @@
     margin: 0;
 }
 
+/* ── Earned Badges (gamification) ──────────────────────────────── */
+.profile-earned-badges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.profile-earned-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(230, 0, 38, 0.18);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.profile-earned-badge:hover {
+    border-color: rgba(230, 0, 38, 0.45);
+    box-shadow: 0 0 20px rgba(230, 0, 38, 0.12);
+    transform: translateY(-1px);
+}
+
+.profile-earned-badge-img {
+    width: 54px;
+    height: 54px;
+    border-radius: 12px;
+    object-fit: contain;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 1px rgba(230, 0, 38, 0.06);
+    flex-shrink: 0;
+}
+
+.profile-earned-badge-img--placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.75);
+    text-shadow: 0 0 14px rgba(230, 0, 38, 0.35);
+}
+
+.profile-earned-badge-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-earned-badge-name {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 0.6px;
+    line-height: 1.1;
+}
+
+.profile-earned-badge-date {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.35);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+/* ── Badge Details Modal ───────────────────────────────────────── */
+.profile-badge-detail {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.profile-badge-detail-img {
+    width: 120px;
+    height: 120px;
+    border-radius: 16px;
+    object-fit: contain;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 1px rgba(230, 0, 38, 0.06), 0 0 24px rgba(230, 0, 38, 0.1);
+    flex-shrink: 0;
+}
+
+.profile-badge-detail-meta {
+    min-width: 0;
+}
+
+.profile-badge-detail-name {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+}
+
+.profile-badge-detail-desc {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.55);
+    line-height: 1.45;
+    margin-bottom: 10px;
+}
+
+.profile-badge-detail-earned {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+@media (max-width: 520px) {
+    .profile-badge-detail {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+}
+
 /* ── Form Fields ─────────────────────────────────────────────────── */
 .profile-field {
     margin-bottom: 18px;

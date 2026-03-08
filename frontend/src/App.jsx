@@ -25,6 +25,7 @@ const DashboardRanks = lazy(() => import('./pages/DashboardRanks'));
 const DashboardSupport = lazy(() => import('./pages/DashboardSupport'));
 const DashboardSupportTicket = lazy(() => import('./pages/DashboardSupportTicket'));
 const DashboardPathLevels = lazy(() => import('./pages/DashboardPathLevels'));
+const DashboardBadges = lazy(() => import('./pages/DashboardBadges'));
 
 const PageFallback = () => (
   <div className="d-flex justify-content-center align-items-center min-vh-100" role="status" aria-label="Loading">
@@ -62,6 +63,7 @@ function App() {
             <Route path="support" element={<DashboardSupport />} />
             <Route path="support/:id" element={<DashboardSupportTicket />} />
             <Route path="path-levels" element={<DashboardPathLevels />} />
+            <Route path="badges" element={<DashboardBadges />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
