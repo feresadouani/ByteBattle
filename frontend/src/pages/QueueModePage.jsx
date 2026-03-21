@@ -131,6 +131,7 @@ export default function QueueModePage() {
             });
 
             socket.on('game_created', (p) => {
+                const competitionId = p?.competitionId || p?.game?.competitionId || null;
                 const gameId = p?.game?._id || p?.game?.id || null;
                 const playerNames = Array.isArray(p?.game?.playerNames) ? p.game.playerNames : [];
                 const myNameFromUser = getDisplayNameFromUser(user) || myDisplayName;
@@ -150,7 +151,7 @@ export default function QueueModePage() {
                 setOfferModal(null);
                 leaveQueue();
                 // Show animation then navigate
-                triggerMatchAnimation(gameId, { name: oppName, avatarUrl: oppAvatarUrl });
+                triggerMatchAnimation(competitionId, { name: oppName, avatarUrl: oppAvatarUrl });
             });
         } catch (e) {
             console.warn('Socket init failed', e);
@@ -348,7 +349,7 @@ export default function QueueModePage() {
                 clientId,
                 queueSessionId: newSessionId,
                 user: {
-                    id: user?._id,
+                    id: user?.id || user?._id,
                     firstname: user?.firstname,
                     lastname: user?.lastname,
                     email: user?.email,
@@ -378,7 +379,14 @@ export default function QueueModePage() {
         acceptancesRef.current = {};
         stateRef.current = { inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: stateRef.current.user };
         try { bcRef.current?.postMessage({ type: 'leave', clientId }); } catch (e) { }
-        try { socketRef.current?.emit('leave_queue', { clientId }); } catch (e) { }
+        try {
+            socketRef.current?.emit('leave_queue', {
+                clientId,
+                queueSessionId,
+                language: languageFilter,
+                difficulty: difficultyFilter,
+            });
+        } catch (e) { }
     }
 
     // ── 1v1 animation then navigate ───────────────────────────────
@@ -405,7 +413,7 @@ export default function QueueModePage() {
         setTimeout(() => {
             setMatchAnim(null);
             if (gameId) {
-                // navigate(`/battle/${gameId}`); // uncomment when 1v1 page is ready
+                navigate(`/battle/${gameId}`);
             }
         }, 4500);
     }

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { MatchmakingService } from './matchmaking.service';
+import { CompetitionService } from '../competition/competition.service';
 
 @WebSocketGateway({
   namespace: '/match',
@@ -19,7 +20,23 @@ export class MatchmakingGateway {
   @WebSocketServer()
   server: Server;
 
-  constructor(private readonly mm: MatchmakingService) {}
+  constructor(
+    private readonly mm: MatchmakingService,
+    private readonly competitionService: CompetitionService,
+  ) {}
+
+  private isSocketConnected(socketId: string): boolean {
+    try {
+      const anyServer: any = this.server as any;
+      const socketsMap = anyServer?.sockets?.sockets;
+      if (socketsMap && typeof socketsMap.has === 'function') return socketsMap.has(socketId);
+      if (socketsMap && typeof socketsMap.get === 'function') return !!socketsMap.get(socketId);
+      // Fallback best-effort
+      return true;
+    } catch {
+      return true;
+    }
+  }
 
   handleConnection(client: Socket) {
     // client.handshake.query may contain user info
@@ -42,8 +59,21 @@ export class MatchmakingGateway {
       const settingsKey = `lang:${language}::diff:${difficulty}`;
       const clientInfo = { socketId: client.id, clientId, queueSessionId, user, joinedAt: Date.now() };
 
+      // If the client already left this session, ignore late join_queue (fixes join/leave race).
+      if (this.mm.isSessionCancelled(clientId, queueSessionId)) {
+        console.log('[MatchGateway] Ignoring late join_queue for cancelled session', clientId, queueSessionId);
+        return { status: 'ignored_cancelled' };
+      }
+
       // try to find match
-      const other = this.mm.findMatchAndPop(settingsKey, clientInfo);
+      let other = this.mm.findMatchAndPop(settingsKey, clientInfo);
+      let attempts = 0;
+      while (other && !this.isSocketConnected(other.socketId) && attempts < 5) {
+        // Discard stale/disconnected entries and keep searching.
+        this.mm.dequeueBySocket(settingsKey, other.socketId);
+        other = this.mm.findMatchAndPop(settingsKey, clientInfo);
+        attempts++;
+      }
       if (other) {
         // found a match, create an offer and notify both
         const offer = this.mm.createOffer(other, clientInfo, { language, difficulty });
@@ -78,9 +108,11 @@ export class MatchmakingGateway {
 
   @SubscribeMessage('leave_queue')
   onLeaveQueue(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    const { language, difficulty } = data || {};
+    const { language, difficulty, clientId, queueSessionId } = data || {};
     const settingsKey = `lang:${language}::diff:${difficulty}`;
+    this.mm.markSessionCancelled(clientId, queueSessionId);
     this.mm.dequeueBySocket(settingsKey, client.id);
+    this.mm.dequeueByClientId(clientId);
     return { status: 'left' };
   }
 
@@ -108,9 +140,33 @@ export class MatchmakingGateway {
         console.log('[MatchGateway] finalizing game for offer', offerId);
         const game = await this.mm.finalizeGame(offer);
         console.log('[MatchGateway] game saved:', game._id || game.id);
+
+        // Create an actual Competition automatically (same logic as Competition flow).
+        let competitionId: string | null = null;
+        try {
+          const hostId = String(offer.a.user?.id ?? offer.a.user?._id ?? '');
+          const opponentId = String(offer.b.user?.id ?? offer.b.user?._id ?? '');
+          const matchId = String((game as any)._id ?? (game as any).id ?? '');
+          if (hostId && opponentId && matchId) {
+            const competition = await this.competitionService.createQueuedCompetition({
+              hostId,
+              opponentId,
+              language: offer.settings?.language ?? 'ALL',
+              difficulty: offer.settings?.difficulty ?? 'ALL',
+              matchId,
+            });
+            competitionId = String((competition as any)._id);
+            console.log('[MatchGateway] queued competition created:', competitionId);
+          } else {
+            console.warn('[MatchGateway] missing user ids; skipping competition creation', { hostId, opponentId, matchId });
+          }
+        } catch (err) {
+          console.error('[MatchGateway] createQueuedCompetition error', err);
+        }
+
         // notify both
-        this.server.to(offer.a.socketId).emit('game_created', { game });
-        this.server.to(offer.b.socketId).emit('game_created', { game });
+        this.server.to(offer.a.socketId).emit('game_created', { game, competitionId });
+        this.server.to(offer.b.socketId).emit('game_created', { game, competitionId });
         console.log('[MatchGateway] game_created event sent to both sockets');
       } catch (err) {
         console.error('[MatchGateway] finalizeGame error', err, err.stack);

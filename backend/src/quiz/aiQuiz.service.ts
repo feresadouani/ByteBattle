@@ -1,12 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  HttpException,
+  HttpStatus,
+  InternalServerErrorException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { GoogleGenAI } from '@google/genai';
 import { ObjectId } from 'mongodb';
 import { Quiz, QuizQuestion } from './quiz.entity';
 import { QuizResult, QuizAnswer } from './quiz-result.entity';
+import { BADGE_KEYS, BadgeService } from '../badge/badge.service';
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
+const QUIZ_REUSE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
 
 @Injectable()
 export class AiQuizService {
@@ -19,11 +27,12 @@ export class AiQuizService {
     private quizRepository: Repository<Quiz>,
     @InjectRepository(QuizResult)
     private quizResultRepository: Repository<QuizResult>,
+    private readonly badgeService: BadgeService,
   ) {}
 
   async generateQuiz(language: string): Promise<Quiz> {
     if (!this.gemini) {
-      throw new Error('Gemini API key is not configured');
+      throw new ServiceUnavailableException('AI quiz generation is not configured');
     }
 
     try {
@@ -37,9 +46,89 @@ export class AiQuizService {
 
       return await this.quizRepository.save(quiz);
     } catch (err) {
+      // Handle Gemini quota/rate limits gracefully.
+      if (this.isGeminiRateLimitError(err)) {
+        const cached = await this.findReusableQuiz(language);
+        if (cached) {
+          return cached;
+        }
+
+        const retryAfterSeconds = this.extractRetryAfterSeconds(err);
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.TOO_MANY_REQUESTS,
+            message: retryAfterSeconds
+              ? `AI quiz generation is temporarily rate-limited. Please try again in ~${retryAfterSeconds}s.`
+              : 'AI quiz generation is temporarily rate-limited. Please try again shortly.',
+            retryAfterSeconds: retryAfterSeconds ?? undefined,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
       console.error('[AiQuizService] Error generating quiz:', err);
-      throw new Error(`Failed to generate quiz: ${(err as Error).message}`);
+      throw new InternalServerErrorException(
+        `Failed to generate quiz${(err as Error)?.message ? `: ${(err as Error).message}` : ''}`,
+      );
     }
+  }
+
+  private async findReusableQuiz(language: string): Promise<Quiz | null> {
+    try {
+      const recent = await this.quizRepository.find({
+        where: { language } as any,
+        order: { createdAt: 'DESC' } as any,
+        take: 1,
+      } as any);
+
+      const candidate = Array.isArray(recent) ? recent[0] : null;
+      if (!candidate) return null;
+      if (!candidate.createdAt) return null;
+      if (!Array.isArray(candidate.questions) || candidate.questions.length !== 30) return null;
+
+      const ageMs = Date.now() - new Date(candidate.createdAt).getTime();
+      if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= QUIZ_REUSE_WINDOW_MS) {
+        return candidate;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  private isGeminiRateLimitError(err: unknown): boolean {
+    const e = err as any;
+    if (e?.status === 429) return true;
+    if (e?.error?.code === 429) return true;
+    const msg = String(e?.message ?? '');
+    return msg.includes('RESOURCE_EXHAUSTED') || msg.includes('Quota exceeded') || msg.includes('code":429');
+  }
+
+  private extractRetryAfterSeconds(err: unknown): number | null {
+    const e = err as any;
+
+    const retryDelay = e?.error?.details?.find?.((d: any) => String(d?.['@type'] ?? '').includes('RetryInfo'))
+      ?.retryDelay;
+    if (typeof retryDelay === 'string') {
+      const m = retryDelay.match(/(\d+)(?:\.(\d+))?s/);
+      if (m) {
+        const secs = Number(`${m[1]}${m[2] ? `.${m[2]}` : ''}`);
+        return Number.isFinite(secs) ? Math.max(1, Math.ceil(secs)) : null;
+      }
+    }
+
+    const msg = String(e?.message ?? '');
+    const m1 = msg.match(/Please retry in\s*([\d.]+)s/i);
+    if (m1) {
+      const secs = Number(m1[1]);
+      return Number.isFinite(secs) ? Math.max(1, Math.ceil(secs)) : null;
+    }
+    const m2 = msg.match(/retryDelay"\s*:\s*"([\d.]+)s"/i);
+    if (m2) {
+      const secs = Number(m2[1]);
+      return Number.isFinite(secs) ? Math.max(1, Math.ceil(secs)) : null;
+    }
+    return null;
   }
 
   private async generateQuestionsWithGemini(language: string): Promise<QuizQuestion[]> {
@@ -75,29 +164,57 @@ IMPORTANT:
 - Make questions appropriate difficulty for someone learning ${language}
 `;
 
-    const response = await this.gemini!.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-    });
+    // One fast retry on 429 (some limits are short-lived). If it still fails, bubble up.
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await this.gemini!.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: prompt,
+        });
 
-    const text = response?.text?.trim();
-    if (!text) {
-      throw new Error('No response from Gemini API');
+        const text = response?.text?.trim();
+        if (!text) {
+          throw new Error('No response from Gemini API');
+        }
+
+        const parsed = this.parseJsonFromResponse<QuizQuestion[]>(text);
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          throw new Error('Invalid response format from Gemini API');
+        }
+
+        const normalized = parsed.slice(0, 30).map((q, index) => {
+          const rawOptions = Array.isArray(q.options) ? q.options.map(String) : [];
+          const options = [...rawOptions.slice(0, 4)];
+          while (options.length < 4) options.push('');
+          const correct = typeof q.correctAnswer === 'number' ? q.correctAnswer : 0;
+
+          return {
+            id: q.id || `q${index + 1}`,
+            question: String(q.question),
+            options,
+            correctAnswer: correct >= 0 && correct <= 3 ? correct : 0,
+            explanation: String(q.explanation || 'No explanation provided'),
+          };
+        });
+
+        if (normalized.length !== 30) {
+          throw new Error('Gemini returned an unexpected number of questions');
+        }
+
+        return normalized;
+      } catch (err) {
+        lastErr = err;
+        if (!this.isGeminiRateLimitError(err) || attempt === 1) {
+          throw err;
+        }
+        const retryAfterSeconds = this.extractRetryAfterSeconds(err);
+        const waitMs = retryAfterSeconds ? Math.min(retryAfterSeconds * 1000, 5000) : 1500;
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
     }
 
-    const questions = this.parseJsonFromResponse<QuizQuestion[]>(text);
-    if (!Array.isArray(questions) || questions.length === 0) {
-      throw new Error('Invalid response format from Gemini API');
-    }
-
-    // Ensure we have exactly 30 questions
-    return questions.slice(0, 30).map((q, index) => ({
-      id: q.id || `q${index + 1}`,
-      question: String(q.question),
-      options: Array.isArray(q.options) ? q.options.map(String) : ['', '', '', ''],
-      correctAnswer: typeof q.correctAnswer === 'number' ? q.correctAnswer : 0,
-      explanation: String(q.explanation || 'No explanation provided'),
-    }));
+    throw lastErr instanceof Error ? lastErr : new Error('Failed to generate questions');
   }
 
   private parseJsonFromResponse<T = unknown>(text: string): T {
@@ -162,6 +279,9 @@ IMPORTANT:
     answers: Array<{ questionId: string; selectedAnswer: number }>,
     timeSpent: number,
   ): Promise<QuizResult> {
+    const priorCount = await this.quizResultRepository.count({ where: { userId } as any } as any);
+    const isFirstQuiz = priorCount === 0;
+
     const quiz = await this.quizRepository.findOne({
       where: { _id: new ObjectId(quizId) },
     });
@@ -193,7 +313,21 @@ IMPORTANT:
     result.timeSpent = timeSpent;
     result.createdAt = new Date();
 
-    return await this.quizResultRepository.save(result);
+    const saved = await this.quizResultRepository.save(result);
+
+    if (isFirstQuiz) {
+      // Ensure definition exists so the profile can display name/image.
+      await this.badgeService.ensureBadgeDefinition({
+        key: BADGE_KEYS.FIRST_QUIZ_COMPLETED,
+        name: 'QuizBadge',
+        description: 'Completed your first AI quiz',
+        imagePath: '/public/Badges/QuizBadge.png',
+      });
+
+      await this.badgeService.awardBadgeToUser(userId, BADGE_KEYS.FIRST_QUIZ_COMPLETED);
+    }
+
+    return saved;
   }
 
   async getQuizResult(resultId: string): Promise<(QuizResult & { quiz: Quiz }) | null> {

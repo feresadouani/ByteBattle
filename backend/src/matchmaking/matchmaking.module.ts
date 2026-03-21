@@ -4,9 +4,10 @@ import { MatchmakingService } from './matchmaking.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Game } from './game.entity';
 import { MatchmakingController } from './matchmaking.controller';
+import { CompetitionModule } from '../competition/competition.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Game])],
+  imports: [TypeOrmModule.forFeature([Game]), CompetitionModule],
   controllers: [MatchmakingController],
   providers: [MatchmakingGateway, MatchmakingService],
   exports: [MatchmakingService],
