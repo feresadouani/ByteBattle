@@ -28,11 +28,26 @@ export default function QuizPage() {
             try {
                 const { data } = await axios.get(`${API}/quiz/${quizId}`, { withCredentials: true });
                 setQuiz(data);
-                const initialAnswers = {};
-                data.questions.forEach((q) => {
-                    initialAnswers[q.id] = null;
-                });
-                setAnswers(initialAnswers);
+                
+                // Load saved progress from localStorage
+                const savedProgress = localStorage.getItem(`quiz_progress_${quizId}`);
+                if (savedProgress) {
+                    const { answers: savedAnswers, currentIndex, timeLeft: savedTime, startTime } = JSON.parse(savedProgress);
+                    setAnswers(savedAnswers);
+                    setCurrentQuestionIndex(currentIndex);
+                    // Calculate remaining time based on when quiz started
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    const remaining = Math.max(0, (15 * 60) - elapsed);
+                    setTimeLeft(Math.min(savedTime, remaining));
+                    startTimeRef.current = startTime;
+                } else {
+                    const initialAnswers = {};
+                    data.questions.forEach((q) => {
+                        initialAnswers[q.id] = null;
+                    });
+                    setAnswers(initialAnswers);
+                    startTimeRef.current = Date.now();
+                }
             } catch (err) {
                 setError(err.response?.data?.message || 'Failed to load quiz');
                 console.error(err);
@@ -59,6 +74,18 @@ export default function QuizPage() {
 
         return () => clearInterval(timer);
     }, [quiz, submitting]);
+
+    // Save progress to localStorage whenever state changes
+    useEffect(() => {
+        if (quiz && !submitting) {
+            localStorage.setItem(`quiz_progress_${quizId}`, JSON.stringify({
+                answers,
+                currentIndex: currentQuestionIndex,
+                timeLeft,
+                startTime: startTimeRef.current,
+            }));
+        }
+    }, [answers, currentQuestionIndex, timeLeft, quiz, quizId, submitting]);
 
     const handleAnswerSelect = (optionIndex) => {
         const currentQuestion = quiz.questions[currentQuestionIndex];
@@ -102,6 +129,8 @@ export default function QuizPage() {
             );
 
             navigate(`/quiz/results/${data._id}`);
+            // Clear saved progress after successful submission
+            localStorage.removeItem(`quiz_progress_${quizId}`);
         } catch (err) {
             setError(err.response?.data?.message || 'Failed to submit quiz');
             console.error(err);
