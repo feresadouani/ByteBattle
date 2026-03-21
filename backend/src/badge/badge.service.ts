@@ -7,6 +7,7 @@ import { UserBadge } from './user-badge.entity';
 export const BADGE_KEYS = {
   TWO_FACTOR_ENABLED: 'two_factor_enabled',
   FIRST_QUIZ_COMPLETED: 'first_quiz_completed',
+  FIRST_COMPETITION_WIN: 'first_competition_win',
 } as const;
 
 @Injectable()

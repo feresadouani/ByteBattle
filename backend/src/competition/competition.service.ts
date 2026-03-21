@@ -9,6 +9,7 @@ import { AiService } from '../ai/ai.service';
 
 import { User } from '../user/User.entity';
 import { Game } from '../matchmaking/game.entity';
+import { BadgeService, BADGE_KEYS } from '../badge/badge.service';
 
 @Injectable()
 export class CompetitionService {
@@ -20,7 +21,21 @@ export class CompetitionService {
         @InjectRepository(Game)
         private gameRepository: Repository<Game>,
         private aiService: AiService,
+        private badgeService: BadgeService,
     ) { }
+
+    private async awardFirstCompetitionWinBadge(winnerId: string | undefined | null): Promise<void> {
+        if (!winnerId) return;
+
+        await this.badgeService.ensureBadgeDefinition({
+            key: BADGE_KEYS.FIRST_COMPETITION_WIN,
+            name: '1st Competition Win',
+            description: 'Won your first competition',
+            imagePath: '/public/Badges/1stcompwin.png',
+        });
+
+        await this.badgeService.awardBadgeToUser(winnerId, BADGE_KEYS.FIRST_COMPETITION_WIN);
+    }
 
     private normalizeDifficulty(input: string | undefined | null): Difficulty {
         const v = String(input || '').toUpperCase();
@@ -238,6 +253,7 @@ export class CompetitionService {
             competition.endedAt = new Date();
             if (competition.winnerId) {
                 await this.awardXP(competition.winnerId, 100);
+                await this.awardFirstCompetitionWinBadge(competition.winnerId);
             }
 
             // If this competition originated from the queue, also store the result in the matchmaking matches collection.
@@ -407,6 +423,7 @@ export class CompetitionService {
         // Award XP to the winner
         if (otherParticipantId) {
             await this.awardXP(otherParticipantId, 100);
+            await this.awardFirstCompetitionWinBadge(otherParticipantId);
         }
 
         if (competition.matchId) {
@@ -509,6 +526,10 @@ export class CompetitionService {
 
         competition.status = CompetitionStatus.FINISHED;
         competition.endedAt = new Date();
+
+        if (competition.winnerId) {
+            await this.awardFirstCompetitionWinBadge(competition.winnerId);
+        }
 
         return this.competitionRepository.save(competition);
     }
