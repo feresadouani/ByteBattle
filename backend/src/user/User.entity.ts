@@ -10,6 +10,8 @@ export interface UserRank {
     languageName: string;
     rankId: string;
     rankName: string;
+    rank_order: number;
+    rank_points?: number;
 }
 
 @Entity()

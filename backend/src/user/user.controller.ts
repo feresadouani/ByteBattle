@@ -65,8 +65,9 @@ export class UserController {
         @Param('id') userId: string,
         @Body('languageId') languageId: string,
         @Body('rankId') rankId: string,
+        @Body('rank_points') rankPoints?: number,
     ) {
-        return this.userService.addRankToUser(userId, languageId, rankId);
+        return this.userService.addRankToUser(userId, languageId, rankId, rankPoints);
     }
 
     /**

@@ -167,7 +167,7 @@ export class UserService {
    * Add or update a rank for a user in a specific language
    * Automatically fetches language and rank data from collections
    */
-  async addRankToUser(userId: string, languageId: string, rankId: string): Promise<User> {
+  async addRankToUser(userId: string, languageId: string, rankId: string, rankPoints?: number): Promise<User> {
     if (!ObjectId.isValid(userId)) {
       throw new BadRequestException('Invalid user ID');
     }
@@ -211,6 +211,8 @@ export class UserService {
       languageName: language.displayName || language.name,
       rankId,
       rankName: rank.name_rank,
+      rank_order: rank.rank_order || 0,
+      rank_points: rankPoints !== undefined ? rankPoints : undefined,
     };
 
     user.ranks.push(userRank);
