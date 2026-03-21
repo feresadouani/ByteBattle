@@ -7,6 +7,7 @@ type QueueKey = string;
 type ClientInfo = {
   socketId: string;
   clientId?: string;
+  queueSessionId?: string;
   user?: any;
   joinedAt: number;
 };
@@ -24,6 +25,9 @@ type Offer = {
 export class MatchmakingService {
   private queues: Map<QueueKey, ClientInfo[]> = new Map();
   private offers: Map<string, Offer> = new Map();
+  // Prevent join/leave race: if a session was cancelled, ignore late join_queue for it.
+  private cancelledSessions: Map<string, number> = new Map();
+  private readonly CANCEL_TTL_MS = 60_000;
 
   constructor(@InjectRepository(Game) private readonly gameRepo: Repository<Game>) { }
 
@@ -35,6 +39,31 @@ export class MatchmakingService {
     const q = this.getQueue(key);
     q.push(client);
     this.queues.set(key, q);
+  }
+
+  private cancelKey(clientId?: string, queueSessionId?: string) {
+    if (!clientId || !queueSessionId) return null;
+    return `${clientId}:${queueSessionId}`;
+  }
+
+  private pruneCancelledSessions(now = Date.now()) {
+    for (const [k, t] of this.cancelledSessions.entries()) {
+      if (now - t > this.CANCEL_TTL_MS) this.cancelledSessions.delete(k);
+    }
+  }
+
+  markSessionCancelled(clientId?: string, queueSessionId?: string) {
+    this.pruneCancelledSessions();
+    const k = this.cancelKey(clientId, queueSessionId);
+    if (!k) return;
+    this.cancelledSessions.set(k, Date.now());
+  }
+
+  isSessionCancelled(clientId?: string, queueSessionId?: string): boolean {
+    this.pruneCancelledSessions();
+    const k = this.cancelKey(clientId, queueSessionId);
+    if (!k) return false;
+    return this.cancelledSessions.has(k);
   }
 
   /** Parse a settingsKey back into { language, difficulty } */
@@ -56,6 +85,13 @@ export class MatchmakingService {
     // Remove from all queues, not just the given key, to handle stale entries
     for (const [k, q] of this.queues.entries()) {
       this.queues.set(k, q.filter((c) => c.socketId !== socketId));
+    }
+  }
+
+  dequeueByClientId(clientId?: string) {
+    if (!clientId) return;
+    for (const [k, q] of this.queues.entries()) {
+      this.queues.set(k, q.filter((c) => c.clientId !== clientId));
     }
   }
 
