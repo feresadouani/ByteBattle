@@ -77,6 +77,15 @@ export default function ProfilePage() {
   const [backupError, setBackupError] = useState(null);
   const [backupSuccess, setBackupSuccess] = useState(null);
 
+  // ── Badges (gamification) ──
+  const [earnedBadges, setEarnedBadges] = useState([]);
+  const [badgesLoading, setBadgesLoading] = useState(false);
+  const [badgesError, setBadgesError] = useState(null);
+
+  // ── Badge details popup ──
+  const [badgeOpen, setBadgeOpen] = useState(false);
+  const [selectedBadge, setSelectedBadge] = useState(null);
+
   const displayName = `${user?.firstname || ''} ${user?.lastname || ''}`.trim() || 'Player';
   const mainRank = Array.isArray(user?.ranks) && user.ranks.length > 0 ? user.ranks[0] : null;
   const level = user?.level || 1;
@@ -104,6 +113,36 @@ export default function ProfilePage() {
       setTwoFaEmail(user.twoFactorEmail || user.email || '');
     }
   }, [user]);
+
+  const fetchBadges = async () => {
+    if (!user?._id) return;
+    setBadgesError(null);
+    setBadgesLoading(true);
+    try {
+      const { data } = await axios.get(`${API}/badges/me`, { withCredentials: true });
+      setEarnedBadges(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setBadgesError(err.response?.data?.message || 'Error loading badges.');
+      setEarnedBadges([]);
+    } finally {
+      setBadgesLoading(false);
+    }
+  };
+
+  const openBadgePopup = (badge) => {
+    setSelectedBadge(badge || null);
+    setBadgeOpen(true);
+  };
+
+  const closeBadgePopup = () => {
+    setBadgeOpen(false);
+    setSelectedBadge(null);
+  };
+
+  useEffect(() => {
+    fetchBadges();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?._id]);
 
   const openTwoFaPopup = () => {
     setTwoFaError(null);
@@ -163,6 +202,7 @@ export default function ProfilePage() {
         { withCredentials: true },
       );
       await refetch();
+      await fetchBadges();
       setTwoFaSuccess('2FA enabled successfully.');
       setTimeout(() => closeTwoFaPopup(), 800);
     } catch (err) {
@@ -223,6 +263,7 @@ export default function ProfilePage() {
     try {
       await axios.post(`${API}/auth/2fa/disable/confirm`, { code: normalized }, { withCredentials: true });
       await refetch();
+      await fetchBadges();
       setTwoFaCardMessage('2FA disabled successfully.');
       setTimeout(() => closeTwoFaDisablePopup(), 800);
     } catch (err) {
@@ -496,6 +537,64 @@ export default function ProfilePage() {
             ))}
           </div>
         )}
+
+        {/* ── Earned badges (gamification) ───────────────────────── */}
+        <div className="profile-card">
+          <div className="profile-card-header">
+            <div className="profile-card-icon">🏅</div>
+            <h3 className="profile-card-title">Badges</h3>
+          </div>
+
+          {badgesError && (
+            <div className="profile-alert profile-alert--error" style={{ marginBottom: 12 }}>
+              ⚠️ {badgesError}
+            </div>
+          )}
+
+          {badgesLoading ? (
+            <div className="profile-hint">Loading badges…</div>
+          ) : earnedBadges.length === 0 ? (
+            <div className="profile-hint">No badges at the moment.</div>
+          ) : (
+            <div className="profile-earned-badges">
+              {earnedBadges.map((b) => (
+                <div
+                  key={`${b.key}-${String(b.earnedAt)}`}
+                  className="profile-earned-badge"
+                  title={`${b.name}${b.description ? ` — ${b.description}` : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openBadgePopup(b)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openBadgePopup(b);
+                    }
+                  }}
+                >
+                  {b.imagePath ? (
+                    <img
+                      className="profile-earned-badge-img"
+                      src={`${API}${b.imagePath}`}
+                      alt={b.name}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="profile-earned-badge-img profile-earned-badge-img--placeholder">
+                      {String(b.name || b.key || '?').slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="profile-earned-badge-meta">
+                    <span className="profile-earned-badge-name">{b.name}</span>
+                    <span className="profile-earned-badge-date">
+                      Earned {new Date(b.earnedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* ── Personal Information card ────────────────────────────── */}
         <div className="profile-card">
@@ -1004,6 +1103,44 @@ export default function ProfilePage() {
                 </button>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Badge details popup ─────────────────────────────────── */}
+      {badgeOpen && selectedBadge && (
+        <div className="profile-modal-overlay" onMouseDown={closeBadgePopup}>
+          <div className="profile-modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="profile-modal-header">
+              <h3 className="profile-modal-title">Badge Details</h3>
+              <button type="button" className="profile-modal-close" onClick={closeBadgePopup} aria-label="Close">
+                ✕
+              </button>
+            </div>
+
+            <div className="profile-badge-detail">
+              {selectedBadge.imagePath ? (
+                <img
+                  className="profile-badge-detail-img"
+                  src={`${API}${selectedBadge.imagePath}`}
+                  alt={selectedBadge.name}
+                />
+              ) : (
+                <div className="profile-badge-detail-img profile-earned-badge-img--placeholder">
+                  {String(selectedBadge.name || selectedBadge.key || '?').slice(0, 1).toUpperCase()}
+                </div>
+              )}
+
+              <div className="profile-badge-detail-meta">
+                <div className="profile-badge-detail-name">{selectedBadge.name}</div>
+                {selectedBadge.description ? (
+                  <div className="profile-badge-detail-desc">{selectedBadge.description}</div>
+                ) : null}
+                <div className="profile-badge-detail-earned">
+                  Earned: <strong>{new Date(selectedBadge.earnedAt).toLocaleString()}</strong>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
