@@ -22,7 +22,7 @@ export default function QuizSetupPage() {
                 const languageArray = Array.isArray(data) ? data : [];
                 setLanguages(languageArray);
                 if (languageArray.length > 0) {
-                    setSelectedLanguage(languageArray[0]._id);
+                    setSelectedLanguage(languageArray[0].name);
                 }
             } catch (err) {
                 setError('Failed to load languages');
@@ -82,7 +82,7 @@ export default function QuizSetupPage() {
                                     >
                                         <option value="">-- Choose a language --</option>
                                         {languages.map((lang) => (
-                                            <option key={lang._id} value={lang._id}>
+                                            <option key={lang._id} value={lang.name}>
                                                 {lang.name}
                                             </option>
                                         ))}
