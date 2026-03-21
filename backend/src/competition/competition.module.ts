@@ -6,6 +6,7 @@ import { Competition } from './competition.entity';
 import { AiService } from '../ai/ai.service';
 import { User } from '../user/User.entity';
 import { JwtModule } from '@nestjs/jwt';
+import { Game } from '../matchmaking/game.entity';
 
 @Module({
     imports: [
@@ -13,7 +14,7 @@ import { JwtModule } from '@nestjs/jwt';
             secret: process.env.JWT_SECRET || 'default-secret-change-in-production',
             signOptions: { expiresIn: '1d' },
         }),
-        TypeOrmModule.forFeature([Competition, User])],
+        TypeOrmModule.forFeature([Competition, User, Game])],
 
 
     controllers: [CompetitionController],

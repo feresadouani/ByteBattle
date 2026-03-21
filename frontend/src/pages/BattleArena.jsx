@@ -16,6 +16,7 @@ export default function BattleArena() {
     const { id } = useParams();
     const navigate = useNavigate();
     const { user } = useAuth();
+    const myUserId = String(user?._id || user?.id || '');
     const [competition, setCompetition] = useState(null);
     const [solution, setSolution] = useState('');
     const [message, setMessage] = useState('');
@@ -146,18 +147,18 @@ export default function BattleArena() {
     };
 
     const getMyScore = () => {
-        const myScore = competition?.scores?.find(s => s.userId === user?.id);
+        const myScore = competition?.scores?.find(s => String(s.userId) === myUserId);
         return myScore?.score ?? 0;
     };
 
     const getMyFeedback = () => {
-        const myScore = competition?.scores?.find(s => s.userId === user?.id);
+        const myScore = competition?.scores?.find(s => String(s.userId) === myUserId);
         return myScore?.feedback || null;
     };
 
     const getOpponentScore = () => {
-        const opponentId = competition?.participants?.find(p => p !== user?.id);
-        const opponentScore = competition?.scores?.find(s => s.userId === opponentId);
+        const opponentId = competition?.participants?.find(p => String(p) !== myUserId);
+        const opponentScore = competition?.scores?.find(s => String(s.userId) === String(opponentId));
         return opponentScore?.score || 0;
     };
 
@@ -189,7 +190,7 @@ export default function BattleArena() {
         );
     }
 
-    const isHost = competition.hostId === user?.id;
+    const isHost = String(competition.hostId) === myUserId;
     const isFinished = competition.status === 'FINISHED';
 
     return (
@@ -218,7 +219,7 @@ export default function BattleArena() {
                                     <div className="col-md-3 text-right">
                                         {isFinished ? (
                                             <span className="badge badge-success battle-status-badge" style={{ fontSize: '16px' }} role="status">
-                                                {competition.winnerId === user?.id ? 'You won!' : 'You lost'}
+                                                {String(competition.winnerId) === myUserId ? 'You won!' : 'You lost'}
                                             </span>
                                         ) : (
                                             <span className="badge badge-warning battle-status-badge" style={{ fontSize: '16px' }} role="status">
@@ -295,13 +296,13 @@ export default function BattleArena() {
                                             {competition.aiVerdict.split('<@').map((part, i) => {
                                                 if (i === 0) return <Fragment key={i}>{part}</Fragment>;
                                                 const [userId, ...rest] = part.split('>');
-                                                return <Fragment key={i}><span className="badge badge-info">{userId === user._id ? 'YOU' : 'Opponent'}</span>{rest.join('>')}</Fragment>;
+                                                return <Fragment key={i}><span className="badge badge-info">{String(userId) === myUserId ? 'YOU' : 'Opponent'}</span>{rest.join('>')}</Fragment>;
                                             })}
                                         </p>
                                         <hr style={{ borderColor: '#4a4a6e' }} />
                                         <div className="d-flex align-items-center">
                                             <div className="badge badge-success p-2 mr-3">Winning Strategy ID: {competition.winnerId?.slice(-6).toUpperCase()}</div>
-                                            {competition.winnerId === user._id && <div className="text-warning font-weight-bold">💎 +100 XP Gained!</div>}
+                                            {String(competition.winnerId) === myUserId && <div className="text-warning font-weight-bold">💎 +100 XP Gained!</div>}
                                         </div>
                                     </div>
                                 )}

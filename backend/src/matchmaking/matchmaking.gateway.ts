@@ -7,6 +7,7 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { MatchmakingService } from './matchmaking.service';
+import { CompetitionService } from '../competition/competition.service';
 
 @WebSocketGateway({
   namespace: '/match',
@@ -19,7 +20,10 @@ export class MatchmakingGateway {
   @WebSocketServer()
   server: Server;
 
-  constructor(private readonly mm: MatchmakingService) {}
+  constructor(
+    private readonly mm: MatchmakingService,
+    private readonly competitionService: CompetitionService,
+  ) {}
 
   handleConnection(client: Socket) {
     // client.handshake.query may contain user info
@@ -108,9 +112,33 @@ export class MatchmakingGateway {
         console.log('[MatchGateway] finalizing game for offer', offerId);
         const game = await this.mm.finalizeGame(offer);
         console.log('[MatchGateway] game saved:', game._id || game.id);
+
+        // Create an actual Competition automatically (same logic as Competition flow).
+        let competitionId: string | null = null;
+        try {
+          const hostId = String(offer.a.user?.id ?? offer.a.user?._id ?? '');
+          const opponentId = String(offer.b.user?.id ?? offer.b.user?._id ?? '');
+          const matchId = String((game as any)._id ?? (game as any).id ?? '');
+          if (hostId && opponentId && matchId) {
+            const competition = await this.competitionService.createQueuedCompetition({
+              hostId,
+              opponentId,
+              language: offer.settings?.language ?? 'ALL',
+              difficulty: offer.settings?.difficulty ?? 'ALL',
+              matchId,
+            });
+            competitionId = String((competition as any)._id);
+            console.log('[MatchGateway] queued competition created:', competitionId);
+          } else {
+            console.warn('[MatchGateway] missing user ids; skipping competition creation', { hostId, opponentId, matchId });
+          }
+        } catch (err) {
+          console.error('[MatchGateway] createQueuedCompetition error', err);
+        }
+
         // notify both
-        this.server.to(offer.a.socketId).emit('game_created', { game });
-        this.server.to(offer.b.socketId).emit('game_created', { game });
+        this.server.to(offer.a.socketId).emit('game_created', { game, competitionId });
+        this.server.to(offer.b.socketId).emit('game_created', { game, competitionId });
         console.log('[MatchGateway] game_created event sent to both sockets');
       } catch (err) {
         console.error('[MatchGateway] finalizeGame error', err, err.stack);

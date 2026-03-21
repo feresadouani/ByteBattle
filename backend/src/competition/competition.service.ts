@@ -1,13 +1,14 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Competition, CompetitionStatus, PlayerScore } from './competition.entity';
+import { Competition, CompetitionStatus, Difficulty, PlayerScore } from './competition.entity';
 import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
 
 import { AiService } from '../ai/ai.service';
 
 import { User } from '../user/User.entity';
+import { Game } from '../matchmaking/game.entity';
 
 @Injectable()
 export class CompetitionService {
@@ -16,8 +17,24 @@ export class CompetitionService {
         private competitionRepository: Repository<Competition>,
         @InjectRepository(User)
         private userRepository: Repository<User>,
+        @InjectRepository(Game)
+        private gameRepository: Repository<Game>,
         private aiService: AiService,
     ) { }
+
+    private normalizeDifficulty(input: string | undefined | null): Difficulty {
+        const v = String(input || '').toUpperCase();
+        if (v === 'EASY') return Difficulty.EASY;
+        if (v === 'HARD') return Difficulty.HARD;
+        if (v === 'ALL' || !v) return Difficulty.MEDIUM;
+        return Difficulty.MEDIUM;
+    }
+
+    private normalizeLanguage(input: string | undefined | null): string {
+        const v = String(input || '').trim();
+        if (!v || v.toUpperCase() === 'ALL') return 'javascript';
+        return v;
+    }
 
 
 
@@ -222,6 +239,30 @@ export class CompetitionService {
             if (competition.winnerId) {
                 await this.awardXP(competition.winnerId, 100);
             }
+
+            // If this competition originated from the queue, also store the result in the matchmaking matches collection.
+            if (competition.matchId) {
+                try {
+                    const matchObjectId = ObjectId.isValid(competition.matchId)
+                        ? new ObjectId(competition.matchId)
+                        : null;
+                    if (matchObjectId) {
+                        const match = await this.gameRepository.findOne({ where: { _id: matchObjectId } as any } as any);
+                        if (match) {
+                            match.result = {
+                                competitionId: String(competition._id),
+                                winnerId: competition.winnerId ?? null,
+                                aiVerdict: competition.aiVerdict ?? null,
+                                scores: competition.scores ?? [],
+                                endedAt: competition.endedAt,
+                            };
+                            await this.gameRepository.save(match as any);
+                        }
+                    }
+                } catch (e) {
+                    // Non-fatal: competition result is still persisted.
+                }
+            }
         }
 
         return this.competitionRepository.save(competition);
@@ -367,6 +408,72 @@ export class CompetitionService {
         if (otherParticipantId) {
             await this.awardXP(otherParticipantId, 100);
         }
+
+        if (competition.matchId) {
+            try {
+                const matchObjectId = ObjectId.isValid(competition.matchId) ? new ObjectId(competition.matchId) : null;
+                if (matchObjectId) {
+                    const match = await this.gameRepository.findOne({ where: { _id: matchObjectId } as any } as any);
+                    if (match) {
+                        match.result = {
+                            competitionId: String(competition._id),
+                            winnerId: competition.winnerId ?? null,
+                            aiVerdict: competition.aiVerdict ?? null,
+                            scores: competition.scores ?? [],
+                            endedAt: competition.endedAt,
+                            forfeitBy: userId,
+                        };
+                        await this.gameRepository.save(match as any);
+                    }
+                }
+            } catch {
+                // Non-fatal
+            }
+        }
+
+        return this.competitionRepository.save(competition);
+    }
+
+    /**
+     * Create and immediately start a competition from the queue flow.
+     * Generates a fresh AI problem (or fallback) based on language/difficulty.
+     */
+    async createQueuedCompetition(params: {
+        hostId: string;
+        opponentId: string;
+        language: string;
+        difficulty: string;
+        matchId: string;
+        timeLimitMinutes?: number;
+    }): Promise<Competition> {
+        const joinCode = await this.generateUniqueCode();
+        const difficulty = this.normalizeDifficulty(params.difficulty);
+        const language = this.normalizeLanguage(params.language);
+
+        const generated = await this.aiService.generateProblem(language, difficulty);
+
+        const competition = new Competition();
+        competition.joinCode = joinCode;
+        competition.name = 'Queue Match';
+        competition.hostId = params.hostId;
+        competition.participants = [params.hostId, params.opponentId];
+        competition.maxParticipants = 2;
+        competition.participantReady = {
+            [params.hostId]: true,
+            [params.opponentId]: true,
+        };
+        competition.status = CompetitionStatus.IN_PROGRESS;
+        competition.difficulty = difficulty;
+        competition.timeLimit = params.timeLimitMinutes ?? 15;
+        competition.problemStatement = generated.problemStatement;
+        competition.testCases = generated.testCases || [];
+        competition.language = language;
+        competition.aim = generated.name;
+        competition.starterCode = undefined;
+        competition.scores = [];
+        competition.createdAt = new Date();
+        competition.startedAt = new Date();
+        competition.matchId = params.matchId;
 
         return this.competitionRepository.save(competition);
     }
