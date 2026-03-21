@@ -535,14 +535,40 @@ export class CompetitionService {
     }
 
     /**
-     * Get user's competitions
+     * Get user's competitions with opponent details
      */
-    async getMyCompetitions(userId: string): Promise<Competition[]> {
-        return this.competitionRepository.find({
+    async getMyCompetitions(userId: string): Promise<(Competition & { opponents: Array<{ userId: string; firstname: string; lastname: string; profilePicture?: string }> })[]> {
+        const competitions = await this.competitionRepository.find({
             where: {
                 participants: { $in: [userId] } as any,
             },
         });
+
+        // Fetch opponent details for each competition
+        const competitionsWithOpponents = await Promise.all(
+            competitions.map(async (competition) => {
+                const opponentIds = competition.participants.filter((id) => id !== userId);
+                const opponents = await Promise.all(
+                    opponentIds.map(async (opponentId) => {
+                        const user = await this.userRepository.findOne({
+                            where: { _id: new ObjectId(opponentId) },
+                        });
+                        return {
+                            userId: opponentId,
+                            firstname: user?.firstname || 'Unknown',
+                            lastname: user?.lastname || '',
+                            profilePicture: user?.profilePicture,
+                        };
+                    }),
+                );
+                return {
+                    ...competition,
+                    opponents,
+                };
+            }),
+        );
+
+        return competitionsWithOpponents;
     }
 
     /**

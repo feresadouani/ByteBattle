@@ -229,6 +229,10 @@ export default function Header() {
                         <i className="fas fa-user-circle icon" />
                         My Profile
                       </Link>
+                      <Link className="dropdown-item" to="/history">
+                        <i className="fas fa-history icon" />
+                        My History
+                      </Link>
                       {user.role === "ADMIN" && (
                         <Link className="dropdown-item" to="/dashboard">
                           <i className="fas fa-tachometer-alt icon" />

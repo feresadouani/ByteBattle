@@ -349,11 +349,26 @@ IMPORTANT:
     };
   }
 
-  async getUserQuizzes(userId: string): Promise<QuizResult[]> {
-    return await this.quizResultRepository.find({
+  async getUserQuizzes(userId: string): Promise<(QuizResult & { quiz: Quiz })[]> {
+    const results = await this.quizResultRepository.find({
       where: { userId },
       order: { createdAt: 'DESC' },
       take: 20,
     });
+
+    // Fetch quiz data for each result to include language
+    const resultsWithQuiz = await Promise.all(
+      results.map(async (result) => {
+        const quiz = await this.quizRepository.findOne({
+          where: { _id: new ObjectId(result.quizId) },
+        });
+        return {
+          ...result,
+          quiz: quiz || ({ language: 'N/A' } as Quiz),
+        };
+      }),
+    );
+
+    return resultsWithQuiz;
   }
 }
