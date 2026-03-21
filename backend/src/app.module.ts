@@ -27,6 +27,9 @@ import { PathLevel } from './path-level/path-level.entity';
 import { BadgeModule } from './badge/badge.module';
 import { Badge } from './badge/badge.entity';
 import { UserBadge } from './badge/user-badge.entity';
+import { QuizModule } from './quiz/quiz.module';
+import { Quiz } from './quiz/quiz.entity';
+import { QuizResult } from './quiz/quiz-result.entity';
 
 @Module({
   imports: [
@@ -57,6 +60,8 @@ import { UserBadge } from './badge/user-badge.entity';
         PathLevel,
         Badge,
         UserBadge,
+        Quiz,
+        QuizResult,
       ],
       synchronize: true,
     }),
@@ -70,6 +75,7 @@ import { UserBadge } from './badge/user-badge.entity';
     SupportModule,
     PathLevelModule,
     BadgeModule,
+    QuizModule,
   ],
   controllers: [AppController],
   providers: [

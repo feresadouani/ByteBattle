@@ -108,6 +108,10 @@ export default function Header() {
                       <Link className="dropdown-item" to="/mode/queue">
                         Queue
                       </Link>
+                      <div className="dropdown-divider" />
+                      <Link className="dropdown-item" to="/quiz">
+                        Quiz
+                      </Link>
                     </div>
                   </li>
                   <li className="nav-item">

@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import Header from '../components/Header';
+import Footer from '../components/Footer';
+import { API_BASE_URL } from '../config/api';
+import './Quiz.css';
+
+const API = API_BASE_URL;
+
+export default function QuizSetupPage() {
+    const navigate = useNavigate();
+    const [languages, setLanguages] = useState([]);
+    const [selectedLanguage, setSelectedLanguage] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
+
+    useEffect(() => {
+        const fetchLanguages = async () => {
+            try {
+                const { data } = await axios.get(`${API}/languages/active`, { withCredentials: true });
+                const languageArray = Array.isArray(data) ? data : [];
+                setLanguages(languageArray);
+                if (languageArray.length > 0) {
+                    setSelectedLanguage(languageArray[0]._id);
+                }
+            } catch (err) {
+                setError('Failed to load languages');
+                console.error(err);
+            }
+        };
+        fetchLanguages();
+    }, []);
+
+    const handleStartQuiz = async () => {
+        if (!selectedLanguage) {
+            setError('Please select a language');
+            return;
+        }
+
+        setLoading(true);
+        setError(null);
+
+        try {
+            const { data } = await axios.post(
+                `${API}/quiz/generate`,
+                { language: selectedLanguage },
+                { withCredentials: true }
+            );
+            navigate(`/quiz/${data._id}`);
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to generate quiz');
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="quiz-page">
+            <Header />
+            <main className="quiz-main">
+                <div className="container">
+                    <div className="quiz-setup-container">
+                        <div className="quiz-setup-card">
+                            <h1 className="quiz-setup-title">AI-Powered Quiz</h1>
+                            <p className="quiz-setup-subtitle">
+                                Test your knowledge with 30 AI-generated questions
+                            </p>
+
+                            <div className="quiz-setup-form">
+                                <div className="form-group">
+                                    <label htmlFor="language-select" className="form-label">
+                                        Select Programming Language
+                                    </label>
+                                    <select
+                                        id="language-select"
+                                        className="form-control"
+                                        value={selectedLanguage}
+                                        onChange={(e) => setSelectedLanguage(e.target.value)}
+                                        disabled={loading}
+                                    >
+                                        <option value="">-- Choose a language --</option>
+                                        {languages.map((lang) => (
+                                            <option key={lang._id} value={lang._id}>
+                                                {lang.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {error && (
+                                    <div className="alert alert-danger" role="alert">
+                                        {error}
+                                    </div>
+                                )}
+
+                                <div className="quiz-info-box">
+                                    <h3 className="info-title">Quiz Details</h3>
+                                    <ul className="info-list">
+                                        <li>📝 <strong>30 Questions</strong> - Multiple choice format</li>
+                                        <li>⏱️ <strong>15 Minutes</strong> - Time limit for completion</li>
+                                        <li>🤖 <strong>AI-Generated</strong> - Powered by Google Gemini</li>
+                                        <li>📊 <strong>Instant Results</strong> - See your score immediately</li>
+                                    </ul>
+                                </div>
+
+                                <button
+                                    className="btn-start-quiz"
+                                    onClick={handleStartQuiz}
+                                    disabled={loading || !selectedLanguage}
+                                >
+                                    {loading ? 'Generating Questions...' : 'Start Quiz'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+            <Footer />
+        </div>
+    );
+}
