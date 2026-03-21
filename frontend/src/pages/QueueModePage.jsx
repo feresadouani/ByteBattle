@@ -379,7 +379,14 @@ export default function QueueModePage() {
         acceptancesRef.current = {};
         stateRef.current = { inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: stateRef.current.user };
         try { bcRef.current?.postMessage({ type: 'leave', clientId }); } catch (e) { }
-        try { socketRef.current?.emit('leave_queue', { clientId }); } catch (e) { }
+        try {
+            socketRef.current?.emit('leave_queue', {
+                clientId,
+                queueSessionId,
+                language: languageFilter,
+                difficulty: difficultyFilter,
+            });
+        } catch (e) { }
     }
 
     // ── 1v1 animation then navigate ───────────────────────────────

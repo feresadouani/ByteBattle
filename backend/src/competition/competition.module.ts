@@ -8,6 +8,7 @@ import { User } from '../user/User.entity';
 import { JwtModule } from '@nestjs/jwt';
 import { Game } from '../matchmaking/game.entity';
 import { BadgeModule } from '../badge/badge.module';
+import { CompetitionGateway } from './competition.gateway';
 
 @Module({
     imports: [
@@ -21,7 +22,7 @@ import { BadgeModule } from '../badge/badge.module';
 
 
     controllers: [CompetitionController],
-    providers: [CompetitionService, AiService],
+    providers: [CompetitionService, AiService, CompetitionGateway],
     exports: [CompetitionService],
 
 })

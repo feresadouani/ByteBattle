@@ -1,8 +1,10 @@
-import { useState, useEffect, Fragment } from 'react';
+import { useState, useEffect, Fragment, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Editor } from '@monaco-editor/react';
 import { useAuth } from '../context/AuthContext';
+
+import { io } from 'socket.io-client';
 
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -25,9 +27,76 @@ export default function BattleArena() {
     const [hint, setHint] = useState('');
     const [hintLoading, setHintLoading] = useState(false);
 
+    const socketRef = useRef(null);
+    const [emotes, setEmotes] = useState([]); // { id, fromUserId, text, ts }
+    const [emoteCooldownMs, setEmoteCooldownMs] = useState(0);
+
+    const EMOTE_OPTIONS = useMemo(
+        () => ['GOOD LUCK', 'I WILL WIN', 'NICE TRY', 'GG', 'WELL PLAYED', 'WOW', 'LOL', 'HURRY UP', 'RESPECT'],
+        [],
+    );
+
     useEffect(() => {
         loadCompetition();
     }, [id]);
+
+    // Socket.io emotes channel (per competition)
+    useEffect(() => {
+        if (!id || !myUserId) return;
+
+        const socket = io(`${API}/competition`, {
+            transports: ['websocket'],
+            withCredentials: true,
+        });
+        socketRef.current = socket;
+
+        socket.on('connect', () => {
+            socket.emit('join_competition', { competitionId: id, userId: myUserId });
+        });
+
+        socket.on('emote', (payload) => {
+            if (!payload || String(payload.competitionId) !== String(id)) return;
+            const item = {
+                id: `${payload.ts || Date.now()}-${Math.random().toString(16).slice(2)}`,
+                fromUserId: String(payload.fromUserId || ''),
+                text: String(payload.text || ''),
+                ts: Number(payload.ts || Date.now()),
+            };
+            setEmotes((prev) => [...prev, item].slice(-8));
+
+            // Auto-expire after a few seconds for a clean UI.
+            setTimeout(() => {
+                setEmotes((prev) => prev.filter((e) => e.id !== item.id));
+            }, 4000);
+        });
+
+        return () => {
+            try {
+                socket.disconnect();
+            } catch {
+                // ignore
+            }
+            socketRef.current = null;
+        };
+    }, [id, myUserId]);
+
+    const sendEmote = (text) => {
+        const socket = socketRef.current;
+        if (!socket || !socket.connected) return;
+        if (emoteCooldownMs > 0) return;
+
+        // Start local cooldown immediately (prevents spam + shows countdown).
+        setEmoteCooldownMs(2000);
+        socket.emit('send_emote', { competitionId: id, userId: myUserId, text });
+    };
+
+    useEffect(() => {
+        if (emoteCooldownMs <= 0) return;
+        const t = setInterval(() => {
+            setEmoteCooldownMs((ms) => Math.max(0, ms - 100));
+        }, 100);
+        return () => clearInterval(t);
+    }, [emoteCooldownMs]);
 
     useEffect(() => {
         if (competition && competition.status === 'IN_PROGRESS' && competition.startedAt) {
@@ -289,6 +358,40 @@ export default function BattleArena() {
                             </div>
 
                             <div className="card-footer" style={{ backgroundColor: '#2a2a3e', borderTop: '2px solid #4a4a6e' }}>
+                                {/* Emote bubbles (non-blocking: placed in footer, never over editor) */}
+                                <div className="battle-emote-stage" aria-live="polite" aria-relevant="additions">
+                                    {emotes.map((e) => {
+                                        const mine = String(e.fromUserId) === myUserId;
+                                        return (
+                                            <div
+                                                key={e.id}
+                                                className={`battle-emote-toast ${mine ? 'battle-emote-toast--me' : 'battle-emote-toast--them'}`}
+                                            >
+                                                <span className={`battle-emote-tag ${mine ? 'battle-emote-tag--me' : 'battle-emote-tag--them'}`}>{mine ? 'YOU' : 'RIVAL'}</span>
+                                                <span className="battle-emote-toast-text">{e.text}</span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                <div className="battle-emotes-picker" aria-label="Emote picker">
+                                    {EMOTE_OPTIONS.map((label) => (
+                                        <button
+                                            key={label}
+                                            type="button"
+                                            className="btn btn-outline-info btn-sm battle-emote-btn"
+                                            onClick={() => sendEmote(label)}
+                                            disabled={emoteCooldownMs > 0}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+
+                                    <div className="battle-emote-cooldown" aria-live="polite">
+                                        {emoteCooldownMs > 0 ? `Cooldown: ${Math.ceil(emoteCooldownMs / 1000)}s` : ''}
+                                    </div>
+                                </div>
+
                                 {isFinished && competition.aiVerdict && (
                                     <div className="ai-verdict-box p-4 mb-4" style={{ backgroundColor: '#1e1e2d', borderRadius: '12px', borderLeft: '4px solid #00cfd5', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
                                         <h4 className="text-info mb-3">✨ AI Oracle Verdict</h4>
