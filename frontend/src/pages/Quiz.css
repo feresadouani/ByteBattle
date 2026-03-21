@@ -95,6 +95,43 @@
     font-family: inherit;
 }
 
+/* Ensure quiz setup dropdown text is always readable (some global styles set light text) */
+.quiz-setup-card .form-control {
+    background-color: #ffffff;
+    color: #2c3e50;
+}
+
+.quiz-setup-card select.form-control {
+    padding-right: 44px;
+}
+
+/* Extra specificity for the quiz language dropdown (prevents global template styles from washing it out) */
+#language-select {
+    background-color: #ffffff !important;
+    color: #2c3e50 !important;
+    -webkit-text-fill-color: #2c3e50 !important;
+    opacity: 1;
+    min-height: 44px;
+    line-height: 1.2;
+}
+
+#language-select:disabled {
+    background-color: #ecf0f1 !important;
+    color: #2c3e50 !important;
+    -webkit-text-fill-color: #2c3e50 !important;
+    opacity: 1;
+}
+
+#language-select option {
+    background-color: #ffffff;
+    color: #2c3e50;
+}
+
+.quiz-setup-card select.form-control option {
+    background-color: #ffffff;
+    color: #2c3e50;
+}
+
 .form-control:hover {
     border-color: #3498db;
 }
@@ -749,6 +786,7 @@
 .review-explanation p {
     margin: 0;
     line-height: 1.6;
+    color: #2c3e50;
 }
 
 /* Action buttons */
