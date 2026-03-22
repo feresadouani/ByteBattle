@@ -29,6 +29,7 @@ const DashboardBadges = lazy(() => import('./pages/DashboardBadges'));
 const QuizSetupPage = lazy(() => import('./pages/QuizSetupPage'));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
 const QuizResultsPage = lazy(() => import('./pages/QuizResultsPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 
 const PageFallback = () => (
   <div className="d-flex justify-content-center align-items-center min-vh-100" role="status" aria-label="Loading">
@@ -54,6 +55,7 @@ function App() {
           <Route path="/quiz" element={<QuizSetupPage />} />
           <Route path="/quiz/results/:resultId" element={<QuizResultsPage />} />
           <Route path="/quiz/:quizId" element={<QuizPage />} />
+          <Route path="/history" element={<HistoryPage />} />
           <Route path="/support" element={<SupportPage />} />
           <Route path="/support/new" element={<SupportCreateTicketPage />} />
           <Route path="/support/my" element={<SupportMyTicketsPage />} />

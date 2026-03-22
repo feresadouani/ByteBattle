@@ -1,0 +1,233 @@
+/* History Card Styles */
+.history-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.history-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.history-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.history-card-header.clickable {
+    cursor: pointer;
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.competition-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.opponent-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.competition-header-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.opponent-name {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.competition-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.expand-icon {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.5);
+    transition: transform 0.2s ease;
+}
+
+/* Quiz History Card Specific */
+.score-badge {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.score-value {
+    color: #fff;
+}
+
+.score-divider {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.score-total {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 18px;
+}
+
+.percentage-badge {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.percentage-badge.excellent,
+.score-badge.excellent {
+    color: #2ecc71;
+}
+
+.percentage-badge.good,
+.score-badge.good {
+    color: #f39c12;
+}
+
+.percentage-badge.fair,
+.score-badge.fair {
+    color: #e74c3c;
+}
+
+/* Competition History Card Specific */
+.competition-name {
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+    margin: 0;
+}
+
+.result-badge {
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.result-badge.win {
+    background: rgba(46, 204, 113, 0.2);
+    color: #2ecc71;
+}
+
+.result-badge.loss {
+    background: rgba(231, 76, 60, 0.2);
+    color: #e74c3c;
+}
+
+.result-badge.draw {
+    background: rgba(149, 165, 166, 0.2);
+    color: #95a5a6;
+}
+
+.result-badge.in-progress {
+    background: rgba(243, 156, 18, 0.2);
+    color: #f39c12;
+}
+
+/* History Card Body */
+.history-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.scores-section {
+    background: rgba(255, 255, 255, 0.03);
+    padding: 12px;
+    border-radius: 8px;
+    margin-top: 8px;
+}
+
+.scores-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.score-tag {
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-size: 13px;
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.score-tag.me {
+    background: rgba(102, 126, 234, 0.3);
+    color: #667eea;
+    font-weight: 600;
+}
+
+.history-detail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.history-detail-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.detail-icon {
+    font-size: 16px;
+}
+
+.detail-label {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+    min-width: 60px;
+}
+
+.detail-value {
+    font-size: 14px;
+    color: #fff;
+}
+
+.detail-value.problem-text {
+    flex: 1;
+    line-height: 1.5;
+    opacity: 0.9;
+}
+
+.difficulty-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    text-transform: uppercase;
+    background: rgba(102, 126, 234, 0.3);
+    color: #667eea;
+}
+
+/* Opponents styling */
+.history-detail.opponents {
+    background: rgba(255, 255, 255, 0.03);
+    padding: 8px 12px;
+    border-radius: 8px;
+}
