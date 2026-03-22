@@ -158,6 +158,13 @@ export default function Header() {
                       </ul>
                     </li>
                   )}
+                  {user && (
+                    <li className="nav-item">
+                      <Link className="nav-link" to="/assistant">
+                        Assistant
+                      </Link>
+                    </li>
+                  )}
                   {!user && (
                     <>
                       <li className="nav-item d-sm-none">

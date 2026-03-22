@@ -1,8 +1,11 @@
-import 'dotenv/config';
+import { config as loadDotenv } from 'dotenv';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import * as cookieParser from 'cookie-parser';
+import { resolve } from 'path';
 import { AppModule } from './app.module';
+
+loadDotenv({ path: resolve(__dirname, '../.env'), quiet: true });
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

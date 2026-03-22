@@ -16,6 +16,7 @@ const SupportCreateTicketPage = lazy(() => import('./pages/SupportCreateTicketPa
 const SupportMyTicketsPage = lazy(() => import('./pages/SupportMyTicketsPage'));
 const SupportTicketPage = lazy(() => import('./pages/SupportTicketPage'));
 const SupportIncomingTicketsPage = lazy(() => import('./pages/SupportIncomingTicketsPage'));
+const AssistantChatPage = lazy(() => import('./pages/AssistantChatPage'));
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
 const DashboardUsers = lazy(() => import('./pages/DashboardUsers'));
@@ -61,6 +62,7 @@ function App() {
           <Route path="/support/my" element={<SupportMyTicketsPage />} />
           <Route path="/support/tickets/:id" element={<SupportTicketPage />} />
           <Route path="/support/incoming" element={<SupportIncomingTicketsPage />} />
+          <Route path="/assistant" element={<AssistantChatPage />} />
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<DashboardProjects />} />
             <Route path="projects" element={<DashboardProjects />} />

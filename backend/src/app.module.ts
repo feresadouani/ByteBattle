@@ -30,6 +30,8 @@ import { UserBadge } from './badge/user-badge.entity';
 import { QuizModule } from './quiz/quiz.module';
 import { Quiz } from './quiz/quiz.entity';
 import { QuizResult } from './quiz/quiz-result.entity';
+import { AssistantModule } from './assistant/assistant.module';
+import { AssistantConversation } from './assistant/assistant-conversation.entity';
 
 @Module({
   imports: [
@@ -62,6 +64,7 @@ import { QuizResult } from './quiz/quiz-result.entity';
         UserBadge,
         Quiz,
         QuizResult,
+        AssistantConversation,
       ],
       synchronize: true,
     }),
@@ -76,6 +79,7 @@ import { QuizResult } from './quiz/quiz-result.entity';
     PathLevelModule,
     BadgeModule,
     QuizModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [
