@@ -20,10 +20,142 @@ export class MatchmakingGateway {
   @WebSocketServer()
   server: Server;
 
+  private readonly disconnectGraceMs = 8000;
+  private readonly disconnectTimers = new Map<string, NodeJS.Timeout>();
+
   constructor(
     private readonly mm: MatchmakingService,
     private readonly competitionService: CompetitionService,
   ) {}
+
+  private settingsKeyFromOffer(offer: any): string {
+    const lang = String(offer?.settings?.language || 'ALL');
+    const diff = String(offer?.settings?.difficulty || 'ALL');
+    return `lang:${lang}::diff:${diff}`;
+  }
+
+  private createAndDispatchOffer(other: any, clientInfo: any, settings: any) {
+    const offer = this.mm.createOffer(other, clientInfo, settings, 10_000);
+
+    const payloadA = {
+      offerId: offer.id,
+      opponent: { clientId: clientInfo.clientId, user: clientInfo.user },
+      offerExpiresAt: offer.expiresAt,
+      accepted: false,
+      opponentAccepted: false,
+    };
+    const payloadB = {
+      offerId: offer.id,
+      opponent: { clientId: other.clientId, user: other.user },
+      offerExpiresAt: offer.expiresAt,
+      accepted: false,
+      opponentAccepted: false,
+    };
+
+    this.server.to(other.socketId).emit('offer', payloadA);
+    this.server.to(clientInfo.socketId).emit('offer', payloadB);
+
+    const msRemaining = Math.max(0, offer.expiresAt - Date.now());
+    const t = setTimeout(() => {
+      const current = this.mm.getOffer(offer.id);
+      if (!current) return;
+      this.server.to(current.a.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'timeout' });
+      this.server.to(current.b.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'timeout' });
+      this.requeueOfferParticipants(current);
+      this.mm.cancelOffer(offer.id);
+    }, msRemaining);
+
+    this.mm.setOfferTimeout(offer.id, t);
+    return offer;
+  }
+
+  private tryMatchQueuedClient(settingsKey: string, clientInfo: any): boolean {
+    if (!this.isSocketConnected(clientInfo?.socketId)) return false;
+
+    let other = this.mm.findMatchAndPop(settingsKey, clientInfo);
+    let attempts = 0;
+    while (other && !this.isSocketConnected(other.socketId) && attempts < 5) {
+      this.mm.dequeueBySocket(settingsKey, other.socketId);
+      other = this.mm.findMatchAndPop(settingsKey, clientInfo);
+      attempts++;
+    }
+
+    if (!other) return false;
+    this.createAndDispatchOffer(other, clientInfo, {
+      language: clientInfo?.settings?.language || clientInfo?.language || 'ALL',
+      difficulty: clientInfo?.settings?.difficulty || clientInfo?.difficulty || 'ALL',
+    });
+    return true;
+  }
+
+  private requeueOfferParticipants(offer: any) {
+    if (!offer) return;
+    const key = this.settingsKeyFromOffer(offer);
+    const players = [offer.a, offer.b].filter(Boolean);
+
+    for (const p of players) {
+      if (!p?.clientId) continue;
+      this.mm.dequeueByClientId(p.clientId);
+      this.mm.enqueue(key, { ...p, joinedAt: Date.now() });
+
+      try {
+        this.server.to(p.socketId).emit('queue_requeued', {
+          reason: 'offer_cancelled',
+          language: offer?.settings?.language || 'ALL',
+          difficulty: offer?.settings?.difficulty || 'ALL',
+        });
+      } catch (e) {}
+    }
+
+    // Immediately attempt a rematch so users don't need to refresh or rejoin manually.
+    const trigger = players.find((p) => p?.clientId);
+    if (!trigger?.clientId) return;
+
+    const syntheticClient = {
+      ...trigger,
+      settings: {
+        language: offer?.settings?.language || 'ALL',
+        difficulty: offer?.settings?.difficulty || 'ALL',
+      },
+    };
+
+    // Remove trigger from queue before matching to mimic join_queue behavior.
+    this.mm.dequeueByClientId(trigger.clientId);
+    const matched = this.tryMatchQueuedClient(key, syntheticClient);
+    if (!matched) {
+      this.mm.enqueue(key, { ...trigger, joinedAt: Date.now() });
+    }
+  }
+
+  private requeueSingleParticipant(offer: any, participant: any) {
+    if (!offer || !participant?.clientId) return;
+    const key = this.settingsKeyFromOffer(offer);
+
+    this.mm.dequeueByClientId(participant.clientId);
+    this.mm.enqueue(key, { ...participant, joinedAt: Date.now() });
+
+    try {
+      this.server.to(participant.socketId).emit('queue_requeued', {
+        reason: 'offer_cancelled',
+        language: offer?.settings?.language || 'ALL',
+        difficulty: offer?.settings?.difficulty || 'ALL',
+      });
+    } catch (e) {}
+
+    const syntheticClient = {
+      ...participant,
+      settings: {
+        language: offer?.settings?.language || 'ALL',
+        difficulty: offer?.settings?.difficulty || 'ALL',
+      },
+    };
+
+    this.mm.dequeueByClientId(participant.clientId);
+    const matched = this.tryMatchQueuedClient(key, syntheticClient);
+    if (!matched) {
+      this.mm.enqueue(key, { ...participant, joinedAt: Date.now() });
+    }
+  }
 
   private isSocketConnected(socketId: string): boolean {
     try {
@@ -41,15 +173,74 @@ export class MatchmakingGateway {
   handleConnection(client: Socket) {
     // client.handshake.query may contain user info
     console.log('[MatchGateway] client connected', client.id, client.handshake.query);
+
+    const clientId = String(client.handshake?.query?.clientId || '').trim();
+    if (!clientId) return;
+
+    const pending = this.disconnectTimers.get(clientId);
+    if (pending) {
+      clearTimeout(pending);
+      this.disconnectTimers.delete(clientId);
+    }
+
+    const restoredOffers = this.mm.rebindClientSocket(clientId, client.id);
+    for (const offer of restoredOffers) {
+      const opponent = offer.a?.clientId === clientId ? offer.b : offer.a;
+      const opponentClientId = opponent?.clientId;
+      const accepted = !!clientId && offer.acceptances.has(clientId);
+      const opponentAccepted = !!opponentClientId && offer.acceptances.has(opponentClientId);
+      this.server.to(client.id).emit('offer', {
+        offerId: offer.id,
+        opponent: { clientId: opponent?.clientId, user: opponent?.user },
+        offerExpiresAt: offer.expiresAt,
+        accepted,
+        opponentAccepted,
+      });
+    }
   }
 
   handleDisconnect(client: Socket) {
     console.log('[MatchGateway] client disconnected', client.id);
-    // remove from all queues
-    // naive: iterate keys and remove
-    for (const key of Array.from(this.mm['queues'].keys())) {
-      this.mm.dequeueBySocket(key, client.id);
+
+    const clientId = String(client.handshake?.query?.clientId || '').trim();
+    if (!clientId) {
+      this.mm.removeFromAllQueuesBySocket(client.id);
+      const affectedOffers = this.mm.cancelOffersBySocket(client.id);
+      for (const offer of affectedOffers) {
+        try {
+          this.server.to(offer.a.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'disconnect' });
+        } catch (e) {}
+        try {
+          this.server.to(offer.b.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'disconnect' });
+        } catch (e) {}
+      }
+      return;
     }
+
+    if (this.disconnectTimers.has(clientId)) {
+      clearTimeout(this.disconnectTimers.get(clientId)!);
+      this.disconnectTimers.delete(clientId);
+    }
+
+    // Grace period: allow quick refresh/reconnect without killing offer/queue state.
+    const timer = setTimeout(() => {
+      this.disconnectTimers.delete(clientId);
+
+      const offers = this.mm.getOffersByClientId(clientId);
+      for (const offer of offers) {
+        try {
+          this.server.to(offer.a.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'disconnect' });
+        } catch (e) {}
+        try {
+          this.server.to(offer.b.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'disconnect' });
+        } catch (e) {}
+        this.mm.cancelOffer(offer.id);
+      }
+
+      this.mm.dequeueByClientId(clientId);
+    }, this.disconnectGraceMs);
+
+    this.disconnectTimers.set(clientId, timer);
   }
 
   @SubscribeMessage('join_queue')
@@ -59,6 +250,26 @@ export class MatchmakingGateway {
       const settingsKey = `lang:${language}::diff:${difficulty}`;
       const clientInfo = { socketId: client.id, clientId, queueSessionId, user, joinedAt: Date.now() };
 
+      // Idempotency guard: if this client already has a pending offer, re-send it instead of re-enqueueing.
+      const existingOffers = this.mm.getOffersByClientId(clientId);
+      if (existingOffers.length > 0) {
+        const offer = existingOffers[0];
+        const opponent = offer.a?.clientId === clientId ? offer.b : offer.a;
+        const opponentClientId = opponent?.clientId;
+        const accepted = !!clientId && offer.acceptances.has(clientId);
+        const opponentAccepted = !!opponentClientId && offer.acceptances.has(opponentClientId);
+
+        this.server.to(client.id).emit('offer', {
+          offerId: offer.id,
+          opponent: { clientId: opponent?.clientId, user: opponent?.user },
+          offerExpiresAt: offer.expiresAt,
+          accepted,
+          opponentAccepted,
+        });
+
+        return { status: 'in_offer', offerId: offer.id };
+      }
+
       // If the client already left this session, ignore late join_queue (fixes join/leave race).
       if (this.mm.isSessionCancelled(clientId, queueSessionId)) {
         console.log('[MatchGateway] Ignoring late join_queue for cancelled session', clientId, queueSessionId);
@@ -66,33 +277,14 @@ export class MatchmakingGateway {
       }
 
       // try to find match
-      let other = this.mm.findMatchAndPop(settingsKey, clientInfo);
-      let attempts = 0;
-      while (other && !this.isSocketConnected(other.socketId) && attempts < 5) {
-        // Discard stale/disconnected entries and keep searching.
-        this.mm.dequeueBySocket(settingsKey, other.socketId);
-        other = this.mm.findMatchAndPop(settingsKey, clientInfo);
-        attempts++;
-      }
-      if (other) {
-        // found a match, create an offer and notify both
-        const offer = this.mm.createOffer(other, clientInfo, { language, difficulty });
-
-        const payloadA = { offerId: offer.id, opponent: { clientId: clientInfo.clientId, user: clientInfo.user } };
-        const payloadB = { offerId: offer.id, opponent: { clientId: other.clientId, user: other.user } };
-
-        this.server.to(other.socketId).emit('offer', payloadA);
-        this.server.to(client.id).emit('offer', payloadB);
-
-        // set timeout to cancel
-        const t = setTimeout(() => {
-          // cancel offer after 10s
-          this.server.to(other.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'timeout' });
-          this.server.to(client.id).emit('offer_cancelled', { offerId: offer.id, reason: 'timeout' });
-          this.mm.cancelOffer(offer.id);
-        }, 10000);
-        this.mm.setOfferTimeout(offer.id, t);
-        console.log('[MatchGateway] Sent offer', offer.id, 'between', other.socketId, client.id);
+      const matched = this.tryMatchQueuedClient(settingsKey, {
+        ...clientInfo,
+        language,
+        difficulty,
+        settings: { language, difficulty },
+      });
+      if (matched) {
+        console.log('[MatchGateway] Sent offer for client', client.id);
         return { status: 'match_created' };
       }
 
@@ -136,6 +328,9 @@ export class MatchmakingGateway {
     if (bothAccepted) {
       // finalize game
       if (offer.timeout) clearTimeout(offer.timeout);
+      // Notify both clients immediately so UI can switch from "waiting" to "preparing" while competition is generated.
+      this.server.to(offer.a.socketId).emit('match_preparing', { offerId });
+      this.server.to(offer.b.socketId).emit('match_preparing', { offerId });
       try {
         console.log('[MatchGateway] finalizing game for offer', offerId);
         const game = await this.mm.finalizeGame(offer);
@@ -192,6 +387,12 @@ export class MatchmakingGateway {
     // emit generic offer_cancelled to both as well
     this.server.to(offer.a.socketId).emit('offer_cancelled', { offerId, reason: 'declined' });
     this.server.to(offer.b.socketId).emit('offer_cancelled', { offerId, reason: 'declined' });
+
+    // On explicit decline, only requeue the non-declining player.
+    const declinerIsA = offer.a.socketId === client.id;
+    const survivor = declinerIsA ? offer.b : offer.a;
+    this.requeueSingleParticipant(offer, survivor);
+
     this.mm.cancelOffer(offerId);
     return { status: 'declined' };
   }

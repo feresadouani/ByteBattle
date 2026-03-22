@@ -572,6 +572,22 @@ export class CompetitionService {
     }
 
     /**
+     * Get the user's current active (IN_PROGRESS) competition, if any.
+     */
+    async getMyActiveCompetition(userId: string): Promise<Competition | null> {
+        const competitions = await this.competitionRepository.find({
+            where: {
+                participants: { $in: [userId] } as any,
+                status: CompetitionStatus.IN_PROGRESS,
+            } as any,
+            order: { startedAt: 'DESC' as any, createdAt: 'DESC' as any },
+            take: 1,
+        } as any);
+
+        return competitions?.[0] || null;
+    }
+
+    /**
      * Get all competitions - Admin only
      */
     async getAllCompetitions(): Promise<Competition[]> {

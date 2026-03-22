@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import HomePage from './pages/HomePage';
+import ActiveCompetitionGuard from './components/ActiveCompetitionGuard';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const SignUpPage = lazy(() => import('./pages/SignUpPage'));
@@ -41,6 +42,7 @@ const PageFallback = () => (
 function App() {
   return (
     <BrowserRouter>
+      <ActiveCompetitionGuard />
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/" element={<HomePage />} />

@@ -13,6 +13,7 @@ import { API_BASE_URL } from '../config/api';
 import './BattleArena.css';
 
 const API = API_BASE_URL;
+const ACTIVE_COMPETITION_KEY = 'loc_active_competition_id';
 
 export default function BattleArena() {
     const { id } = useParams();
@@ -135,12 +136,27 @@ export default function BattleArena() {
                 withCredentials: true,
             });
             setCompetition(data);
+            if (data?.status === 'IN_PROGRESS' && data?._id) {
+                sessionStorage.setItem(ACTIVE_COMPETITION_KEY, String(data._id));
+            } else {
+                sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
+            }
             setLoading(false);
         } catch (error) {
+            sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
             setMessage('Error loading competition: ' + (error.response?.data?.message || error.message));
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (!competition) return;
+        if (competition.status === 'IN_PROGRESS' && competition._id) {
+            sessionStorage.setItem(ACTIVE_COMPETITION_KEY, String(competition._id));
+            return;
+        }
+        sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
+    }, [competition]);
 
     const handleSubmit = async () => {
         if (!solution.trim()) {

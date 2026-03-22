@@ -17,6 +17,8 @@ type Offer = {
   a: ClientInfo;
   b: ClientInfo;
   settings: any;
+  createdAt: number;
+  expiresAt: number;
   timeout?: NodeJS.Timeout;
   acceptances: Set<string>;
 };
@@ -88,6 +90,12 @@ export class MatchmakingService {
     }
   }
 
+  removeFromAllQueuesBySocket(socketId: string) {
+    for (const [k, q] of this.queues.entries()) {
+      this.queues.set(k, q.filter((c) => c.socketId !== socketId));
+    }
+  }
+
   dequeueByClientId(clientId?: string) {
     if (!clientId) return;
     for (const [k, q] of this.queues.entries()) {
@@ -117,15 +125,29 @@ export class MatchmakingService {
     return null;
   }
 
-  createOffer(a: ClientInfo, b: ClientInfo, settings: any) {
+  createOffer(a: ClientInfo, b: ClientInfo, settings: any, ttlMs = 10_000) {
     const id = `offer_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const offer: Offer = { id, a, b, settings, acceptances: new Set() };
+    const createdAt = Date.now();
+    const offer: Offer = {
+      id,
+      a,
+      b,
+      settings,
+      createdAt,
+      expiresAt: createdAt + Math.max(1000, ttlMs),
+      acceptances: new Set(),
+    };
     this.offers.set(id, offer);
     return offer;
   }
 
   getOffer(id: string) {
     return this.offers.get(id);
+  }
+
+  getOffersBySocket(socketId: string): Offer[] {
+    if (!socketId) return [];
+    return Array.from(this.offers.values()).filter((o) => o.a?.socketId === socketId || o.b?.socketId === socketId);
   }
 
   acceptOffer(id: string, clientId: string) {
@@ -140,6 +162,42 @@ export class MatchmakingService {
     if (!offer) return;
     if (offer.timeout) clearTimeout(offer.timeout);
     this.offers.delete(id);
+  }
+
+  cancelOffersBySocket(socketId: string): Offer[] {
+    const affected = this.getOffersBySocket(socketId);
+    affected.forEach((o) => this.cancelOffer(o.id));
+    return affected;
+  }
+
+  getOffersByClientId(clientId?: string): Offer[] {
+    if (!clientId) return [];
+    return Array.from(this.offers.values()).filter((o) => o.a?.clientId === clientId || o.b?.clientId === clientId);
+  }
+
+  rebindClientSocket(clientId: string, newSocketId: string): Offer[] {
+    if (!clientId || !newSocketId) return [];
+
+    // Update queued entries so this client remains eligible after refresh/reconnect.
+    for (const [k, q] of this.queues.entries()) {
+      this.queues.set(
+        k,
+        q.map((c) => (c.clientId === clientId ? { ...c, socketId: newSocketId } : c)),
+      );
+    }
+
+    // Update pending offers to point to the new socket.
+    const affected = this.getOffersByClientId(clientId);
+    for (const offer of affected) {
+      if (offer.a?.clientId === clientId) {
+        offer.a.socketId = newSocketId;
+      }
+      if (offer.b?.clientId === clientId) {
+        offer.b.socketId = newSocketId;
+      }
+    }
+
+    return affected;
   }
 
   async finalizeGame(offer: Offer) {
