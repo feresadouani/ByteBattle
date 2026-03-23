@@ -1,6 +1,6 @@
 import { IsString, IsNotEmpty, IsEnum, IsNumber, IsArray, ValidateNested, Min, Max, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
-import { Difficulty } from '../competition.entity';
+import { Difficulty, CompetitionMode, GradingType } from '../competition.entity';
 
 class TestCaseDto {
     @IsString()
@@ -12,6 +12,17 @@ class TestCaseDto {
     expectedOutput: string;
 }
 
+class GradingCriteriaDto {
+    @IsString()
+    @IsNotEmpty()
+    name: string;
+
+    @IsNumber()
+    @Min(0)
+    @Max(100)
+    weight: number;
+}
+
 export class CreateCompetitionDto {
     @IsString()
     @IsNotEmpty()
@@ -19,6 +30,20 @@ export class CreateCompetitionDto {
 
     @IsEnum(Difficulty)
     difficulty: Difficulty;
+
+    @IsEnum(CompetitionMode)
+    @IsOptional()
+    mode?: CompetitionMode;
+
+    @IsEnum(GradingType)
+    @IsOptional()
+    gradingType?: GradingType;
+
+    @IsArray()
+    @ValidateNested({ each: true })
+    @Type(() => GradingCriteriaDto)
+    @IsOptional()
+    gradingCriteria?: GradingCriteriaDto[];
 
     @Type(() => Number)
     @IsNumber()

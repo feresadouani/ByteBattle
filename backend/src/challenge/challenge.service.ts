@@ -23,7 +23,7 @@ export class ChallengeService {
             throw new NotFoundException('Invalid challenge ID');
         }
         const challenge = await this.challengeRepository.findOne({
-            where: { _id: new ObjectId(id) },
+            where: { _id: new ObjectId(id) } as any,
         });
         if (!challenge) {
             throw new NotFoundException('Challenge not found');

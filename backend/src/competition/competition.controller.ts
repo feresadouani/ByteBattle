@@ -88,6 +88,20 @@ export class CompetitionController {
     }
 
     /**
+     * Admin manual grading for Hackathons
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/grade/:userId')
+    async gradeSubmission(
+        @Param('id') id: string,
+        @Param('userId') userId: string,
+        @Request() req,
+        @Body() body: { score: number; feedback: string },
+    ) {
+        return this.competitionService.gradeSubmission(id, req.user.sub, userId, body.score, body.feedback);
+    }
+
+    /**
      * End the competition (host only)
      */
     @UseGuards(AuthGuard)

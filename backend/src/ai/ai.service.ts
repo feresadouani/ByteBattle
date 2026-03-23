@@ -125,6 +125,74 @@ Reply only with the JSON object.`;
         };
     }
 
+    async evaluateProject(
+        problemStatement: string,
+        gradingCriteria: any[],
+        solution: string,
+        language: string = 'javascript',
+    ): Promise<{ criteriaScores: Record<string, number>; technicalReport: string }> {
+        if (!this.gemini) {
+            // Fallback for project evaluation
+            const criteriaScores: Record<string, number> = {};
+            gradingCriteria.forEach(c => criteriaScores[c.name] = 75); // Neutral fallback
+            return {
+                criteriaScores,
+                technicalReport: "AI evaluation unavailable. Manual review recommended.",
+            };
+        }
+
+        const criteriaStr = gradingCriteria.map(c => `${c.name} (Weight: ${c.weight}%)`).join(', ');
+        const prompt = `You are a Technical Auditor for a coding Hackathon. Evaluate the following project submission.
+
+Problem Statement:
+${problemStatement}
+
+Grading Criteria:
+${criteriaStr}
+
+Submission (${language}):
+\`\`\`
+${solution}
+\`\`\`
+
+Evaluate the submission strictly against the criteria. 
+Reply with ONLY a valid JSON object:
+{
+  "criteriaScores": { "Criterion Name": score_0_to_100 },
+  "technicalReport": "Detailed technical analysis (2-4 sentences) highlighting strengths and weaknesses."
+}
+
+Rules:
+- Be objective and critical.
+- Ensure every criterion from the list is scored.
+- Provide a clear, professional technical report.`;
+
+        try {
+            const response = await this.gemini.models.generateContent({
+                model: GEMINI_MODEL,
+                contents: prompt,
+            });
+            const text = response?.text?.trim();
+            if (!text) throw new Error('Empty response');
+
+            const parsed = this.parseJsonFromResponse(text) as any;
+            if (!parsed || !parsed.criteriaScores) throw new Error('Invalid JSON structure');
+
+            return {
+                criteriaScores: parsed.criteriaScores,
+                technicalReport: parsed.technicalReport || "Technical analysis complete.",
+            };
+        } catch (err) {
+            console.warn('[AiService] Gemini project evaluation error:', err.message);
+            const criteriaScores: Record<string, number> = {};
+            gradingCriteria.forEach(c => criteriaScores[c.name] = 50);
+            return {
+                criteriaScores,
+                technicalReport: "Error during AI evaluation. Defaulting to baseline scores.",
+            };
+        }
+    }
+
     async evaluateSolution(
         problemStatement: string,
         testCases: any[],

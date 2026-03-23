@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Competition, CompetitionStatus, PlayerScore } from './competition.entity';
+import { Competition, CompetitionStatus, CompetitionMode, GradingType, PlayerScore } from './competition.entity';
 import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
 
@@ -61,6 +61,9 @@ export class CompetitionService {
         competition.maxParticipants = createDto.maxParticipants ?? 2;
         competition.participantReady = { [hostId]: false };
         competition.status = CompetitionStatus.WAITING;
+        competition.mode = createDto.mode || CompetitionMode.BATTLE;
+        competition.gradingType = createDto.gradingType || GradingType.AUTOMATED;
+        competition.gradingCriteria = createDto.gradingCriteria || [];
         competition.difficulty = createDto.difficulty;
         competition.timeLimit = createDto.timeLimit;
         competition.problemStatement = createDto.problemStatement;
@@ -129,7 +132,7 @@ export class CompetitionService {
         }
 
         const competition = await this.competitionRepository.findOne({
-            where: { _id: new ObjectId(competitionId) },
+            where: { _id: new ObjectId(competitionId) } as any,
         });
 
         if (!competition) {
@@ -183,21 +186,56 @@ export class CompetitionService {
             throw new BadRequestException('Competition is not in progress');
         }
 
-        // Invoke AI evaluation (with correction feedback)
-        const evaluation = await this.aiService.evaluateSolution(
-            competition.problemStatement,
-            competition.testCases,
-            solution,
-            competition.language || 'javascript',
-        );
+        let score: PlayerScore;
 
-        const score: PlayerScore = {
-            userId,
-            score: evaluation.accuracy,
-            submittedAt: new Date(),
-            solution,
-            feedback: evaluation.feedback,
-        };
+        if (competition.mode === CompetitionMode.HACKATHON) {
+            // HACKATHON MODE logic
+            const evaluation = await this.aiService.evaluateProject(
+                competition.problemStatement,
+                competition.gradingCriteria || [],
+                solution,
+                competition.language || 'javascript',
+            );
+
+            // Calculate initial weighted score from AI (if AUTOMATED or HYBRID)
+            let initialScore = 0;
+            if (competition.gradingType !== GradingType.MANUAL) {
+                const totalWeight = (competition.gradingCriteria || []).reduce((acc, c) => acc + c.weight, 0);
+                if (totalWeight > 0) {
+                    initialScore = (competition.gradingCriteria || []).reduce((acc, c) => {
+                        const s = evaluation.criteriaScores[c.name] || 0;
+                        return acc + (s * (c.weight / totalWeight));
+                    }, 0);
+                }
+            }
+
+            score = {
+                userId,
+                score: initialScore,
+                submittedAt: new Date(),
+                solution,
+                aiScore: initialScore,
+                aiFeedback: evaluation.technicalReport,
+                criteriaScores: evaluation.criteriaScores,
+                feedback: `AI Technical Audit: ${evaluation.technicalReport}`,
+            };
+        } else {
+            // BATTLE MODE logic (Existing)
+            const evaluation = await this.aiService.evaluateSolution(
+                competition.problemStatement,
+                competition.testCases,
+                solution,
+                competition.language || 'javascript',
+            );
+
+            score = {
+                userId,
+                score: evaluation.accuracy,
+                submittedAt: new Date(),
+                solution,
+                feedback: evaluation.feedback,
+            };
+        }
 
         // Update score
         const existingScoreIndex = competition.scores.findIndex(s => s.userId === userId);
@@ -207,21 +245,83 @@ export class CompetitionService {
             competition.scores.push(score);
         }
 
-        // ROUND END LOGIC: When all participants have submitted
+        // ROUND END LOGIC
         if (competition.scores.length === competition.participants.length) {
+            if (competition.mode === CompetitionMode.HACKATHON && competition.gradingType !== GradingType.AUTOMATED) {
+                // If manual grading is needed, don't finish yet, but mark as "REVIEW_PENDING" or keep IN_PROGRESS
+                // For now, let's keep it in progress but wait for admin
+                // We could add a new status, but let's just let the admin end it
+            } else {
+                const sorted = [...competition.scores].sort((a, b) => b.score - a.score);
+                competition.winnerId = sorted[0].userId;
+                if (competition.participants.length === 2 && competition.mode === CompetitionMode.BATTLE) {
+                    const finalVerdict = await this.aiService.determineWinner(competition);
+                    competition.winnerId = finalVerdict.winnerId || undefined;
+                    competition.aiVerdict = finalVerdict.verdict;
+                } else {
+                    competition.aiVerdict = `🏆 Winner: <@${competition.winnerId}> with score ${sorted[0].score.toFixed(1)}%.`;
+                }
+                competition.status = CompetitionStatus.FINISHED;
+                competition.endedAt = new Date();
+                if (competition.winnerId) {
+                    await this.awardXP(competition.winnerId, 100);
+                }
+            }
+        }
+
+        return this.competitionRepository.save(competition);
+    }
+
+    /**
+     * Admin manual grading for Hackathons
+     */
+    async gradeSubmission(
+        competitionId: string,
+        adminId: string,
+        userId: string,
+        adminScore: number,
+        adminFeedback: string,
+    ): Promise<Competition> {
+        const competition = await this.getCompetition(competitionId);
+        
+        // Ensure admin is the host (or we could check role)
+        if (competition.hostId !== adminId) {
+            const admin = await this.userRepository.findOne({ where: { _id: new ObjectId(adminId) } as any });
+            if (admin?.role !== 'ADMIN') throw new ForbiddenException('Only admins can grade');
+        }
+
+        if (competition.mode !== CompetitionMode.HACKATHON) {
+            throw new BadRequestException('Only Hackathons can be manually graded');
+        }
+
+        const scoreIndex = competition.scores.findIndex(s => s.userId === userId);
+        if (scoreIndex < 0) throw new NotFoundException('User submission not found');
+
+        const score = competition.scores[scoreIndex];
+        score.adminScore = adminScore;
+        score.adminFeedback = adminFeedback;
+
+        // Final Score Calculation
+        if (competition.gradingType === GradingType.HYBRID) {
+            score.score = (score.aiScore || 0) * 0.5 + adminScore * 0.5;
+            score.feedback = `Hybrid Result: (AI: ${score.aiScore?.toFixed(1)}% | Admin: ${adminScore}%). ${adminFeedback}`;
+        } else if (competition.gradingType === GradingType.MANUAL) {
+            score.score = adminScore;
+            score.feedback = adminFeedback;
+        }
+
+        competition.scores[scoreIndex] = score;
+
+        // If all are graded, we can potentially finish
+        const allGraded = competition.scores.every(s => s.adminScore !== undefined || competition.gradingType === GradingType.AUTOMATED);
+        if (allGraded && competition.scores.length === competition.participants.length) {
             const sorted = [...competition.scores].sort((a, b) => b.score - a.score);
             competition.winnerId = sorted[0].userId;
-            if (competition.participants.length === 2) {
-                const finalVerdict = await this.aiService.determineWinner(competition);
-                competition.winnerId = finalVerdict.winnerId || undefined;
-                competition.aiVerdict = finalVerdict.verdict;
-            } else {
-                competition.aiVerdict = `🏆 Winner: <@${competition.winnerId}> with ${sorted[0].score}% accuracy (${competition.participants.length} players).`;
-            }
             competition.status = CompetitionStatus.FINISHED;
             competition.endedAt = new Date();
+            competition.aiVerdict = `🏆 Final Verdict: <@${competition.winnerId}> wins the Hackathon with a combined score of ${sorted[0].score.toFixed(1)}%.`;
             if (competition.winnerId) {
-                await this.awardXP(competition.winnerId, 100);
+                await this.awardXP(competition.winnerId, 250); // Hackathons give more XP
             }
         }
 
@@ -261,12 +361,16 @@ export class CompetitionService {
     }
 
     private async awardXP(userId: string, amount: number) {
-        const user = await this.userRepository.findOne({ where: { _id: new ObjectId(userId) } });
-        if (user) {
-            user.xp = (user.xp || 0) + amount;
-            // Simple level up logic
-            user.level = Math.floor(user.xp / 1000) + 1;
-            await this.userRepository.save(user);
+        try {
+            const user = await this.userRepository.findOne({ where: { _id: new ObjectId(userId) } as any });
+            if (user) {
+                user.xp = (user.xp || 0) + amount;
+                // Simple level up logic
+                user.level = Math.floor(user.xp / 1000) + 1;
+                await this.userRepository.save(user);
+            }
+        } catch (err) {
+            console.error('[CompetitionService] Failed to award XP:', err.message);
         }
     }
 
@@ -341,7 +445,7 @@ export class CompetitionService {
         const readyMap = competition.participantReady || {};
         const participants = await Promise.all(
             competition.participants.map(async (userId) => {
-                const user = await this.userRepository.findOne({ where: { _id: new ObjectId(userId) } });
+                const user = await this.userRepository.findOne({ where: { _id: new ObjectId(userId) } as any });
                 return {
                     userId,
                     firstname: user?.firstname ?? '',
