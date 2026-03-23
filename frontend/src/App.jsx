@@ -17,6 +17,7 @@ const SupportCreateTicketPage = lazy(() => import('./pages/SupportCreateTicketPa
 const SupportMyTicketsPage = lazy(() => import('./pages/SupportMyTicketsPage'));
 const SupportTicketPage = lazy(() => import('./pages/SupportTicketPage'));
 const SupportIncomingTicketsPage = lazy(() => import('./pages/SupportIncomingTicketsPage'));
+const ProjectReviewPage = lazy(() => import('./pages/ProjectReviewPage'));
 const AssistantChatPage = lazy(() => import('./pages/AssistantChatPage'));
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
@@ -25,6 +26,8 @@ const DashboardChallenges = lazy(() => import('./pages/DashboardChallenges'));
 const DashboardLanguages = lazy(() => import('./pages/DashboardLanguages'));
 const DashboardRanks = lazy(() => import('./pages/DashboardRanks'));
 const DashboardSupport = lazy(() => import('./pages/DashboardSupport'));
+const DashboardProjectReviews = lazy(() => import('./pages/DashboardProjectReviews'));
+const DashboardProjectReviewDetail = lazy(() => import('./pages/DashboardProjectReviewDetail'));
 const DashboardSupportTicket = lazy(() => import('./pages/DashboardSupportTicket'));
 const DashboardPathLevels = lazy(() => import('./pages/DashboardPathLevels'));
 const DashboardBadges = lazy(() => import('./pages/DashboardBadges'));
@@ -64,6 +67,7 @@ function App() {
           <Route path="/support/my" element={<SupportMyTicketsPage />} />
           <Route path="/support/tickets/:id" element={<SupportTicketPage />} />
           <Route path="/support/incoming" element={<SupportIncomingTicketsPage />} />
+          <Route path="/project-review" element={<ProjectReviewPage />} />
           <Route path="/assistant" element={<AssistantChatPage />} />
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<DashboardProjects />} />
@@ -73,6 +77,8 @@ function App() {
             <Route path="languages" element={<DashboardLanguages />} />
             <Route path="ranks" element={<DashboardRanks />} />
             <Route path="support" element={<DashboardSupport />} />
+            <Route path="project-reviews" element={<DashboardProjectReviews />} />
+            <Route path="project-reviews/:id" element={<DashboardProjectReviewDetail />} />
             <Route path="support/:id" element={<DashboardSupportTicket />} />
             <Route path="path-levels" element={<DashboardPathLevels />} />
             <Route path="badges" element={<DashboardBadges />} />

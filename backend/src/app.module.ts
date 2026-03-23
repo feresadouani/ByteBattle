@@ -32,6 +32,8 @@ import { Quiz } from './quiz/quiz.entity';
 import { QuizResult } from './quiz/quiz-result.entity';
 import { AssistantModule } from './assistant/assistant.module';
 import { AssistantConversation } from './assistant/assistant-conversation.entity';
+import { ProjectReviewModule } from './project-review/project-review.module';
+import { ProjectReview } from './project-review/project-review.entity';
 
 @Module({
   imports: [
@@ -65,6 +67,7 @@ import { AssistantConversation } from './assistant/assistant-conversation.entity
         Quiz,
         QuizResult,
         AssistantConversation,
+        ProjectReview,
       ],
       synchronize: true,
     }),
@@ -80,6 +83,7 @@ import { AssistantConversation } from './assistant/assistant-conversation.entity
     BadgeModule,
     QuizModule,
     AssistantModule,
+    ProjectReviewModule,
   ],
   controllers: [AppController],
   providers: [

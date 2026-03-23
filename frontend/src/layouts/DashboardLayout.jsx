@@ -796,6 +796,16 @@ export default function DashboardLayout() {
                 </Link>
               </li>
               <li
+                className={`side-nav-item ${location.pathname.includes("project-reviews") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/project-reviews" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-git-branch" />
+                  </span>
+                  <span className="menu-text">Project Reviews</span>
+                </Link>
+              </li>
+              <li
                 className={`side-nav-item ${location.pathname.includes("path-levels") ? "active" : ""}`}
               >
                 <Link to="/dashboard/path-levels" className="side-nav-link">

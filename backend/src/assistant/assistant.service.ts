@@ -522,6 +522,11 @@ export class AssistantService {
 
     if (includeQuiz) {
       const quizzes = await this.quizResultRepository.find({ where: { userId } as any });
+
+      if (category === 'quiz' && quizzes.length === 0) {
+        return 'You have not completed any quizzes yet.';
+      }
+
       const recentQuiz = quizzes
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         .slice(0, limit)
@@ -579,6 +584,31 @@ export class AssistantService {
     }
 
     return lines.join('\n');
+  }
+
+  private async tryHandleLocalAnyQuizIntent(content: string, fallbackUserId: string): Promise<string | null> {
+    const text = (content || '').trim();
+    if (!text) return null;
+
+    const lower = text.toLowerCase();
+    const asksAnyQuiz =
+      (lower.includes('any quiz') || lower.includes('any quizzes') || lower.includes('do i have quiz') || lower.includes('do i have any quizzes')) &&
+      !lower.includes('match') &&
+      !lower.includes('queue');
+
+    if (!asksAnyQuiz) return null;
+
+    const user = await this.findTargetUser({}, fallbackUserId);
+    if (!user) return 'I could not find your profile to check your quiz history.';
+
+    const userId = this.asStringId(user._id);
+    const quizzes = await this.quizResultRepository.find({ where: { userId } as any });
+
+    if (!quizzes.length) {
+      return 'You have not completed any quizzes yet.';
+    }
+
+    return this.executeGetUserHistoryTool({ category: 'quiz', limit: 5 }, fallbackUserId);
   }
 
   private async executeGetWinSummaryForRecentMatches(fallbackUserId: string, limit = 5): Promise<string> {
@@ -959,6 +989,7 @@ export class AssistantService {
     const handlers = [
       () => this.tryHandleSupportEscalationIntent(content, fallbackUserId),
       () => this.tryHandleJsonToolInput(content, fallbackUserId),
+      () => this.tryHandleLocalAnyQuizIntent(content, fallbackUserId),
       () => this.tryHandleLocalLastQuizResultIntent(content, fallbackUserId),
       () => this.tryHandleLocalWhichMatchesDidIWinIntent(content, fallbackUserId),
       () => this.tryHandleLocalLastMatchOutcomeIntent(content, fallbackUserId),

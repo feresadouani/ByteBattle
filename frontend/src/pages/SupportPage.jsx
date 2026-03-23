@@ -40,6 +40,7 @@ export default function SupportPage() {
                   <div className="d-flex flex-wrap gap-2">
                     <Link to="/support/new" className="btn_1">Create a Ticket</Link>
                     <Link to="/support/my" className="btn_2">View My Tickets</Link>
+                    <Link to="/project-review" className="btn_2">Submit Project for Review</Link>
                     {user?.role === 'ADMIN' && (
                       <Link to="/support/incoming" className="btn_2">Incoming Tickets</Link>
                     )}
