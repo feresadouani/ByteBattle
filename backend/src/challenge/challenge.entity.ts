@@ -6,6 +6,11 @@ export enum ChallengeDifficulty {
     HARD = 'HARD',
 }
 
+export interface ChallengeTestCase {
+    input: string;
+    expectedOutput: string;
+}
+
 @Entity()
 export class Challenge {
     @ObjectIdColumn()
@@ -22,6 +27,9 @@ export class Challenge {
 
     @Column()
     problemStatement: string;
+
+    @Column({ type: 'json', default: [] })
+    testCases: ChallengeTestCase[];
 
     @Column({ default: 'javascript' })
     language: string;
