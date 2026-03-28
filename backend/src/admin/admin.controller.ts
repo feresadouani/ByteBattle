@@ -18,11 +18,12 @@ export class AdminController {
     @Query('usersLimit') usersLimit?: string,
     @Query('ticketsLimit') ticketsLimit?: string,
   ) {
-    const [stats, recentUsers, recentTickets] = await Promise.all([
+    const [stats, recentUsers, recentTickets, pendingReviews] = await Promise.all([
       this.adminService.getStats(),
       this.adminService.getRecentUsers(usersLimit ? parseInt(usersLimit, 10) : 8),
       this.adminService.getRecentTickets(ticketsLimit ? parseInt(ticketsLimit, 10) : 8),
+      this.adminService.getPendingReviews(),
     ]);
-    return { stats, recentUsers, recentTickets };
+    return { stats, recentUsers, recentTickets, pendingReviews };
   }
 }

@@ -40,11 +40,10 @@ import { AdminModule } from './admin/admin.module';
     }),
     TypeOrmModule.forRoot({
       type: 'mongodb',
-      host: 'localhost',
-      port: 27017,
-      database: 'LeagueOfCodes',
+      url: process.env.DATABASE_URL || 'mongodb://localhost:27017/LeagueOfCodes',
       entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank, SupportTicket, PathLevel],
       synchronize: true,
+      logging: true,
     }),
     AuthModule,
     UserModule,
@@ -66,4 +65,8 @@ import { AdminModule } from './admin/admin.module';
     },
   ],
 })
-export class AppModule { }
+export class AppModule { 
+  constructor() {
+    console.log('[AppModule] Initializing...');
+  }
+}

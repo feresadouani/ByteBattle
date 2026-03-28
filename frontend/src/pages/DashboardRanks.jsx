@@ -16,7 +16,7 @@ export default function DashboardRanks() {
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingRank, setEditingRank] = useState(null);
-  const [rankForm, setRankForm] = useState({ name_rank: '' });
+  const [rankForm, setRankForm] = useState({ name_rank: '', rank_order: '', rank_points: '' });
   const [submitError, setSubmitError] = useState(null);
   const [submitLoading, setSubmitLoading] = useState(false);
 
@@ -58,25 +58,25 @@ export default function DashboardRanks() {
 
   const openAddModal = useCallback(() => {
     setShowAddModal(true);
-    setRankForm({ name_rank: '' });
+    setRankForm({ name_rank: '', rank_order: '', rank_points: '' });
     setSubmitError(null);
   }, []);
 
   const openEditModal = useCallback((rank) => {
     setEditingRank(rank);
-    setRankForm({ name_rank: rank.name_rank || '' });
+    setRankForm({ name_rank: rank.name_rank || '', rank_order: rank.rank_order || '', rank_points: rank.rank_points || '' });
     setSubmitError(null);
   }, []);
 
   const closeAddModal = useCallback(() => {
     setShowAddModal(false);
-    setRankForm({ name_rank: '' });
+    setRankForm({ name_rank: '', rank_order: '', rank_points: '' });
     setSubmitError(null);
   }, []);
 
   const closeEditModal = useCallback(() => {
     setEditingRank(null);
-    setRankForm({ name_rank: '' });
+    setRankForm({ name_rank: '', rank_order: '', rank_points: '' });
     setSubmitError(null);
   }, []);
 
@@ -86,9 +86,14 @@ export default function DashboardRanks() {
     setSubmitError(null);
 
     try {
-      await axios.post(`${API}/ranks`, rankForm, { withCredentials: true });
+      const payload = {
+        ...rankForm,
+        rank_order: Number(rankForm.rank_order),
+        rank_points: Number(rankForm.rank_points),
+      };
+      await axios.post(`${API}/ranks`, payload, { withCredentials: true });
       setShowAddModal(false);
-      setRankForm({ name_rank: '' });
+      setRankForm({ name_rank: '', rank_order: '', rank_points: '' });
       await fetchRanks(false);
     } catch (err) {
       setSubmitError(err.response?.data?.message || 'Failed to create rank');
@@ -104,9 +109,14 @@ export default function DashboardRanks() {
     setSubmitError(null);
 
     try {
-      await axios.put(`${API}/ranks/${editingRank._id}`, rankForm, { withCredentials: true });
+      const payload = {
+        ...rankForm,
+        rank_order: rankForm.rank_order ? Number(rankForm.rank_order) : undefined,
+        rank_points: rankForm.rank_points ? Number(rankForm.rank_points) : undefined,
+      };
+      await axios.put(`${API}/ranks/${editingRank._id}`, payload, { withCredentials: true });
       setEditingRank(null);
-      setRankForm({ name_rank: '' });
+      setRankForm({ name_rank: '', rank_order: '', rank_points: '' });
       await fetchRanks(false);
     } catch (err) {
       setSubmitError(err.response?.data?.message || 'Failed to update rank');
@@ -202,6 +212,8 @@ export default function DashboardRanks() {
                         <thead className="table-light">
                           <tr>
                             <th>Rank Name</th>
+                            <th>Rank Order</th>
+                            <th>Points</th>
                             <th>Created At</th>
                             <th>Actions</th>
                           </tr>
@@ -211,6 +223,12 @@ export default function DashboardRanks() {
                             <tr key={rank._id}>
                               <td>
                                 <h6 className="m-0">{rank.name_rank}</h6>
+                              </td>
+                              <td>
+                                <small className="text-muted">{rank.rank_order || 'N/A'}</small>
+                              </td>
+                              <td>
+                                <small className="text-muted">{rank.rank_points || 'N/A'}</small>
                               </td>
                               <td>
                                 <small className="text-muted">
@@ -315,6 +333,36 @@ export default function DashboardRanks() {
                     disabled={submitLoading}
                   />
                 </div>
+                <div className="mb-3">
+                  <label htmlFor="rankOrder" className="form-label">
+                    Rank Order
+                  </label>
+                  <input
+                    type="number"
+                    id="rankOrder"
+                    className="form-control"
+                    value={rankForm.rank_order}
+                    onChange={(e) => setRankForm({ ...rankForm, rank_order: Number(e.target.value) })}
+                    required
+                    disabled={submitLoading}
+                    min="0"
+                  />
+                </div>
+                <div className="mb-3">
+                  <label htmlFor="rankPoints" className="form-label">
+                    Points
+                  </label>
+                  <input
+                    type="number"
+                    id="rankPoints"
+                    className="form-control"
+                    value={rankForm.rank_points}
+                    onChange={(e) => setRankForm({ ...rankForm, rank_points: Number(e.target.value) })}
+                    required
+                    disabled={submitLoading}
+                    min="0"
+                  />
+                </div>
               </div>
               <div className="modal-footer">
                 <button
@@ -383,6 +431,35 @@ export default function DashboardRanks() {
                     onChange={(e) => setRankForm({ ...rankForm, name_rank: e.target.value })}
                     required
                     disabled={submitLoading}
+                  />
+                </div>
+                <div className="mb-3">
+                  <label htmlFor="editRankOrder" className="form-label">
+                    Rank Order
+                  </label>
+                  <input
+                    type="number"
+                    id="editRankOrder"
+                    className="form-control"
+                    value={rankForm.rank_order}
+                    onChange={(e) => setRankForm({ ...rankForm, rank_order: Number(e.target.value) })}
+                    required
+                    disabled={submitLoading}
+                    min="0"
+                  />
+                </div>
+                <div className="mb-3">
+                  <label htmlFor="editRankPoints" className="form-label">
+                    Points
+                  </label>
+                  <input
+                    type="number"
+                    id="editRankPoints"
+                    className="form-control"
+                    value={rankForm.rank_points}
+                    onChange={(e) => setRankForm({ ...rankForm, rank_points: Number(e.target.value) })}
+                    disabled={submitLoading}
+                    min="0"
                   />
                 </div>
               </div>

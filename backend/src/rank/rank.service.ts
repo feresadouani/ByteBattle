@@ -30,7 +30,7 @@ export class RankService {
             throw new NotFoundException('Invalid rank ID');
         }
         const rank = await this.rankRepository.findOne({
-            where: { _id: new ObjectId(id) },
+            where: { _id: new ObjectId(id) } as any,
         });
         if (!rank) {
             throw new NotFoundException('Rank not found');
@@ -59,6 +59,8 @@ export class RankService {
 
         const rank = new Rank();
         rank.name_rank = createDto.name_rank;
+        rank.rank_order = createDto.rank_order;
+        rank.rank_points = createDto.rank_points;
         rank.createdAt = new Date();
 
         return this.rankRepository.save(rank);
@@ -77,6 +79,14 @@ export class RankService {
                 throw new ConflictException(`Rank "${updateDto.name_rank}" already exists`);
             }
             rank.name_rank = updateDto.name_rank;
+        }
+
+        if (updateDto.rank_order !== undefined) {
+            rank.rank_order = updateDto.rank_order;
+        }
+
+        if (updateDto.rank_points !== undefined) {
+            rank.rank_points = updateDto.rank_points;
         }
 
         rank.updatedAt = new Date();

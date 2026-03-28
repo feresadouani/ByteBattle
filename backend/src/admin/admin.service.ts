@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MongoRepository, Repository } from 'typeorm';
 import { User } from '../user/User.entity';
 import { Challenge } from '../challenge/challenge.entity';
-import { Competition } from '../competition/competition.entity';
+import { Competition, CompetitionMode, CompetitionStatus, GradingType } from '../competition/competition.entity';
 import { SupportTicket, SupportTicketStatus } from '../support/support-ticket.entity';
 
 export interface AdminStats {
@@ -96,5 +96,16 @@ export class AdminService {
       createdAt: t.createdAt,
       updatedAt: t.updatedAt,
     }));
+  }
+
+  async getPendingReviews(): Promise<Competition[]> {
+    return this.competitionRepo.find({
+      where: {
+        mode: CompetitionMode.HACKATHON,
+        status: CompetitionStatus.IN_PROGRESS,
+        gradingType: { $in: [GradingType.MANUAL, GradingType.HYBRID] } as any,
+      } as any,
+      order: { createdAt: 'DESC' as any },
+    } as any);
   }
 }

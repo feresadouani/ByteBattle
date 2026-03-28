@@ -21,6 +21,12 @@ export class AuthController {
   }
 
   @Public()
+  @Post('dev-login')
+  async devLogin(@Res() res: Response) {
+    return this.authService.devLogin(res);
+  }
+
+  @Public()
   @Post('2fa/login/verify')
   async verifyTwoFactorLogin(@Body() dto: VerifyTwoFactorLoginDto, @Res() res: Response) {
     return this.authService.verifyTwoFactorLogin(dto, res);

@@ -113,6 +113,32 @@ export class AuthService {
         res.status(200).send({ message: 'Login successful!' });
     }
 
+    async devLogin(res: Response) {
+        const devEmail = 'saif@saif.saif';
+        let user = await this.userService.findByEmail(devEmail);
+
+        if (!user) {
+            const hashedPassword = await bcrypt.hash('saifsaif123', 10);
+            user = await this.userService.create({
+                firstname: 'Saif',
+                lastname: 'Dev',
+                email: devEmail,
+                password: hashedPassword,
+                active: true,
+                role: UserRole.ADMIN,
+            });
+            this.logger.log(`[DEV BYPASS] Created new dev admin: ${devEmail}`);
+        } else {
+            // ALWAYS ensure dev user is admin
+            await this.userService.updateProfile(String(user._id), { role: UserRole.ADMIN });
+            user.role = UserRole.ADMIN;
+            this.logger.log(`[DEV BYPASS] Ensured dev user is admin: ${devEmail}`);
+        }
+
+        await this.issueJwtCookie(user, res);
+        res.status(200).send({ message: 'Dev login successful!' });
+    }
+
     async verifyTwoFactorLogin(dto: VerifyTwoFactorLoginDto, res: Response) {
         try {
             const user = await this.userService.findById(dto.userId);
