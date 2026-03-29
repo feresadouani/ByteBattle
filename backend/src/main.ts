@@ -22,7 +22,10 @@ async function bootstrap() {
     }
     next();
   });
+  console.log('Attempting to listen on port 3000...');
   await app.listen(process.env.PORT ?? 3000);
   console.log(`Application is running on: ${await app.getUrl()}`);
 }
-bootstrap();
+bootstrap().catch(err => {
+  console.error('Bootstrap failed:', err);
+});

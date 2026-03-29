@@ -71,6 +71,7 @@ import { AdminModule } from './admin/admin.module';
         ProjectReview,
       ],
       synchronize: true,
+      logging: true,
     }),
     AuthModule,
     UserModule,
@@ -96,4 +97,8 @@ import { AdminModule } from './admin/admin.module';
     },
   ],
 })
-export class AppModule { }
+export class AppModule { 
+  constructor() {
+    console.log('[AppModule] Initializing...');
+  }
+}

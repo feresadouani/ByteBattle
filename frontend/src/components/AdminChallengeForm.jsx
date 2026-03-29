@@ -13,6 +13,7 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
         language: '',
         aim: '',
         starterCode: '',
+        testCases: [{ input: '', expectedOutput: '' }],
     });
     const [languages, setLanguages] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -41,6 +42,24 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+    const handleTestCaseChange = (index, field, value) => {
+        const newTestCases = [...(formData.testCases ?? [])];
+        newTestCases[index][field] = value;
+        setFormData({ ...formData, testCases: newTestCases });
+    };
+
+    const addTestCase = () => {
+        setFormData({
+            ...formData,
+            testCases: [...(formData.testCases ?? []), { input: '', expectedOutput: '' }],
+        });
+    };
+
+    const removeTestCase = (index) => {
+        const newTestCases = (formData.testCases ?? []).filter((_, i) => i !== index);
+        setFormData({ ...formData, testCases: newTestCases.length ? newTestCases : [{ input: '', expectedOutput: '' }] });
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -50,6 +69,7 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
             const submitData = {
                 ...formData,
                 timeLimit: Number(formData.timeLimit) || 30,
+                testCases: Array.isArray(formData.testCases) ? formData.testCases : [],
             };
             const { data } = await axios.post(`${API}/challenges`, submitData, {
                 withCredentials: true,
@@ -192,6 +212,57 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                                         fontSize: '14px'
                                     }}
                                 />
+                            </div>
+
+                            <div className="form-group">
+                                <span className="d-block mb-2">Test Cases</span>
+                                {(formData.testCases ?? []).map((testCase, index) => (
+                                    <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }}>
+                                        <div className="card-body">
+                                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                                <span className="fw-bold">Test Case {index + 1}</span>
+                                                {(formData.testCases ?? []).length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-danger"
+                                                        onClick={() => removeTestCase(index)}
+                                                    >
+                                                        Remove
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <div className="form-group">
+                                                <label className="small" htmlFor={`challenge-tc-input-${index}`}>Input</label>
+                                                <input
+                                                    id={`challenge-tc-input-${index}`}
+                                                    type="text"
+                                                    className="form-control form-control-sm"
+                                                    value={testCase.input}
+                                                    onChange={(e) => handleTestCaseChange(index, 'input', e.target.value)}
+                                                    style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '1px solid #4a4a6e' }}
+                                                />
+                                            </div>
+                                            <div className="form-group mb-0">
+                                                <label className="small" htmlFor={`challenge-tc-expected-${index}`}>Expected Output</label>
+                                                <input
+                                                    id={`challenge-tc-expected-${index}`}
+                                                    type="text"
+                                                    className="form-control form-control-sm"
+                                                    value={testCase.expectedOutput}
+                                                    onChange={(e) => handleTestCaseChange(index, 'expectedOutput', e.target.value)}
+                                                    style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '1px solid #4a4a6e' }}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-light mt-2"
+                                    onClick={addTestCase}
+                                >
+                                    + Add Test Case
+                                </button>
                             </div>
                         </form>
                     </div>

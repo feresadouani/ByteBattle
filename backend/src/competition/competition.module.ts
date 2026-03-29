@@ -21,6 +21,8 @@ import { CodeRunnerModule } from '../code-runner/code-runner.module';
         BadgeModule,
         CodeRunnerModule,
     ],
+
+
     controllers: [CompetitionController],
     providers: [CompetitionService, AiService, CompetitionGateway],
     exports: [CompetitionService],

@@ -186,8 +186,8 @@ export default function SoloModePage() {
                                                 {challenge.aim ? (challenge.aim.length > 80 ? challenge.aim.substring(0, 80) + '...' : challenge.aim) : 'No description'}
                                             </p>
 
-                                            <Link to={`/battle/${challenge._id}`} className="play-btn">
-                                                <span>Start Battle</span>
+                                            <Link to={`/solo/${challenge._id}`} className="play-btn">
+                                                <span>Start Challenge</span>
                                                 <i className="fas fa-gamepad"></i>
                                             </Link>
                                         </div>

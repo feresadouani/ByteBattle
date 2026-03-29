@@ -80,7 +80,7 @@ export class UserService {
       if (!user) {
         throw new NotFoundException("Utilisateur non trouvé");
       }
-      await this.userRepository.delete({ _id: new ObjectId(id) });
+      await this.userRepository.delete({ _id: new ObjectId(id) } as any);
       return { message: "Utilisateur supprimé avec succès" };
     } catch (error) {
       throw new InternalServerErrorException("Erreur lors de la suppression de l'utilisateur");
@@ -184,15 +184,15 @@ export class UserService {
     }
 
     const language = await this.languageRepository.findOne({
-      where: { _id: new ObjectId(languageId) },
-    });
+        where: { _id: new ObjectId(languageId) } as any,
+      });
     if (!language) {
       throw new NotFoundException('Language not found');
     }
 
     const rank = await this.rankRepository.findOne({
-      where: { _id: new ObjectId(rankId) },
-    });
+        where: { _id: new ObjectId(rankId) } as any,
+      });
     if (!rank) {
       throw new NotFoundException('Rank not found');
     }

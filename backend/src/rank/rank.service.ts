@@ -30,7 +30,7 @@ export class RankService {
             throw new NotFoundException('Invalid rank ID');
         }
         const rank = await this.rankRepository.findOne({
-            where: { _id: new ObjectId(id) },
+            where: { _id: new ObjectId(id) } as any,
         });
         if (!rank) {
             throw new NotFoundException('Rank not found');

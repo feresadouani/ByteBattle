@@ -42,6 +42,13 @@ export default function BattleArena() {
         () => ['GOOD LUCK', 'I WILL WIN', 'NICE TRY', 'GG', 'WELL PLAYED', 'WOW', 'LOL', 'HURRY UP', 'RESPECT'],
         [],
     );
+    const [runInput, setRunInput] = useState('');
+    const [runOutput, setRunOutput] = useState(null);
+    const [runLoading, setRunLoading] = useState(false);
+    const [cheatAlert, setCheatAlert] = useState(null); // { reason: string } when user cheated
+    const gaveUpRef = useRef(false);
+    const editorContainerRef = useRef(null);
+    const inProgressRef = useRef(false);
 
     useEffect(() => {
         loadCompetition();
@@ -108,6 +115,59 @@ export default function BattleArena() {
         }, 100);
         return () => clearInterval(t);
     }, [emoteCooldownMs]);
+
+    inProgressRef.current = competition?.status === 'IN_PROGRESS';
+
+    /** Strict anti-cheat: on tab switch or paste, give up and lose immediately */
+    const giveUpAndLose = async (reason) => {
+        if (gaveUpRef.current || !id) return;
+        gaveUpRef.current = true;
+        try {
+            await axios.post(`${API}/competitions/${id}/give-up`, {}, { withCredentials: true });
+        } catch (err) {
+            console.error('Give-up error:', err);
+        }
+        setCheatAlert({ reason });
+    };
+
+    const closeCheatAlertAndLeave = () => {
+        setCheatAlert(null);
+        navigate('/competitions', { replace: true });
+    };
+
+    useEffect(() => {
+        if (!competition || competition.status !== 'IN_PROGRESS') return;
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') {
+                giveUpAndLose('You left the competition tab.');
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, [competition?.status, id]);
+
+    useEffect(() => {
+        if (!competition || competition.status !== 'IN_PROGRESS') return;
+        const onPaste = (e) => {
+            if (editorContainerRef.current?.contains(e.target)) {
+                e.preventDefault();
+                e.stopPropagation();
+                giveUpAndLose('Copy-paste is not allowed.');
+            }
+        };
+        document.addEventListener('paste', onPaste, true);
+        return () => document.removeEventListener('paste', onPaste, true);
+    }, [competition?.status, id]);
+
+    // If user navigates away from battle page (e.g. clicks another route), count as give-up
+    useEffect(() => {
+        const compId = id;
+        return () => {
+            if (inProgressRef.current && !gaveUpRef.current && compId) {
+                axios.post(`${API}/competitions/${compId}/give-up`, {}, { withCredentials: true }).catch(() => {});
+            }
+        };
+    }, [id]);
 
     useEffect(() => {
         if (competition && competition.status === 'IN_PROGRESS' && competition.startedAt) {

@@ -20,6 +20,24 @@ export class ChallengeController {
         return this.challengeService.findOne(id);
     }
 
+    @UseGuards(AuthGuard)
+    @Post(':id/run')
+    async runChallenge(@Param('id') id: string, @Body() body: { solution: string; stdin?: string }) {
+        return this.challengeService.runSolution(id, body.solution, body.stdin);
+    }
+
+    @UseGuards(AuthGuard)
+    @Post(':id/submit')
+    async submitChallenge(@Param('id') id: string, @Body() body: { solution: string }) {
+        return this.challengeService.submitSolution(id, body.solution);
+    }
+
+    @UseGuards(AuthGuard)
+    @Post(':id/hint')
+    async hintChallenge(@Param('id') id: string, @Body() body: { solution?: string }) {
+        return this.challengeService.getHint(id, body?.solution);
+    }
+
     @UseGuards(AuthGuard, AdminGuard)
     @Post()
     async createChallenge(@Request() req: { user?: { sub?: string } }, @Body() dto: CreateChallengeDto) {
