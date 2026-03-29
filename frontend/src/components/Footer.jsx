@@ -33,6 +33,7 @@ export default function Footer() {
                   <li><a href="/challenges">Challenge Path</a></li>
                   <li><a href="/mode/queue">Queue</a></li>
                   <li><a href="/leaderboard">LeaderBoard</a></li>
+                  <li><a href="/assistant">Assistant</a></li>
                 </ul>
               </div>
             </div>

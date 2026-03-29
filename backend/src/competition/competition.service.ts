@@ -1,13 +1,15 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Competition, CompetitionStatus, PlayerScore } from './competition.entity';
+import { Competition, CompetitionStatus, Difficulty, PlayerScore } from './competition.entity';
 import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
 
 import { AiService } from '../ai/ai.service';
 import { CodeRunnerService } from '../code-runner/code-runner.service';
 import { User } from '../user/User.entity';
+import { Game } from '../matchmaking/game.entity';
+import { BadgeService, BADGE_KEYS } from '../badge/badge.service';
 
 @Injectable()
 export class CompetitionService {
@@ -16,9 +18,39 @@ export class CompetitionService {
         private competitionRepository: Repository<Competition>,
         @InjectRepository(User)
         private userRepository: Repository<User>,
+        @InjectRepository(Game)
+        private gameRepository: Repository<Game>,
         private aiService: AiService,
         private codeRunner: CodeRunnerService,
+        private badgeService: BadgeService,
     ) { }
+
+    private async awardFirstCompetitionWinBadge(winnerId: string | undefined | null): Promise<void> {
+        if (!winnerId) return;
+
+        await this.badgeService.ensureBadgeDefinition({
+            key: BADGE_KEYS.FIRST_COMPETITION_WIN,
+            name: '1st Competition Win',
+            description: 'Won your first competition',
+            imagePath: '/public/Badges/1stcompwin.png',
+        });
+
+        await this.badgeService.awardBadgeToUser(winnerId, BADGE_KEYS.FIRST_COMPETITION_WIN);
+    }
+
+    private normalizeDifficulty(input: string | undefined | null): Difficulty {
+        const v = String(input || '').toUpperCase();
+        if (v === 'EASY') return Difficulty.EASY;
+        if (v === 'HARD') return Difficulty.HARD;
+        if (v === 'ALL' || !v) return Difficulty.MEDIUM;
+        return Difficulty.MEDIUM;
+    }
+
+    private normalizeLanguage(input: string | undefined | null): string {
+        const v = String(input || '').trim();
+        if (!v || v.toUpperCase() === 'ALL') return 'javascript';
+        return v;
+    }
 
 
 
@@ -222,6 +254,31 @@ export class CompetitionService {
             competition.endedAt = new Date();
             if (competition.winnerId) {
                 await this.awardXP(competition.winnerId, 100);
+                await this.awardFirstCompetitionWinBadge(competition.winnerId);
+            }
+
+            // If this competition originated from the queue, also store the result in the matchmaking matches collection.
+            if (competition.matchId) {
+                try {
+                    const matchObjectId = ObjectId.isValid(competition.matchId)
+                        ? new ObjectId(competition.matchId)
+                        : null;
+                    if (matchObjectId) {
+                        const match = await this.gameRepository.findOne({ where: { _id: matchObjectId } as any } as any);
+                        if (match) {
+                            match.result = {
+                                competitionId: String(competition._id),
+                                winnerId: competition.winnerId ?? null,
+                                aiVerdict: competition.aiVerdict ?? null,
+                                scores: competition.scores ?? [],
+                                endedAt: competition.endedAt,
+                            };
+                            await this.gameRepository.save(match as any);
+                        }
+                    }
+                } catch (e) {
+                    // Non-fatal: competition result is still persisted.
+                }
             }
         }
 
@@ -379,7 +436,74 @@ export class CompetitionService {
         // Award XP to the winner
         if (otherParticipantId) {
             await this.awardXP(otherParticipantId, 100);
+            await this.awardFirstCompetitionWinBadge(otherParticipantId);
         }
+
+        if (competition.matchId) {
+            try {
+                const matchObjectId = ObjectId.isValid(competition.matchId) ? new ObjectId(competition.matchId) : null;
+                if (matchObjectId) {
+                    const match = await this.gameRepository.findOne({ where: { _id: matchObjectId } as any } as any);
+                    if (match) {
+                        match.result = {
+                            competitionId: String(competition._id),
+                            winnerId: competition.winnerId ?? null,
+                            aiVerdict: competition.aiVerdict ?? null,
+                            scores: competition.scores ?? [],
+                            endedAt: competition.endedAt,
+                            forfeitBy: userId,
+                        };
+                        await this.gameRepository.save(match as any);
+                    }
+                }
+            } catch {
+                // Non-fatal
+            }
+        }
+
+        return this.competitionRepository.save(competition);
+    }
+
+    /**
+     * Create and immediately start a competition from the queue flow.
+     * Generates a fresh AI problem (or fallback) based on language/difficulty.
+     */
+    async createQueuedCompetition(params: {
+        hostId: string;
+        opponentId: string;
+        language: string;
+        difficulty: string;
+        matchId: string;
+        timeLimitMinutes?: number;
+    }): Promise<Competition> {
+        const joinCode = await this.generateUniqueCode();
+        const difficulty = this.normalizeDifficulty(params.difficulty);
+        const language = this.normalizeLanguage(params.language);
+
+        const generated = await this.aiService.generateProblem(language, difficulty);
+
+        const competition = new Competition();
+        competition.joinCode = joinCode;
+        competition.name = 'Queue Match';
+        competition.hostId = params.hostId;
+        competition.participants = [params.hostId, params.opponentId];
+        competition.maxParticipants = 2;
+        competition.participantReady = {
+            [params.hostId]: true,
+            [params.opponentId]: true,
+        };
+        competition.status = CompetitionStatus.IN_PROGRESS;
+        competition.difficulty = difficulty;
+        competition.timeLimit = params.timeLimitMinutes ?? 15;
+        competition.problemStatement = generated.problemStatement;
+        competition.testCases = generated.testCases || [];
+        competition.language = language;
+        competition.aim = generated.name;
+        competition.starterCode = undefined;
+        competition.scores = [];
+        competition.createdAt = new Date();
+        competition.startedAt = new Date();
+        competition.matchId = params.matchId;
 
         return this.competitionRepository.save(competition);
     }
@@ -416,18 +540,64 @@ export class CompetitionService {
         competition.status = CompetitionStatus.FINISHED;
         competition.endedAt = new Date();
 
+        if (competition.winnerId) {
+            await this.awardFirstCompetitionWinBadge(competition.winnerId);
+        }
+
         return this.competitionRepository.save(competition);
     }
 
     /**
-     * Get user's competitions
+     * Get user's competitions with opponent details
      */
-    async getMyCompetitions(userId: string): Promise<Competition[]> {
-        return this.competitionRepository.find({
+    async getMyCompetitions(userId: string): Promise<(Competition & { opponents: Array<{ userId: string; firstname: string; lastname: string; profilePicture?: string }> })[]> {
+        const competitions = await this.competitionRepository.find({
             where: {
                 participants: { $in: [userId] } as any,
             },
         });
+
+        // Fetch opponent details for each competition
+        const competitionsWithOpponents = await Promise.all(
+            competitions.map(async (competition) => {
+                const opponentIds = competition.participants.filter((id) => id !== userId);
+                const opponents = await Promise.all(
+                    opponentIds.map(async (opponentId) => {
+                        const user = await this.userRepository.findOne({
+                            where: { _id: new ObjectId(opponentId) },
+                        });
+                        return {
+                            userId: opponentId,
+                            firstname: user?.firstname || 'Unknown',
+                            lastname: user?.lastname || '',
+                            profilePicture: user?.profilePicture,
+                        };
+                    }),
+                );
+                return {
+                    ...competition,
+                    opponents,
+                };
+            }),
+        );
+
+        return competitionsWithOpponents;
+    }
+
+    /**
+     * Get the user's current active (IN_PROGRESS) competition, if any.
+     */
+    async getMyActiveCompetition(userId: string): Promise<Competition | null> {
+        const competitions = await this.competitionRepository.find({
+            where: {
+                participants: { $in: [userId] } as any,
+                status: CompetitionStatus.IN_PROGRESS,
+            } as any,
+            order: { startedAt: 'DESC' as any, createdAt: 'DESC' as any },
+            take: 1,
+        } as any);
+
+        return competitions?.[0] || null;
     }
 
     /**
