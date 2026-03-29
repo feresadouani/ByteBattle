@@ -256,6 +256,8 @@ export default function ChallengesPathPage() {
       {openCodeId && (() => {
         const level = pathLevels.find((l) => l._id === openCodeId);
         if (!level) return null;
+        const totalLevels = pathLevels.length || 1;
+        const difficultyClass = getDifficultyClass(level.order, totalLevels).replace('challenges-path-stage--', '');
         const expectedArr = getExpectedAnswers(level);
         const answerHint =
           expectedArr.length <= 1
@@ -271,9 +273,17 @@ export default function ChallengesPathPage() {
           >
             <div className="challenges-path-modal">
               <div className="challenges-path-modal-header">
-                <h2 id="challenges-path-modal-title" className="challenges-path-modal-title">
-                  Niveau {level.order} – Compléter le code
-                </h2>
+                <div className="challenges-path-modal-header-text">
+                  <span className="challenges-path-modal-kicker">
+                    Challenge Path · Niveau {level.order} / {totalLevels}
+                  </span>
+                  <h2 id="challenges-path-modal-title" className="challenges-path-modal-title">
+                    Compléter le code
+                  </h2>
+                  <span className={`challenges-path-modal-pill challenges-path-modal-pill--${difficultyClass}`}>
+                    Difficulté : {difficultyClass === 'easy' ? 'Facile' : difficultyClass === 'medium' ? 'Moyenne' : 'Difficile'}
+                  </span>
+                </div>
                 <button
                   type="button"
                   className="challenges-path-modal-close"
@@ -284,45 +294,55 @@ export default function ChallengesPathPage() {
                 </button>
               </div>
               <div className="challenges-path-modal-body">
-                <pre className="challenges-path-modal-code">
-                  <code>{level.code}</code>
-                </pre>
-                <label className="challenges-path-code-label" htmlFor="challenges-path-modal-answer">
-                  {answerHint}
-                </label>
-                <textarea
-                  id="challenges-path-modal-answer"
-                  className="challenges-path-modal-input"
-                  rows={expectedArr.length <= 1 ? 2 : Math.min(expectedArr.length + 1, 6)}
-                  value={codeAnswer[level._id] || ''}
-                  onChange={(e) => setCodeAnswer((prev) => ({ ...prev, [level._id]: e.target.value }))}
-                  placeholder={expectedArr.length <= 1 ? 'Ex: +' : 'Une réponse par ligne'}
-                  autoComplete="off"
-                />
-                <button
-                  type="button"
-                  className="challenges-path-code-submit"
-                  onClick={() => handleCodeSubmit(level)}
-                >
-                  Vérifier
-                </button>
-                {codeResult[level._id] && (
-                  <div
-                    className={`challenges-path-code-result ${codeResult[level._id].correct ? 'correct' : 'incorrect'}`}
-                    role="status"
-                    aria-live="polite"
-                  >
-                    {codeResult[level._id].correct ? (
-                      level.order < pathLevels.length ? (
-                        <>Correct ! Le niveau {level.order + 1} est débloqué.</>
-                      ) : (
-                        <>Correct !</>
-                      )
-                    ) : (
-                      <>Réponse incorrecte.</>
-                    )}
+                <div className="challenges-path-modal-column challenges-path-modal-column--code">
+                  <div className="challenges-path-modal-section-title">
+                    <span>Code à compléter</span>
                   </div>
-                )}
+                  <pre className="challenges-path-modal-code">
+                    <code>{level.code}</code>
+                  </pre>
+                </div>
+                <div className="challenges-path-modal-column challenges-path-modal-column--answer">
+                  <div className="challenges-path-modal-section-title">
+                    <span>Vos réponses</span>
+                  </div>
+                  <label className="challenges-path-code-label" htmlFor="challenges-path-modal-answer">
+                    {answerHint}
+                  </label>
+                  <textarea
+                    id="challenges-path-modal-answer"
+                    className="challenges-path-modal-input"
+                    rows={expectedArr.length <= 1 ? 3 : Math.min(expectedArr.length + 1, 7)}
+                    value={codeAnswer[level._id] || ''}
+                    onChange={(e) => setCodeAnswer((prev) => ({ ...prev, [level._id]: e.target.value }))}
+                    placeholder={expectedArr.length <= 1 ? 'Ex: +' : 'Une réponse par ligne'}
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    className="challenges-path-code-submit"
+                    onClick={() => handleCodeSubmit(level)}
+                  >
+                    Vérifier
+                  </button>
+                  {codeResult[level._id] && (
+                    <div
+                      className={`challenges-path-code-result ${codeResult[level._id].correct ? 'correct' : 'incorrect'}`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {codeResult[level._id].correct ? (
+                        level.order < pathLevels.length ? (
+                          <>Correct ! Le niveau {level.order + 1} est débloqué.</>
+                        ) : (
+                          <>Correct !</>
+                        )
+                      ) : (
+                        <>Réponse incorrecte.</>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

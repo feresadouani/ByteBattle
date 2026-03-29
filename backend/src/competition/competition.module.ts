@@ -19,7 +19,6 @@ import { CodeRunnerModule } from '../code-runner/code-runner.module';
         }),
         TypeOrmModule.forFeature([Competition, User, Game]),
         BadgeModule,
-    ,
         CodeRunnerModule,
     ],
     controllers: [CompetitionController],

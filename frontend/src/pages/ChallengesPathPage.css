@@ -421,19 +421,22 @@
 /* Modal – code completion (large) */
 .challenges-path-modal-overlay {
   position: fixed;
-  inset: 0;
+  top: 80px; /* laisse le header collé en haut, le modal commence en dessous */
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 1000;
   display: flex;
-  align-items: center;
+  align-items: flex-start; /* le modal démarre juste sous le header */
   justify-content: center;
-  padding: 1.5rem;
+  padding: 0.75rem 1.5rem 1.5rem;
   background: rgba(0, 0, 0, 0.7);
   overflow-y: auto;
 }
 .challenges-path-modal {
   width: 100%;
   max-width: 720px;
-  max-height: calc(100vh - 3rem);
+  max-height: calc(100vh - 80px - 2rem);
   display: flex;
   flex-direction: column;
   background: rgba(26, 26, 46, 0.98);
@@ -447,12 +450,43 @@
   justify-content: space-between;
   padding: 1rem 1.25rem;
   border-bottom: 1px solid rgba(108, 99, 255, 0.25);
+  background: radial-gradient(circle at top left, rgba(108, 99, 255, 0.35), transparent 55%);
+}
+.challenges-path-modal-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.challenges-path-modal-kicker {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.6);
 }
 .challenges-path-modal-title {
   font-size: 1.25rem;
   font-weight: 700;
   color: #fff;
   margin: 0;
+}
+.challenges-path-modal-pill {
+  align-self: flex-start;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.challenges-path-modal-pill--easy {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+.challenges-path-modal-pill--medium {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+}
+.challenges-path-modal-pill--hard {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
 }
 .challenges-path-modal-close {
   width: 40px;
@@ -479,7 +513,25 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  gap: 1.25rem;
+}
+.challenges-path-modal-column {
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
+}
+.challenges-path-modal-column--answer {
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  background: radial-gradient(circle at top right, rgba(108, 99, 255, 0.25), transparent 55%);
+  border: 1px solid rgba(108, 99, 255, 0.3);
+}
+.challenges-path-modal-section-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.7);
 }
 .challenges-path-modal-code {
   margin: 0;

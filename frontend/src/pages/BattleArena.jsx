@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment, useMemo, useRef } from 'react';
+import { useState, useEffect, Fragment, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Editor } from '@monaco-editor/react';
@@ -27,8 +27,14 @@ export default function BattleArena() {
     const [loading, setLoading] = useState(true);
     const [hint, setHint] = useState('');
     const [hintLoading, setHintLoading] = useState(false);
+    const [cheatAlert, setCheatAlert] = useState(null); // { reason: string } | null
+    const [runInput, setRunInput] = useState('');
+    const [runOutput, setRunOutput] = useState(null);
+    const [runLoading, setRunLoading] = useState(false);
 
     const socketRef = useRef(null);
+    const editorContainerRef = useRef(null);
+    const cheatForfeitInFlight = useRef(false);
     const [emotes, setEmotes] = useState([]); // { id, fromUserId, text, ts }
     const [emoteCooldownMs, setEmoteCooldownMs] = useState(0);
 
@@ -39,6 +45,10 @@ export default function BattleArena() {
 
     useEffect(() => {
         loadCompetition();
+    }, [id]);
+
+    useEffect(() => {
+        cheatForfeitInFlight.current = false;
     }, [id]);
 
     // Socket.io emotes channel (per competition)
@@ -250,6 +260,44 @@ export default function BattleArena() {
         }
     };
 
+    const giveUpAndLose = useCallback(
+        async (reason) => {
+            if (!id || competition?.status !== 'IN_PROGRESS' || cheatForfeitInFlight.current) return;
+            cheatForfeitInFlight.current = true;
+            try {
+                const { data } = await axios.post(
+                    `${API}/competitions/${id}/give-up`,
+                    {},
+                    { withCredentials: true }
+                );
+                setCompetition(data);
+                setCheatAlert({ reason: reason || 'Fair play violation.' });
+            } catch (error) {
+                cheatForfeitInFlight.current = false;
+                setMessage('Error: ' + (error.response?.data?.message || error.message));
+                setCheatAlert({ reason: reason || 'Fair play violation.' });
+            }
+        },
+        [id, competition?.status]
+    );
+
+    useEffect(() => {
+        if (!id || competition?.status !== 'IN_PROGRESS') return;
+
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') {
+                giveUpAndLose('Leaving the battle page is not allowed.');
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, [id, competition?.status, giveUpAndLose]);
+
+    const closeCheatAlertAndLeave = useCallback(() => {
+        setCheatAlert(null);
+        sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
+        navigate('/competitions');
+    }, [navigate]);
 
     const formatTime = (seconds) => {
         const mins = Math.floor(seconds / 60);
