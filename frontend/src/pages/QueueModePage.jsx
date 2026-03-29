@@ -9,6 +9,9 @@ import { io } from 'socket.io-client';
 import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../config/api';
 
 const API = API_BASE_URL;
+const QUEUE_STATE_KEY = 'league_queue_state_v1';
+const QUEUE_CLIENT_ID_KEY = 'league_queue_client_id_v1';
+const QUEUE_RESTORE_MAX_AGE_MS = 45_000;
 
 // Floating code particles config
 const PARTICLES = [
@@ -61,16 +64,134 @@ export default function QueueModePage() {
     const [matchAnim, setMatchAnim] = useState(null); // { myName, myAvatarUrl, oppName, oppAvatarUrl, gameId }
 
     const [queueSessionId, setQueueSessionId] = useState(null);
-    const [clientId] = useState(() => `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`);
+    const [clientId] = useState(() => {
+        try {
+            const existing = localStorage.getItem(QUEUE_CLIENT_ID_KEY);
+            if (existing) return existing;
+            const created = `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+            localStorage.setItem(QUEUE_CLIENT_ID_KEY, created);
+            return created;
+        } catch {
+            return `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        }
+    });
     const bcRef = useRef(null);
     const socketRef = useRef(null);
-    const stateRef = useRef({ inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: null });
+    const stateRef = useRef({ inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', queueSessionId: null, user: null });
     const offerOpponentRef = useRef(null); // { name, avatarUrl }
 
     const [offerModal, setOfferModal] = useState(null);
     const acceptancesRef = useRef({});
     const validOfferIdsRef = useRef(new Set());
     const offerTimerRef = useRef(null); // tracks the active countdown interval
+
+    const persistQueueState = (next) => {
+        try {
+            if (!next?.inQueue) {
+                localStorage.removeItem(QUEUE_STATE_KEY);
+                return;
+            }
+            localStorage.setItem(
+                QUEUE_STATE_KEY,
+                JSON.stringify({
+                    ...next,
+                    updatedAt: Date.now(),
+                }),
+            );
+        } catch (e) { }
+    };
+
+    const clearQueueState = () => {
+        try { localStorage.removeItem(QUEUE_STATE_KEY); } catch (e) { }
+    };
+
+    const emitJoinQueue = (sessionId, lang, diff) => {
+        const payload = {
+            language: lang,
+            difficulty: diff,
+            clientId,
+            queueSessionId: sessionId,
+            user: {
+                id: user?.id || user?._id,
+                firstname: user?.firstname,
+                lastname: user?.lastname,
+                email: user?.email,
+                profilePicture: user?.profilePicture || null,
+            },
+        };
+
+        const socket = socketRef.current;
+        if (!socket) return;
+
+        const runEmit = () => {
+            try { socket.emit('join_queue', payload); } catch (e) { }
+        };
+
+        if (socket.connected) {
+            runEmit();
+            return;
+        }
+
+        try {
+            socket.once('connect', runEmit);
+            socket.connect();
+        } catch (e) { }
+    };
+
+    useEffect(() => {
+        if (!user) return;
+        try {
+            // Only auto-resume queue on an actual browser refresh, not on normal navigation.
+            const navEntry = performance.getEntriesByType?.('navigation')?.[0];
+            const navType = navEntry?.type || 'navigate';
+            const isReload = navType === 'reload';
+            if (!isReload) return;
+
+            const raw = localStorage.getItem(QUEUE_STATE_KEY);
+            if (!raw) return;
+            const saved = JSON.parse(raw);
+            if (!saved || !saved.inQueue) return;
+
+            const updatedAt = Number(saved.updatedAt || 0);
+            if (!updatedAt || Date.now() - updatedAt > QUEUE_RESTORE_MAX_AGE_MS) {
+                clearQueueState();
+                return;
+            }
+
+            const me = String(user?.id || user?._id || '');
+            if (!me || String(saved.userId || '') !== me) {
+                return;
+            }
+
+            const restoredLanguage = saved.languageFilter || 'ALL';
+            const restoredDifficulty = saved.difficultyFilter || 'ALL';
+            const restoredSession = saved.queueSessionId || `session_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+
+            setLanguageFilter(restoredLanguage);
+            setDifficultyFilter(restoredDifficulty);
+            setQueueSessionId(restoredSession);
+            setInQueue(true);
+            setSearching(true);
+            setMatched(false);
+            setElapsed(0);
+            stateRef.current = {
+                inQueue: true,
+                languageFilter: restoredLanguage,
+                difficultyFilter: restoredDifficulty,
+                queueSessionId: restoredSession,
+                user,
+            };
+
+            persistQueueState({
+                inQueue: true,
+                userId: me,
+                languageFilter: restoredLanguage,
+                difficultyFilter: restoredDifficulty,
+                queueSessionId: restoredSession,
+            });
+        } catch (e) { }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.id, user?._id]);
 
     // ── Elapsed timer while in queue ──────────────────────────────
     useEffect(() => {
@@ -85,6 +206,11 @@ export default function QueueModePage() {
         return `${m}:${sec.toString().padStart(2, '0')}`;
     };
 
+    // Keep latest local state for socket callbacks without recreating socket.
+    useEffect(() => {
+        stateRef.current = { inQueue, languageFilter, difficultyFilter, queueSessionId, user };
+    }, [inQueue, languageFilter, difficultyFilter, queueSessionId, user]);
+
     // ── Socket setup ──────────────────────────────────────────────
     useEffect(() => {
         try {
@@ -92,6 +218,13 @@ export default function QueueModePage() {
                 query: { clientId, userId: user?.id, name: user?.firstname || user?.email },
             });
             socketRef.current = socket;
+
+            socket.on('connect', () => {
+                const st = stateRef.current;
+                if (st?.inQueue && st?.queueSessionId) {
+                    emitJoinQueue(st.queueSessionId, st.languageFilter || 'ALL', st.difficultyFilter || 'ALL');
+                }
+            });
 
             socket.on('offer', (payload) => {
                 if (!stateRef.current.inQueue) return;
@@ -114,23 +247,44 @@ export default function QueueModePage() {
             socket.on('offer_cancelled', (p) => {
                 clearOfferTimer();
                 if (p?.reason === 'declined') {
-                    // Server confirmed a decline — show message briefly then remove both from queue
+                    // If this client already left queue (manual decline), keep it that way.
+                    if (!stateRef.current.inQueue) {
+                        setOfferModal(null);
+                        return;
+                    }
+                    // Opponent side remains queued and continues searching.
                     setOfferModal(o => o ? { ...o, declined: true } : o);
-                    setTimeout(() => leaveQueue(), 1800);
+                    setTimeout(() => continueQueueSearch(), 1200);
                 } else {
-                    // Timed out server-side — just close modal
-                    setOfferModal(null);
+                    // Timed out server-side — stay queued and keep searching.
+                    continueQueueSearch();
                 }
+            });
+
+            socket.on('match_preparing', (p) => {
+                setOfferModal((o) => {
+                    if (!o) return o;
+                    if (p?.offerId && o.offerId !== p.offerId) return o;
+                    return { ...o, opponentAccepted: true, preparing: true };
+                });
             });
 
             // opponent_declined arrives alongside offer_cancelled — kept as a redundant safety net
             socket.on('opponent_declined', () => {
                 clearOfferTimer();
                 setOfferModal(o => o ? { ...o, declined: true } : o);
-                setTimeout(() => leaveQueue(), 1800);
+                setTimeout(() => continueQueueSearch(), 1200);
+            });
+
+            socket.on('queue_requeued', () => {
+                setInQueue(true);
+                setSearching(true);
+                setMatched(false);
+                setOpponent(null);
             });
 
             socket.on('game_created', (p) => {
+                const competitionId = p?.competitionId || p?.game?.competitionId || null;
                 const gameId = p?.game?._id || p?.game?.id || null;
                 const playerNames = Array.isArray(p?.game?.playerNames) ? p.game.playerNames : [];
                 const myNameFromUser = getDisplayNameFromUser(user) || myDisplayName;
@@ -150,19 +304,18 @@ export default function QueueModePage() {
                 setOfferModal(null);
                 leaveQueue();
                 // Show animation then navigate
-                triggerMatchAnimation(gameId, { name: oppName, avatarUrl: oppAvatarUrl });
+                triggerMatchAnimation(competitionId, { name: oppName, avatarUrl: oppAvatarUrl });
             });
         } catch (e) {
             console.warn('Socket init failed', e);
         }
 
-        stateRef.current = { inQueue, languageFilter, difficultyFilter, user };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         return () => {
             // Disconnect old socket when effect re-runs or component unmounts
             try { socket.disconnect(); } catch (e) { }
         };
-    }, [inQueue, languageFilter, difficultyFilter, user, queueSessionId]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [clientId, user?.id, user?.email]);
 
     // ── BroadcastChannel setup ────────────────────────────────────
     useEffect(() => {
@@ -232,20 +385,23 @@ export default function QueueModePage() {
                     setOfferModal(o => (o && o.offerId === offerId) ? { ...o, opponentAccepted: true } : o);
                 }
                 if (acc.has(clientId) && acc.size >= 2) {
-                    const games = JSON.parse(localStorage.getItem('mock_games') || '[]');
-                    const newGame = {
-                        id: `g_${Date.now()}`, players: Array.from(acc),
-                        offerId, startedAt: Date.now(),
-                        settings: acceptancesRef.current[offerId].offer?.opponent || {},
-                    };
-                    games.push(newGame);
-                    localStorage.setItem('mock_games', JSON.stringify(games));
-                    bcRef.current.postMessage({ type: 'game_created', game: newGame });
-                    const oppNameBC = acceptancesRef.current[offerId].offer?.opponent?.name || null;
-                    const oppAvatarUrlBC = resolveAvatarUrl(acceptancesRef.current[offerId].offer?.opponent?.profilePicture);
-                    setOfferModal(null);
-                    leaveQueue();
-                    triggerMatchAnimation(newGame.id, { name: oppNameBC, avatarUrl: oppAvatarUrlBC });
+                    setOfferModal(o => (o && o.offerId === offerId) ? { ...o, opponentAccepted: true, preparing: true } : o);
+                    setTimeout(() => {
+                        const games = JSON.parse(localStorage.getItem('mock_games') || '[]');
+                        const newGame = {
+                            id: `g_${Date.now()}`, players: Array.from(acc),
+                            offerId, startedAt: Date.now(),
+                            settings: acceptancesRef.current[offerId].offer?.opponent || {},
+                        };
+                        games.push(newGame);
+                        localStorage.setItem('mock_games', JSON.stringify(games));
+                        bcRef.current.postMessage({ type: 'game_created', game: newGame });
+                        const oppNameBC = acceptancesRef.current[offerId].offer?.opponent?.name || null;
+                        const oppAvatarUrlBC = resolveAvatarUrl(acceptancesRef.current[offerId].offer?.opponent?.profilePicture);
+                        setOfferModal(null);
+                        leaveQueue();
+                        triggerMatchAnimation(newGame.id, { name: oppNameBC, avatarUrl: oppAvatarUrlBC });
+                    }, 1400);
                 }
             }
 
@@ -262,10 +418,11 @@ export default function QueueModePage() {
             }
 
             if (msg.type === 'decline') {
-                // Show declined state briefly, then remove this player from queue too
+                if (msg.from === clientId) return;
+                // Show declined state briefly, then continue searching in queue.
                 clearOfferTimer();
                 setOfferModal(o => (o && o.offerId === msg.offerId) ? { ...o, declined: true } : o);
-                setTimeout(() => leaveQueue(), 1800);
+                setTimeout(() => continueQueueSearch(), 1200);
             }
         };
 
@@ -320,7 +477,14 @@ export default function QueueModePage() {
         setSearching(true);
         setMatched(false);
         setElapsed(0);
-        stateRef.current = { inQueue: true, languageFilter, difficultyFilter, user };
+        stateRef.current = { inQueue: true, languageFilter, difficultyFilter, queueSessionId: newSessionId, user };
+        persistQueueState({
+            inQueue: true,
+            userId: String(user?.id || user?._id || ''),
+            languageFilter,
+            difficultyFilter,
+            queueSessionId: newSessionId,
+        });
 
         const possible = challenges.find(c => {
             const diffMatch = difficultyFilter === 'ALL' || (c.difficulty && c.difficulty.toUpperCase() === difficultyFilter);
@@ -341,22 +505,7 @@ export default function QueueModePage() {
 
         try { bcRef.current?.postMessage({ type: 'join', clientId, settings: { language: languageFilter, difficulty: difficultyFilter }, user: { name: user?.firstname || user?.email } }); }
         catch (e) { }
-        try {
-            socketRef.current?.emit('join_queue', {
-                language: languageFilter,
-                difficulty: difficultyFilter,
-                clientId,
-                queueSessionId: newSessionId,
-                user: {
-                    id: user?._id,
-                    firstname: user?.firstname,
-                    lastname: user?.lastname,
-                    email: user?.email,
-                    profilePicture: user?.profilePicture || null,
-                },
-            });
-        }
-        catch (e) { }
+        emitJoinQueue(newSessionId, languageFilter, difficultyFilter);
     }
 
     function clearOfferTimer() {
@@ -364,6 +513,13 @@ export default function QueueModePage() {
             clearInterval(offerTimerRef.current);
             offerTimerRef.current = null;
         }
+    }
+
+    function continueQueueSearch() {
+        setMatched(false);
+        setOpponent(null);
+        setSearching(true);
+        setOfferModal(null);
     }
 
     function leaveQueue() {
@@ -376,9 +532,17 @@ export default function QueueModePage() {
         setQueueSessionId(null);
         validOfferIdsRef.current.clear();
         acceptancesRef.current = {};
-        stateRef.current = { inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: stateRef.current.user };
+        stateRef.current = { inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', queueSessionId: null, user: stateRef.current.user };
+        clearQueueState();
         try { bcRef.current?.postMessage({ type: 'leave', clientId }); } catch (e) { }
-        try { socketRef.current?.emit('leave_queue', { clientId }); } catch (e) { }
+        try {
+            socketRef.current?.emit('leave_queue', {
+                clientId,
+                queueSessionId,
+                language: languageFilter,
+                difficulty: difficultyFilter,
+            });
+        } catch (e) { }
     }
 
     // ── 1v1 animation then navigate ───────────────────────────────
@@ -405,23 +569,42 @@ export default function QueueModePage() {
         setTimeout(() => {
             setMatchAnim(null);
             if (gameId) {
-                // navigate(`/battle/${gameId}`); // uncomment when 1v1 page is ready
+                navigate(`/battle/${gameId}`);
             }
         }, 4500);
     }
 
     // ── Offer modal ───────────────────────────────────────────────
     const OFFER_COUNTDOWN = 10;
+    const OFFER_COUNTDOWN_MS = OFFER_COUNTDOWN * 1000;
 
     function showOfferModal(offer) {
         // Always clear any previous running timer before showing a new offer
         clearOfferTimer();
 
-        setOfferModal({ ...offer, countdown: OFFER_COUNTDOWN, accepted: false, declined: false });
-        let remaining = OFFER_COUNTDOWN;
+        const expiresAt = Number(offer?.offerExpiresAt) || (Date.now() + OFFER_COUNTDOWN_MS);
+        const initialRemaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+
+        setOfferModal({
+            ...offer,
+            offerExpiresAt: expiresAt,
+            countdown: initialRemaining,
+            accepted: !!offer?.accepted,
+            opponentAccepted: !!offer?.opponentAccepted,
+            declined: false,
+        });
+
+        if (initialRemaining <= 0) {
+            if (stateRef.current.inQueue) {
+                try { socketRef.current?.emit('decline_offer', { offerId: offer.offerId }); } catch (e) { }
+                setOfferModal(o => (o && o.offerId === offer.offerId) ? { ...o, declined: true, timedOut: true } : o);
+                setTimeout(() => continueQueueSearch(), 1200);
+            }
+            return;
+        }
 
         offerTimerRef.current = setInterval(() => {
-            remaining -= 1;
+            const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
             setOfferModal(o => {
                 // If the modal was already dismissed (null) or belongs to a different offer, stop
                 if (!o || o.offerId !== offer.offerId) {
@@ -432,13 +615,13 @@ export default function QueueModePage() {
             });
             if (remaining <= 0) {
                 clearOfferTimer();
-                // Only auto-decline if we are still logically in queue
+                // Auto-decline offer but keep the player queued.
                 if (stateRef.current.inQueue) {
                     bcRef.current?.postMessage({ type: 'decline', offerId: offer.offerId, from: clientId });
                     try { socketRef.current?.emit('decline_offer', { offerId: offer.offerId }); } catch (e) { }
-                    // Show timed-out state briefly, then leave queue (timer expired = forfeit spot)
+                    // Show timed-out state briefly, then continue queue search.
                     setOfferModal(o => (o && o.offerId === offer.offerId) ? { ...o, declined: true, timedOut: true } : o);
-                    setTimeout(() => leaveQueue(), 1800);
+                    setTimeout(() => continueQueueSearch(), 1200);
                 }
             }
         }, 1000);
@@ -463,7 +646,6 @@ export default function QueueModePage() {
         clearOfferTimer();
         bcRef.current?.postMessage({ type: 'decline', offerId, from: clientId });
         if (socketRef.current?.connected) socketRef.current.emit('decline_offer', { offerId });
-        setOfferModal(null);
         leaveQueue();
     }
 
@@ -756,13 +938,26 @@ export default function QueueModePage() {
                                     </>
                                 ) : (
                                     <>
-                                        <div className={`q-modal-status ${offerModal.opponentAccepted ? 'q-modal-status--both' : 'q-modal-status--waiting'}`}>
-                                            {offerModal.opponentAccepted
+                                        <div
+                                            className={`q-modal-status ${offerModal.preparing ? 'q-modal-status--preparing' : (offerModal.opponentAccepted ? 'q-modal-status--both' : 'q-modal-status--waiting')}`}
+                                        >
+                                            {offerModal.preparing ? (
+                                                <span className="q-preparing-inline">
+                                                    🛠 Preparing game
+                                                    <span className="q-inline-dots" aria-hidden="true">
+                                                        <span className="q-inline-dot" />
+                                                        <span className="q-inline-dot" />
+                                                        <span className="q-inline-dot" />
+                                                    </span>
+                                                </span>
+                                            ) : offerModal.opponentAccepted
                                                 ? '🎮 Both players ready — starting now!'
                                                 : '⏳ Accepted — waiting for opponent...'}
                                         </div>
                                         <div className="q-modal-actions">
-                                            <button className="q-btn-accept" disabled>Accepted</button>
+                                            <button className="q-btn-accept" disabled>
+                                                {offerModal.preparing ? 'Preparing...' : 'Accepted'}
+                                            </button>
                                         </div>
                                     </>
                                 )}
@@ -771,7 +966,7 @@ export default function QueueModePage() {
                             <>
                                 <div className="q-modal-status q-modal-status--declined">
                                     {offerModal.timedOut
-                                        ? '⏱ Time ran out. You left the queue.'
+                                        ? '⏱ Time ran out. Staying in queue and searching for a new match…'
                                         : '✕ Opponent declined — searching for a new match…'}
                                 </div>
                                 {/* Only show close button if the player is being removed from queue (timed out / they declined) */}

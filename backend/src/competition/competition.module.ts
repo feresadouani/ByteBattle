@@ -6,7 +6,9 @@ import { Competition } from './competition.entity';
 import { AiService } from '../ai/ai.service';
 import { User } from '../user/User.entity';
 import { JwtModule } from '@nestjs/jwt';
-import { CodeRunnerModule } from '../code-runner/code-runner.module';
+import { Game } from '../matchmaking/game.entity';
+import { BadgeModule } from '../badge/badge.module';
+import { CompetitionGateway } from './competition.gateway';
 
 @Module({
     imports: [
@@ -14,11 +16,13 @@ import { CodeRunnerModule } from '../code-runner/code-runner.module';
             secret: process.env.JWT_SECRET || 'default-secret-change-in-production',
             signOptions: { expiresIn: '1d' },
         }),
-        TypeOrmModule.forFeature([Competition, User]),
-        CodeRunnerModule,
+        TypeOrmModule.forFeature([Competition, User, Game]),
+        BadgeModule,
     ],
+
+
     controllers: [CompetitionController],
-    providers: [CompetitionService, AiService],
+    providers: [CompetitionService, AiService, CompetitionGateway],
     exports: [CompetitionService],
 })
 export class CompetitionModule { }

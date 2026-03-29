@@ -643,6 +643,16 @@ export default function DashboardLayout() {
                 </Link>
               </li>
               <li
+                className={`side-nav-item ${location.pathname.includes("badges") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/badges" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-award" />
+                  </span>
+                  <span className="menu-text">Badges</span>
+                </Link>
+              </li>
+              <li
                 className={`side-nav-item ${location.pathname.includes("support") ? "active" : ""}`}
               >
                 <Link to="/dashboard/support" className="side-nav-link">
@@ -650,6 +660,16 @@ export default function DashboardLayout() {
                     <i className="ti ti-lifebuoy" />
                   </span>
                   <span className="menu-text">Support</span>
+                </Link>
+              </li>
+              <li
+                className={`side-nav-item ${location.pathname.includes("project-reviews") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/project-reviews" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-git-branch" />
+                  </span>
+                  <span className="menu-text">Project Reviews</span>
                 </Link>
               </li>
               <li

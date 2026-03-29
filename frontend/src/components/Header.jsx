@@ -108,6 +108,13 @@ export default function Header() {
                       <Link className="dropdown-item" to="/mode/queue">
                         Queue
                       </Link>
+                      <Link className="dropdown-item" to="/project-review">
+                        Project Review
+                      </Link>
+                      <div className="dropdown-divider" />
+                      <Link className="dropdown-item" to="/quiz">
+                        Quiz
+                      </Link>
                     </div>
                   </li>
                   <li className="nav-item">
@@ -152,6 +159,13 @@ export default function Header() {
                           </li>
                         )}
                       </ul>
+                    </li>
+                  )}
+                  {user && (
+                    <li className="nav-item">
+                      <Link className="nav-link" to="/assistant">
+                        Assistant
+                      </Link>
                     </li>
                   )}
                   {!user && (
@@ -224,6 +238,10 @@ export default function Header() {
                       <Link className="dropdown-item" to="/profile">
                         <i className="fas fa-user-circle icon" />
                         My Profile
+                      </Link>
+                      <Link className="dropdown-item" to="/history">
+                        <i className="fas fa-history icon" />
+                        My History
                       </Link>
                       {user.role === "ADMIN" && (
                         <Link className="dropdown-item" to="/dashboard">

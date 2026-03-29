@@ -24,7 +24,16 @@ import { SupportModule } from './support/support.module';
 import { SupportTicket } from './support/support-ticket.entity';
 import { PathLevelModule } from './path-level/path-level.module';
 import { PathLevel } from './path-level/path-level.entity';
-import { AdminModule } from './admin/admin.module';
+import { BadgeModule } from './badge/badge.module';
+import { Badge } from './badge/badge.entity';
+import { UserBadge } from './badge/user-badge.entity';
+import { QuizModule } from './quiz/quiz.module';
+import { Quiz } from './quiz/quiz.entity';
+import { QuizResult } from './quiz/quiz-result.entity';
+import { AssistantModule } from './assistant/assistant.module';
+import { AssistantConversation } from './assistant/assistant-conversation.entity';
+import { ProjectReviewModule } from './project-review/project-review.module';
+import { ProjectReview } from './project-review/project-review.entity';
 
 @Module({
   imports: [
@@ -40,8 +49,26 @@ import { AdminModule } from './admin/admin.module';
     }),
     TypeOrmModule.forRoot({
       type: 'mongodb',
-      url: process.env.DATABASE_URL || 'mongodb://localhost:27017/LeagueOfCodes',
-      entities: [User, Competition, Challenge, Language, Game, PasswordResetToken, Rank, SupportTicket, PathLevel],
+      host: 'localhost',
+      port: 27017,
+      database: 'LeagueOfCodes',
+      entities: [
+        User,
+        Competition,
+        Challenge,
+        Language,
+        Game,
+        PasswordResetToken,
+        Rank,
+        SupportTicket,
+        PathLevel,
+        Badge,
+        UserBadge,
+        Quiz,
+        QuizResult,
+        AssistantConversation,
+        ProjectReview,
+      ],
       synchronize: true,
       logging: true,
     }),
@@ -54,7 +81,10 @@ import { AdminModule } from './admin/admin.module';
     RankModule,
     SupportModule,
     PathLevelModule,
-    AdminModule,
+    BadgeModule,
+    QuizModule,
+    AssistantModule,
+    ProjectReviewModule,
   ],
   controllers: [AppController],
   providers: [

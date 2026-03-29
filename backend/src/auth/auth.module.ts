@@ -8,6 +8,7 @@ import { PasswordResetService } from './password-reset.service';
 import { PasswordResetToken } from './password-reset-token.entity';
 import { PasswordChangeRateLimitMiddleware, VerificationCodeRateLimitMiddleware } from './rate-limit.middleware';
 import { UserModule } from '../user/user.module';
+import { BadgeModule } from '../badge/badge.module';
 
 function parseExpiresIn(value: string): number {
   const match = value.match(/^(\d+)([smhd])?$/);
@@ -27,6 +28,7 @@ function parseExpiresIn(value: string): number {
         : {},
     }),
     UserModule,
+    BadgeModule,
     TypeOrmModule.forFeature([PasswordResetToken]),
   ],
   controllers: [AuthController],

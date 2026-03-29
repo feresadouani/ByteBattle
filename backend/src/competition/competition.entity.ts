@@ -107,6 +107,10 @@ export class Competition {
     @Column({ type: 'json', default: [] })
     scores: PlayerScore[];
 
+    /** Optional reference to a matchmaking Game (_id as string) when created from the queue flow */
+    @Column({ nullable: true })
+    matchId?: string;
+
 
     @Column()
     createdAt: Date;

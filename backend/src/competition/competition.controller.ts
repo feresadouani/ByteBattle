@@ -169,6 +169,15 @@ export class CompetitionController {
      * Get user's competitions
      */
     @UseGuards(AuthGuard)
+    @Get('my/active')
+    async getMyActiveCompetition(@Request() req) {
+        return this.competitionService.getMyActiveCompetition(req.user.sub);
+    }
+
+    /**
+     * Get user's competitions
+     */
+    @UseGuards(AuthGuard)
     @Get('my/all')
     async getMyCompetitions(@Request() req) {
         return this.competitionService.getMyCompetitions(req.user.sub);
