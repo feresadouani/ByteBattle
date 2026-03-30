@@ -6,6 +6,7 @@ pipeline {
         DOCKERHUB_REPO_FRONT = "feresadouani/frontend"
         IMAGE_TAG = "${env.BUILD_NUMBER}"
         DOCKERHUB_CRED_ID = "dockerhub"
+        
     }
 
     stages {
