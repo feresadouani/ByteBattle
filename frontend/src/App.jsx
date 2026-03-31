@@ -19,6 +19,10 @@ const SupportMyTicketsPage = lazy(() => import('./pages/SupportMyTicketsPage'));
 const SupportTicketPage = lazy(() => import('./pages/SupportTicketPage'));
 const SupportIncomingTicketsPage = lazy(() => import('./pages/SupportIncomingTicketsPage'));
 const ProjectReviewPage = lazy(() => import('./pages/ProjectReviewPage'));
+const HackathonsPage = lazy(() => import('./pages/HackathonsPage'));
+const HackathonDetailPage = lazy(() => import('./pages/HackathonDetailPage'));
+const DashboardHackathons = lazy(() => import('./pages/DashboardHackathons'));
+const DashboardHackathonSubmissions = lazy(() => import('./pages/DashboardHackathonSubmissions'));
 const AssistantChatPage = lazy(() => import('./pages/AssistantChatPage'));
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
@@ -70,6 +74,9 @@ function App() {
           <Route path="/support/tickets/:id" element={<SupportTicketPage />} />
           <Route path="/support/incoming" element={<SupportIncomingTicketsPage />} />
           <Route path="/project-review" element={<ProjectReviewPage />} />
+          <Route path="/hackathons" element={<HackathonsPage />} />
+          <Route path="/hackathons/:id" element={<HackathonDetailPage />} />
+          <Route path="/hackatons" element={<Navigate to="/hackathons" replace />} />
           <Route path="/assistant" element={<AssistantChatPage />} />
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<DashboardProjects />} />
@@ -79,6 +86,11 @@ function App() {
             <Route path="languages" element={<DashboardLanguages />} />
             <Route path="ranks" element={<DashboardRanks />} />
             <Route path="support" element={<DashboardSupport />} />
+            <Route
+              path="hackathons/:hackathonId/submissions"
+              element={<DashboardHackathonSubmissions />}
+            />
+            <Route path="hackathons" element={<DashboardHackathons />} />
             <Route path="project-reviews" element={<DashboardProjectReviews />} />
             <Route path="project-reviews/:id" element={<DashboardProjectReviewDetail />} />
             <Route path="support/:id" element={<DashboardSupportTicket />} />
