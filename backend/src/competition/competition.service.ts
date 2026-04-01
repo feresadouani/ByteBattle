@@ -594,6 +594,50 @@ export class CompetitionService {
         return this.competitionRepository.save(competition);
     }
 
+    async createQueued2v2Competition(params: {
+        playerIds: string[];
+        hostId: string;
+        language: string;
+        difficulty: string;
+        matchId: string;
+        teams?: any;
+        timeLimitMinutes?: number;
+    }): Promise<Competition> {
+        const joinCode = await this.generateUniqueCode();
+        const difficulty = this.normalizeDifficulty(params.difficulty);
+        const language = this.normalizeLanguage(params.language);
+
+        const generated = await this.aiService.generateProblem(language, difficulty);
+
+        const competition = new Competition();
+        competition.joinCode = joinCode;
+        competition.name = '2v2 Queue Match';
+        competition.hostId = params.hostId;
+        competition.participants = params.playerIds;
+        if (params.teams) {
+            competition.teams = params.teams;
+        }
+        competition.maxParticipants = 4;
+        competition.participantReady = {};
+        for (const playerId of params.playerIds) {
+            competition.participantReady[playerId] = true;
+        }
+        competition.status = CompetitionStatus.IN_PROGRESS;
+        competition.difficulty = difficulty;
+        competition.timeLimit = params.timeLimitMinutes ?? 15;
+        competition.problemStatement = generated.problemStatement;
+        competition.testCases = generated.testCases || [];
+        competition.language = language;
+        competition.aim = generated.name;
+        competition.starterCode = undefined;
+        competition.scores = [];
+        competition.createdAt = new Date();
+        competition.startedAt = new Date();
+        competition.matchId = params.matchId;
+
+        return this.competitionRepository.save(competition);
+    }
+
 
     /**
      * Generate an AI problem

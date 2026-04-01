@@ -623,6 +623,16 @@ export default function DashboardLayout() {
                 </Link>
               </li>
               <li
+                className={`side-nav-item ${location.pathname.includes("solo-stages") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/solo-stages" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-trophy" />
+                  </span>
+                  <span className="menu-text">Solo Stages</span>
+                </Link>
+              </li>
+              <li
                 className={`side-nav-item ${location.pathname.includes("languages") ? "active" : ""}`}
               >
                 <Link to="/dashboard/languages" className="side-nav-link">

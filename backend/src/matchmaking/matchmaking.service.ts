@@ -10,17 +10,21 @@ type ClientInfo = {
   queueSessionId?: string;
   user?: any;
   joinedAt: number;
+  mode?: string; // '1v1' or '2v2'
 };
 
 type Offer = {
   id: string;
   a: ClientInfo;
   b: ClientInfo;
+  c?: ClientInfo; // For 2v2
+  d?: ClientInfo; // For 2v2
+  mode?: string; // '1v1' or '2v2'
   settings: any;
   createdAt: number;
   expiresAt: number;
   timeout?: NodeJS.Timeout;
-  acceptances: Set<string>;
+  acceptances: Set<string>; // clientIds that have accepted
 };
 
 @Injectable()
@@ -68,13 +72,15 @@ export class MatchmakingService {
     return this.cancelledSessions.has(k);
   }
 
-  /** Parse a settingsKey back into { language, difficulty } */
-  private parseKey(key: QueueKey): { language: string; difficulty: string } {
+  /** Parse a settingsKey back into { language, difficulty, mode } */
+  private parseKey(key: QueueKey): { language: string; difficulty: string; mode: string } {
     const langMatch = key.match(/lang:([^:]+)/);
     const diffMatch = key.match(/diff:([^:]+)/);
+    const modeMatch = key.match(/mode:([^:]+)/);
     return {
       language: langMatch?.[1] ?? 'ALL',
       difficulty: diffMatch?.[1] ?? 'ALL',
+      mode: modeMatch?.[1] ?? '1v1',
     };
   }
 
@@ -104,12 +110,14 @@ export class MatchmakingService {
   }
 
   findMatchAndPop(key: QueueKey, client: ClientInfo): ClientInfo | null {
-    const { language: wantLang, difficulty: wantDiff } = this.parseKey(key);
+    const { language: wantLang, difficulty: wantDiff, mode: wantMode } = this.parseKey(key);
 
     for (const [otherKey, q] of this.queues.entries()) {
-      const { language: otherLang, difficulty: otherDiff } = this.parseKey(otherKey);
+      const { language: otherLang, difficulty: otherDiff, mode: otherMode } = this.parseKey(otherKey);
 
-      // Check compatibility both ways
+      // Check compatibility: mode must match exactly, language and difficulty have wildcards
+      if (wantMode !== otherMode) continue;
+      
       const langOk = this.settingMatches(wantLang, otherLang);
       const diffOk = this.settingMatches(wantDiff, otherDiff);
       if (!langOk || !diffOk) continue;
@@ -125,13 +133,77 @@ export class MatchmakingService {
     return null;
   }
 
-  createOffer(a: ClientInfo, b: ClientInfo, settings: any, ttlMs = 10_000) {
+  /** Get all socketIds of players currently waiting in compatible queues */
+  getCompatibleSockets(key: QueueKey): string[] {
+    const { language: wantLang, difficulty: wantDiff, mode: wantMode } = this.parseKey(key);
+    const sockets: string[] = [];
+    for (const [otherKey, q] of this.queues.entries()) {
+      const { language: otherLang, difficulty: otherDiff, mode: otherMode } = this.parseKey(otherKey);
+      if (wantMode !== otherMode) continue;
+      if (!this.settingMatches(wantLang, otherLang)) continue;
+      if (!this.settingMatches(wantDiff, otherDiff)) continue;
+      sockets.push(...q.map((c) => c.socketId));
+    }
+    return sockets;
+  }
+
+  /** Count of players currently waiting in compatible queues */
+  getCompatibleQueueCount(key: QueueKey): number {
+    return this.getCompatibleSockets(key).length;
+  }
+
+  /** Find 3 more players for 2v2 (returns array or null) */
+  findMatch2v2AndPop(key: QueueKey, clients: ClientInfo[]): ClientInfo[] | null {
+    if (clients.length !== 1) return null;
+    
+    const client = clients[0];
+    const { language: wantLang, difficulty: wantDiff, mode: wantMode } = this.parseKey(key);
+
+    const found: ClientInfo[] = [];
+    const clientSockets = new Set(clients.map(c => c.socketId));
+
+    // Scan all queues for compatible players
+    for (const [otherKey, q] of this.queues.entries()) {
+      const { language: otherLang, difficulty: otherDiff, mode: otherMode } = this.parseKey(otherKey);
+
+      if (wantMode !== otherMode) continue;
+      
+      const langOk = this.settingMatches(wantLang, otherLang);
+      const diffOk = this.settingMatches(wantDiff, otherDiff);
+      if (!langOk || !diffOk) continue;
+
+      for (let i = 0; i < q.length && found.length < 3; i++) {
+        if (!clientSockets.has(q[i].socketId)) {
+          found.push(q[i]);
+          clientSockets.add(q[i].socketId);
+        }
+      }
+
+      if (found.length === 3) break;
+    }
+
+    if (found.length === 3) {
+      // Remove the found clients from all queues
+      for (const p of found) {
+        this.dequeueBySocket(key, p.socketId);
+      }
+      return found;
+    }
+
+    return null;
+  }
+
+  createOffer(a: ClientInfo, b: ClientInfo, settings: any, ttlMs = 10_000, c?: ClientInfo, d?: ClientInfo) {
     const id = `offer_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const createdAt = Date.now();
+    const mode = c && d ? '2v2' : '1v1';
     const offer: Offer = {
       id,
       a,
       b,
+      c,
+      d,
+      mode,
       settings,
       createdAt,
       expiresAt: createdAt + Math.max(1000, ttlMs),
@@ -147,7 +219,13 @@ export class MatchmakingService {
 
   getOffersBySocket(socketId: string): Offer[] {
     if (!socketId) return [];
-    return Array.from(this.offers.values()).filter((o) => o.a?.socketId === socketId || o.b?.socketId === socketId);
+    return Array.from(this.offers.values()).filter(
+      (o) =>
+        o.a?.socketId === socketId ||
+        o.b?.socketId === socketId ||
+        o.c?.socketId === socketId ||
+        o.d?.socketId === socketId,
+    );
   }
 
   acceptOffer(id: string, clientId: string) {
@@ -172,7 +250,13 @@ export class MatchmakingService {
 
   getOffersByClientId(clientId?: string): Offer[] {
     if (!clientId) return [];
-    return Array.from(this.offers.values()).filter((o) => o.a?.clientId === clientId || o.b?.clientId === clientId);
+    return Array.from(this.offers.values()).filter(
+      (o) =>
+        o.a?.clientId === clientId ||
+        o.b?.clientId === clientId ||
+        o.c?.clientId === clientId ||
+        o.d?.clientId === clientId,
+    );
   }
 
   rebindClientSocket(clientId: string, newSocketId: string): Offer[] {
@@ -195,6 +279,12 @@ export class MatchmakingService {
       if (offer.b?.clientId === clientId) {
         offer.b.socketId = newSocketId;
       }
+      if (offer.c?.clientId === clientId) {
+        offer.c.socketId = newSocketId;
+      }
+      if (offer.d?.clientId === clientId) {
+        offer.d.socketId = newSocketId;
+      }
     }
 
     return affected;
@@ -203,8 +293,16 @@ export class MatchmakingService {
   async finalizeGame(offer: Offer) {
     const game = new Game();
 
-    // Build player display names directly from the offer (do not persist full player objects)
-    const names = [offer.a, offer.b].map((p) => {
+    // Determine if 1v1 or 2v2
+    const mode = offer.mode || '1v1';
+    game.mode = mode;
+
+    const players = [offer.a, offer.b];
+    if (offer.c) players.push(offer.c);
+    if (offer.d) players.push(offer.d);
+
+    // Build player display names
+    const names = players.map((p) => {
       const firstname = p.user?.firstname || null;
       const lastname = p.user?.lastname || null;
       const email = p.user?.email || null;
@@ -212,25 +310,30 @@ export class MatchmakingService {
       return fullName;
     });
 
-    // Flat list of display names — visible directly in the DB viewer
     game.playerNames = names;
 
-    game.settings = offer.settings;
+    // For 2v2, store team assignments using USER IDs (used by frontend to identify teammates)
+    if (mode === '2v2' && offer.c && offer.d) {
+      const getUid = (p: any) => String(p?.user?.id ?? p?.user?._id ?? p?.clientId ?? '');
+      game.teams = {
+        team1: [getUid(offer.a), getUid(offer.b)],
+        team2: [getUid(offer.c), getUid(offer.d)],
+      };
+    }
 
-    // Store as readable ISO string for MongoDB and proper display
+    game.settings = offer.settings;
     game.createdAt = new Date().toISOString();
 
     console.log('[MatchmakingService] Before saving:');
+    console.log('  - mode:', game.mode);
     console.log('  - playerNames:', JSON.stringify(game.playerNames));
+    console.log('  - teams:', JSON.stringify(game.teams));
     console.log('  - settings:', JSON.stringify(game.settings));
     console.log('  - createdAt:', game.createdAt);
     
     try {
       const saved = await this.gameRepo.save(game as any);
       console.log('[MatchmakingService] game saved successfully:', saved._id || saved.id);
-      console.log('[MatchmakingService] Saved data:');
-      console.log('  - playerNames:', JSON.stringify(saved.playerNames));
-      // saved.players intentionally omitted
       this.offers.delete(offer.id);
       return saved;
     } catch (err) {

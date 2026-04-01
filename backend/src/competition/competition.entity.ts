@@ -59,6 +59,9 @@ export class Competition {
     @Column()
     participants: string[]; // Array of user IDs
 
+    @Column({ type: 'json', nullable: true })
+    teams?: Record<string, string[]>; // Map of teamName -> array of userIds
+
     @Column({ default: 2 })
     maxParticipants: number; // 0 = no limit
 

@@ -8,6 +8,7 @@ const SignUpPage = lazy(() => import('./pages/SignUpPage'));
 const CompetitionPage = lazy(() => import('./pages/CompetitionPage'));
 const BattleArena = lazy(() => import('./pages/BattleArena'));
 const SoloArena = lazy(() => import('./pages/SoloArena'));
+const SoloStageArena = lazy(() => import('./pages/SoloStageArena'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SoloModePage = lazy(() => import('./pages/SoloModePage'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
@@ -24,6 +25,7 @@ const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const DashboardProjects = lazy(() => import('./pages/DashboardProjects'));
 const DashboardUsers = lazy(() => import('./pages/DashboardUsers'));
 const DashboardChallenges = lazy(() => import('./pages/DashboardChallenges'));
+const DashboardSoloStages = lazy(() => import('./pages/DashboardSoloStages'));
 const DashboardLanguages = lazy(() => import('./pages/DashboardLanguages'));
 const DashboardRanks = lazy(() => import('./pages/DashboardRanks'));
 const DashboardSupport = lazy(() => import('./pages/DashboardSupport'));
@@ -55,6 +57,7 @@ function App() {
           <Route path="/competitions" element={<CompetitionPage />} />
           <Route path="/battle/:id" element={<BattleArena />} />
           <Route path="/solo/:id" element={<SoloArena />} />
+          <Route path="/solo/stage/:id" element={<SoloStageArena />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/mode/solo" element={<SoloModePage />} />
           <Route path="/challenges" element={<ChallengesPathPage />} />
@@ -76,6 +79,7 @@ function App() {
             <Route path="projects" element={<DashboardProjects />} />
             <Route path="users" element={<DashboardUsers />} />
             <Route path="challenges" element={<DashboardChallenges />} />
+            <Route path="solo-stages" element={<DashboardSoloStages />} />
             <Route path="languages" element={<DashboardLanguages />} />
             <Route path="ranks" element={<DashboardRanks />} />
             <Route path="support" element={<DashboardSupport />} />
