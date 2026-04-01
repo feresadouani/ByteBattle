@@ -673,6 +673,20 @@ export default function DashboardLayout() {
                 </Link>
               </li>
               <li
+                className={`side-nav-item ${
+                  /^\/dashboard\/hackathons(\/|$)/.test(location.pathname)
+                    ? "active"
+                    : ""
+                }`}
+              >
+                <Link to="/dashboard/hackathons" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-rocket" />
+                  </span>
+                  <span className="menu-text">Hackathons</span>
+                </Link>
+              </li>
+              <li
                 className={`side-nav-item ${location.pathname.includes("project-reviews") ? "active" : ""}`}
               >
                 <Link to="/dashboard/project-reviews" className="side-nav-link">

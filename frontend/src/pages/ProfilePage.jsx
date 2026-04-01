@@ -466,6 +466,18 @@ export default function ProfilePage() {
         <h1 className="profile-page-title">Player <em>Profile</em></h1>
         <p className="profile-page-sub">Manage your identity and level up your coding journey.</p>
 
+        <nav className="profile-quick-links" aria-label="Navigation rapide">
+          <Link to="/hackathons" className="profile-quick-link">
+            Hackathons
+          </Link>
+          <Link to="/competitions" className="profile-quick-link">
+            Competitions
+          </Link>
+          <Link to="/history" className="profile-quick-link">
+            Historique
+          </Link>
+        </nav>
+
         {/* ── Hero banner ─────────────────────────────────────────── */}
         <div className="profile-hero">
           {/* Avatar */}

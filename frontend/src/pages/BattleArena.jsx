@@ -342,6 +342,7 @@ export default function BattleArena() {
         if (!window.confirm('Are you sure you want to give up? Your opponent will win.')) return;
 
         try {
+            gaveUpRef.current = true;
             const { data } = await axios.post(
                 `${API}/competitions/${id}/give-up`,
                 {},
@@ -356,7 +357,8 @@ export default function BattleArena() {
 
     const giveUpAndLose = useCallback(
         async (reason) => {
-            if (!id || competition?.status !== 'IN_PROGRESS' || cheatForfeitInFlight.current) return;
+            if (!id || competition?.status !== 'IN_PROGRESS' || cheatForfeitInFlight.current || gaveUpRef.current) return;
+            gaveUpRef.current = true;
             cheatForfeitInFlight.current = true;
             try {
                 const { data } = await axios.post(
