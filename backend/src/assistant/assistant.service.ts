@@ -182,6 +182,107 @@ export class AssistantService {
     return (messages ?? []).map((m) => ({ role: m.role, content: m.content }));
   }
 
+  private async tryHandleLocalNavigationIntent(content: string): Promise<string | null> {
+    const text = (content || '').trim();
+    if (!text) return null;
+
+    const lower = text.toLowerCase();
+    const asksNavigation =
+      lower.includes('how can i access') ||
+      lower.includes('how do i access') ||
+      lower.includes('how to access') ||
+      lower.includes('where can i find') ||
+      lower.includes('where is') ||
+      lower.includes('take me to') ||
+      lower.includes('open') ||
+      lower.includes('go to');
+
+    if (!asksNavigation) return null;
+
+    if (lower.includes('competition') || lower.includes('competitions') || lower.includes('comptition')) {
+      return [
+        'You can access Competitions from the top navigation bar.',
+        '1. Click **Competitions** in the header menu.',
+        '2. You will land on the competition page where you can create or join.',
+        '',
+        'Or access this [Competition](/competitions).',
+      ].join('\n');
+    }
+
+    if (lower.includes('assistant') || lower.includes('ai chat') || lower.includes('chatbot')) {
+      return [
+        'Open the assistant from the main menu by clicking **Assistant**.',
+        'Or jump directly with [Assistant](/assistant).',
+      ].join('\n');
+    }
+
+    if (lower.includes('leaderboard')) {
+      return [
+        'You can view rankings from the leaderboard page.',
+        'Open [Leaderboard](/leaderboard).',
+      ].join('\n');
+    }
+
+    if (lower.includes('quiz')) {
+      return [
+        'You can start quizzes from the quiz section.',
+        'Open [Quiz](/quiz).',
+      ].join('\n');
+    }
+
+    if (lower.includes('hackathon')) {
+      return [
+        'You can access hackathons from the events area.',
+        'Open [Hackathons](/hackathons).',
+      ].join('\n');
+    }
+
+    if (lower.includes('support') || lower.includes('ticket')) {
+      return [
+        'You can contact support from the support pages.',
+        'Create a ticket: [Support](/support/new).',
+        'Your tickets: [My Tickets](/support/my).',
+      ].join('\n');
+    }
+
+    if (lower.includes('dashboard')) {
+      return [
+        'Open your dashboard from your profile menu.',
+        'Or go directly to [Dashboard](/dashboard).',
+      ].join('\n');
+    }
+
+    if (lower.includes('profile')) {
+      return [
+        'Your profile is available from the account dropdown.',
+        'Open [Profile](/profile).',
+      ].join('\n');
+    }
+
+    if (lower.includes('history')) {
+      return [
+        'Your activity history is on the history page.',
+        'Open [History](/history).',
+      ].join('\n');
+    }
+
+    if (lower.includes('challenge')) {
+      return [
+        'Challenges are available from the Learn dropdown.',
+        'Open [Highlighted Challenges](/challenges).',
+      ].join('\n');
+    }
+
+    if (lower.includes('queue')) {
+      return [
+        'Queue mode is inside the Learn menu.',
+        'Open [Highlighted Queue Mode](/mode/queue).',
+      ].join('\n');
+    }
+
+    return null;
+  }
+
   private normalizeToolArguments(args: any): any {
     if (args == null) return {};
     if (typeof args === 'object') return args;
@@ -987,6 +1088,7 @@ export class AssistantService {
 
   private async tryHandleLocalToolIntent(content: string, fallbackUserId: string): Promise<string | null> {
     const handlers = [
+      () => this.tryHandleLocalNavigationIntent(content),
       () => this.tryHandleSupportEscalationIntent(content, fallbackUserId),
       () => this.tryHandleJsonToolInput(content, fallbackUserId),
       () => this.tryHandleLocalAnyQuizIntent(content, fallbackUserId),
