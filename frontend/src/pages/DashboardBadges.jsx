@@ -5,6 +5,13 @@ import './DashboardUsers.css';
 
 import { API_BASE_URL } from '../config/api';
 const API = API_BASE_URL;
+const RULE_TYPE_OPTIONS = [
+  { value: 'COMPETITION_WINS', label: 'Competition wins' },
+  { value: 'QUIZ_SCORE', label: 'Quiz score (%)' },
+  { value: 'HACKATHON_SUBMISSIONS', label: 'Hackathon submissions' },
+];
+
+const defaultThresholdForRuleType = (ruleType) => (ruleType === 'QUIZ_SCORE' ? '80' : '1');
 
 export default function DashboardBadges() {
   const [badges, setBadges] = useState([]);
@@ -15,7 +22,18 @@ export default function DashboardBadges() {
   const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [uploadingEditImage, setUploadingEditImage] = useState(false);
   const [editingBadgeKey, setEditingBadgeKey] = useState('');
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [badgePendingDelete, setBadgePendingDelete] = useState(null);
+  const [badgeFilter, setBadgeFilter] = useState('');
+  const [createTouched, setCreateTouched] = useState({
+    name: false,
+    description: false,
+    ruleType: false,
+    image: false,
+  });
 
   const [form, setForm] = useState({
     key: '',
@@ -26,6 +44,17 @@ export default function DashboardBadges() {
     ruleThreshold: '1',
   });
   const [selectedImageFile, setSelectedImageFile] = useState(null);
+  const [selectedImagePreviewUrl, setSelectedImagePreviewUrl] = useState('');
+  const [editForm, setEditForm] = useState({
+    key: '',
+    name: '',
+    description: '',
+    imagePath: '',
+    ruleType: 'COMPETITION_WINS',
+    ruleThreshold: '1',
+  });
+  const [editSelectedImageFile, setEditSelectedImageFile] = useState(null);
+  const [editSelectedImagePreviewUrl, setEditSelectedImagePreviewUrl] = useState('');
 
   const resetForm = () => {
     setForm({
@@ -38,6 +67,26 @@ export default function DashboardBadges() {
     });
     setSelectedImageFile(null);
     setEditingBadgeKey('');
+    setCreateTouched({
+      name: false,
+      description: false,
+      ruleType: false,
+      image: false,
+    });
+  };
+
+  const closeEditModal = () => {
+    setEditModalOpen(false);
+    setEditingBadgeKey('');
+    setEditSelectedImageFile(null);
+    setEditForm({
+      key: '',
+      name: '',
+      description: '',
+      imagePath: '',
+      ruleType: 'COMPETITION_WINS',
+      ruleThreshold: '1',
+    });
   };
 
   const fetchBadges = useCallback(async () => {
@@ -65,6 +114,17 @@ export default function DashboardBadges() {
 
   const submitSmartBadge = async (e) => {
     e.preventDefault();
+
+    if (hasCreateErrors) {
+      setCreateTouched({
+        name: true,
+        description: true,
+        ruleType: true,
+        image: true,
+      });
+      return;
+    }
+
     setSaving(true);
     setError(null);
     setSuccess('');
@@ -92,15 +152,8 @@ export default function DashboardBadges() {
         ruleThreshold: Number(form.ruleThreshold),
       };
 
-      if (editingBadgeKey) {
-        await axios.patch(`${API}/badges/admin/definitions/${encodeURIComponent(editingBadgeKey)}`, payload, {
-          withCredentials: true,
-        });
-        setSuccess('Badge updated successfully.');
-      } else {
-        await axios.post(`${API}/badges/admin/definitions`, payload, { withCredentials: true });
-        setSuccess('Badge rule created successfully.');
-      }
+      await axios.post(`${API}/badges/admin/definitions`, payload, { withCredentials: true });
+      setSuccess('Badge rule created successfully.');
 
       resetForm();
       await fetchBadges();
@@ -112,10 +165,56 @@ export default function DashboardBadges() {
     }
   };
 
+  const submitEditBadge = async (e) => {
+    e.preventDefault();
+    if (!editingBadgeKey) return;
+
+    setSavingEdit(true);
+    setError(null);
+    setSuccess('');
+
+    try {
+      let imagePath = editForm.imagePath.trim() || undefined;
+
+      if (editSelectedImageFile) {
+        setUploadingEditImage(true);
+        const uploadBody = new FormData();
+        uploadBody.append('image', editSelectedImageFile);
+        const uploadRes = await axios.post(`${API}/badges/admin/upload-image`, uploadBody, {
+          withCredentials: true,
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        imagePath = uploadRes?.data?.imagePath || imagePath;
+      }
+
+      const payload = {
+        key: editForm.key.trim() || undefined,
+        name: editForm.name.trim(),
+        description: editForm.description.trim() || undefined,
+        imagePath,
+        ruleType: editForm.ruleType,
+        ruleThreshold: Number(editForm.ruleThreshold),
+      };
+
+      await axios.patch(`${API}/badges/admin/definitions/${encodeURIComponent(editingBadgeKey)}`, payload, {
+        withCredentials: true,
+      });
+
+      setSuccess('Badge updated successfully.');
+      closeEditModal();
+      await fetchBadges();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to save badge rule');
+    } finally {
+      setUploadingEditImage(false);
+      setSavingEdit(false);
+    }
+  };
+
   const startEditBadge = (badge) => {
     setEditingBadgeKey(badge?.key || '');
-    setSelectedImageFile(null);
-    setForm({
+    setEditSelectedImageFile(null);
+    setEditForm({
       key: badge?.key || '',
       name: badge?.name || '',
       description: badge?.description || '',
@@ -123,15 +222,23 @@ export default function DashboardBadges() {
       ruleType: badge?.ruleType || 'COMPETITION_WINS',
       ruleThreshold: String(badge?.ruleThreshold || 1),
     });
+    setEditModalOpen(true);
     setError(null);
     setSuccess('');
   };
 
-  const deleteBadge = async (badge) => {
-    const key = badge?.key;
+  const openDeleteModal = (badge) => {
+    if (!badge?.key) return;
+    setBadgePendingDelete(badge);
+  };
+
+  const closeDeleteModal = () => {
+    setBadgePendingDelete(null);
+  };
+
+  const confirmDeleteBadge = async () => {
+    const key = badgePendingDelete?.key;
     if (!key) return;
-    const ok = window.confirm(`Delete badge "${key}"? This will also remove earned records for this badge.`);
-    if (!ok) return;
 
     setError(null);
     setSuccess('');
@@ -139,10 +246,10 @@ export default function DashboardBadges() {
       await axios.delete(`${API}/badges/admin/definitions/${encodeURIComponent(key)}`, {
         withCredentials: true,
       });
-      setSuccess('Badge deleted successfully.');
       if (editingBadgeKey === key) {
-        resetForm();
+        closeEditModal();
       }
+      closeDeleteModal();
       await fetchBadges();
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to delete badge');
@@ -159,6 +266,39 @@ export default function DashboardBadges() {
 
   const usersWithBadges = usersStats.filter((u) => (u.badgesCount || 0) > 0).length;
   const totalEarnedBadges = usersStats.reduce((sum, u) => sum + (u.badgesCount || 0), 0);
+  const normalizedBadgeFilter = badgeFilter.trim().toLowerCase();
+  const filteredBadges = badges.filter((badge) => {
+    if (!normalizedBadgeFilter) return true;
+
+    const searchValue = [
+      badge?.key,
+      badge?.name,
+      badge?.description,
+      ruleLabel(badge?.ruleType, badge?.ruleThreshold),
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    return searchValue.includes(normalizedBadgeFilter);
+  });
+
+  const setCreateRuleType = (nextRuleType) => {
+    setForm((prev) => ({
+      ...prev,
+      ruleType: nextRuleType,
+      ruleThreshold: prev.ruleType === nextRuleType ? prev.ruleThreshold : defaultThresholdForRuleType(nextRuleType),
+    }));
+    setCreateTouched((prev) => ({ ...prev, ruleType: true }));
+  };
+
+  const createErrors = {
+    name: !form.name.trim() ? 'This field is required.' : '',
+    description: !form.description.trim() ? 'This field is required.' : '',
+    ruleType: !form.ruleType ? 'Please choose a rule type.' : '',
+    image: !(selectedImageFile || form.imagePath.trim()) ? 'Please select an image file or choose one from the list.' : '',
+  };
+  const hasCreateErrors = Boolean(createErrors.name || createErrors.description || createErrors.ruleType || createErrors.image);
 
   useEffect(() => {
     fetchBadges();
@@ -171,6 +311,34 @@ export default function DashboardBadges() {
     }, 150);
     return () => clearTimeout(t);
   }, [loading]);
+
+  useEffect(() => {
+    if (!selectedImageFile) {
+      setSelectedImagePreviewUrl('');
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(selectedImageFile);
+    setSelectedImagePreviewUrl(objectUrl);
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [selectedImageFile]);
+
+  useEffect(() => {
+    if (!editSelectedImageFile) {
+      setEditSelectedImagePreviewUrl('');
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(editSelectedImageFile);
+    setEditSelectedImagePreviewUrl(objectUrl);
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [editSelectedImageFile]);
 
   return (
     <div className="content-page">
@@ -230,11 +398,11 @@ export default function DashboardBadges() {
             <div className="card mb-3">
               <div className="card-header border-light">
                 <h4 className="card-title mb-0">
-                  {editingBadgeKey ? `Edit badge: ${editingBadgeKey}` : 'Create new badge'}
+                  Create new badge
                 </h4>
               </div>
               <div className="card-body">
-                <form onSubmit={submitSmartBadge} className="row g-3">
+                <form onSubmit={submitSmartBadge} className="row g-3" noValidate>
                   <div className="col-md-4">
                     <label className="form-label">Badge key (optional)</label>
                     <input
@@ -249,40 +417,48 @@ export default function DashboardBadges() {
                   <div className="col-md-4">
                     <label className="form-label">Badge name</label>
                     <input
-                      className="form-control"
+                      className={`form-control ${createTouched.name && createErrors.name ? 'is-invalid' : ''}`}
                       value={form.name}
                       onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                      required
+                      onBlur={() => setCreateTouched((prev) => ({ ...prev, name: true }))}
                       maxLength={120}
                     />
+                    {createTouched.name && createErrors.name && (
+                      <small className="text-danger d-block mt-1">{createErrors.name}</small>
+                    )}
                   </div>
                   <div className="col-md-4">
                     <label className="form-label">Rule type</label>
-                    <select
-                      className="form-select"
-                      value={form.ruleType}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          ruleType: e.target.value,
-                          ruleThreshold: e.target.value === 'QUIZ_SCORE' ? '80' : '1',
-                        }))
-                      }
-                    >
-                      <option value="COMPETITION_WINS">Competition wins</option>
-                      <option value="QUIZ_SCORE">Quiz score (%)</option>
-                      <option value="HACKATHON_SUBMISSIONS">Hackathon submissions</option>
-                    </select>
+                    <div className="badge-rule-control" role="radiogroup" aria-label="Badge rule type">
+                      {RULE_TYPE_OPTIONS.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className={`badge-rule-pill ${form.ruleType === option.value ? 'is-active' : ''}`}
+                          aria-pressed={form.ruleType === option.value}
+                          onClick={() => setCreateRuleType(option.value)}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                    {createTouched.ruleType && createErrors.ruleType && (
+                      <small className="text-danger d-block mt-1">{createErrors.ruleType}</small>
+                    )}
                   </div>
                   <div className="col-md-8">
                     <label className="form-label">Description</label>
                     <input
-                      className="form-control"
+                      className={`form-control ${createTouched.description && createErrors.description ? 'is-invalid' : ''}`}
                       value={form.description}
                       onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                      onBlur={() => setCreateTouched((prev) => ({ ...prev, description: true }))}
                       placeholder="How to get this badge"
                       maxLength={600}
                     />
+                    {createTouched.description && createErrors.description && (
+                      <small className="text-danger d-block mt-1">{createErrors.description}</small>
+                    )}
                   </div>
                   <div className="col-md-4">
                     <label className="form-label">
@@ -295,17 +471,17 @@ export default function DashboardBadges() {
                       max={form.ruleType === 'QUIZ_SCORE' ? 100 : undefined}
                       value={form.ruleThreshold}
                       onChange={(e) => setForm((prev) => ({ ...prev, ruleThreshold: e.target.value }))}
-                      required
                     />
                   </div>
                   <div className="col-md-6">
                     <label className="form-label">Badge image</label>
                     <select
-                      className="form-select"
+                      className={`form-select ${createTouched.image && createErrors.image ? 'is-invalid' : ''}`}
                       value={form.imagePath}
                       onChange={(e) => {
                         setForm((prev) => ({ ...prev, imagePath: e.target.value }));
                         setSelectedImageFile(null);
+                        setCreateTouched((prev) => ({ ...prev, image: true }));
                       }}
                     >
                       <option value="">No image</option>
@@ -317,16 +493,47 @@ export default function DashboardBadges() {
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/jpg,image/gif,image/webp,image/svg+xml"
-                      className="form-control mt-2"
+                      className={`form-control mt-2 ${createTouched.image && createErrors.image ? 'is-invalid' : ''}`}
                       onChange={(e) => {
                         const file = e.target.files?.[0] || null;
                         setSelectedImageFile(file);
+                        setCreateTouched((prev) => ({ ...prev, image: true }));
                       }}
                     />
+                    {createTouched.image && createErrors.image && (
+                      <small className="text-danger d-block mt-1">{createErrors.image}</small>
+                    )}
                   </div>
                   <div className="col-md-6 d-flex align-items-end">
-                    {selectedImageFile ? (
-                      <div className="text-muted">Selected file: {selectedImageFile.name}</div>
+                    {selectedImagePreviewUrl ? (
+                      <div
+                        className="w-100 d-flex align-items-center gap-3"
+                        style={{
+                          border: '1px solid #dbe2ef',
+                          borderRadius: 12,
+                          minHeight: 128,
+                          padding: '10px 12px',
+                          background: '#f8fbff',
+                        }}
+                      >
+                        <img
+                          src={selectedImagePreviewUrl}
+                          alt="Selected badge preview"
+                          style={{
+                            width: 108,
+                            height: 108,
+                            objectFit: 'contain',
+                            borderRadius: 10,
+                            border: '1px solid #e5e7eb',
+                            background: '#fff',
+                            padding: 6,
+                          }}
+                        />
+                        <div>
+                          <div className="fw-semibold">Selected image preview</div>
+                          <div className="text-muted" style={{ fontSize: 12 }}>{selectedImageFile?.name}</div>
+                        </div>
+                      </div>
                     ) : form.imagePath ? (
                       <img
                         src={`${API}${form.imagePath}`}
@@ -342,19 +549,9 @@ export default function DashboardBadges() {
                       {uploadingImage
                         ? 'Uploading image...'
                         : saving
-                          ? (editingBadgeKey ? 'Saving...' : 'Creating...')
-                          : (editingBadgeKey ? 'Save badge changes' : 'Create badge rule')}
+                          ? 'Creating...'
+                          : 'Create badge rule'}
                     </button>
-                    {editingBadgeKey && (
-                      <button
-                        className="btn btn-outline-secondary ms-2"
-                        type="button"
-                        onClick={resetForm}
-                        disabled={saving || uploadingImage}
-                      >
-                        Cancel edit
-                      </button>
-                    )}
                   </div>
                 </form>
               </div>
@@ -363,6 +560,16 @@ export default function DashboardBadges() {
             <div className="card">
               <div className="card-header border-light justify-content-between d-flex align-items-center flex-wrap gap-2">
                 <h4 className="card-title mb-0">All badge definitions</h4>
+                <div style={{ minWidth: 260, maxWidth: 360, width: '100%' }}>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="Filter badges by key, name, rule..."
+                    value={badgeFilter}
+                    onChange={(e) => setBadgeFilter(e.target.value)}
+                    aria-label="Filter badges"
+                  />
+                </div>
               </div>
               <div className="table-responsive">
                 {loading ? (
@@ -373,6 +580,8 @@ export default function DashboardBadges() {
                   </div>
                 ) : badges.length === 0 ? (
                   <div className="text-center py-5 text-muted">No badges found.</div>
+                ) : filteredBadges.length === 0 ? (
+                  <div className="text-center py-5 text-muted">No badges match your filter.</div>
                 ) : (
                   <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
                     <thead>
@@ -387,7 +596,7 @@ export default function DashboardBadges() {
                       </tr>
                     </thead>
                     <tbody>
-                      {badges.map((b, index) => (
+                      {filteredBadges.map((b, index) => (
                         <tr key={b._id?.toString?.() || b.key || `badge-${index}`}>
                           <td>
                             {b.imagePath ? (
@@ -425,7 +634,7 @@ export default function DashboardBadges() {
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-outline-danger"
-                                  onClick={() => deleteBadge(b)}
+                                  onClick={() => openDeleteModal(b)}
                                 >
                                   Delete
                                 </button>
@@ -505,6 +714,199 @@ export default function DashboardBadges() {
             <div className="mt-4 text-muted" style={{ fontSize: 12 }}>
               © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Badges</span>
             </div>
+
+            {editModalOpen && (
+              <div className="user-form-modal-overlay" onMouseDown={closeEditModal}>
+                <div className="user-form-modal badge-edit-modal" onMouseDown={(e) => e.stopPropagation()}>
+                  <div className="user-form-modal__header">
+                    <h4 className="user-form-modal__title">Edit badge: {editingBadgeKey}</h4>
+                    <button type="button" className="user-form-modal__close" onClick={closeEditModal} aria-label="Close">
+                      ×
+                    </button>
+                  </div>
+                  <div className="user-form-modal__body">
+                    <form onSubmit={submitEditBadge} className="row g-3" noValidate>
+                      <div className="col-md-4">
+                        <label className="form-label">Badge key</label>
+                        <input
+                          className="form-control"
+                          value={editForm.key}
+                          disabled
+                          maxLength={80}
+                        />
+                      </div>
+                      <div className="col-md-4">
+                        <label className="form-label">Badge name</label>
+                        <input
+                          className="form-control"
+                          value={editForm.name}
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
+                          maxLength={120}
+                        />
+                      </div>
+                      <div className="col-md-4">
+                        <label className="form-label">Rule type</label>
+                        <select
+                          className="form-select"
+                          value={editForm.ruleType}
+                          onChange={(e) =>
+                            setEditForm((prev) => ({
+                              ...prev,
+                              ruleType: e.target.value,
+                              ruleThreshold: e.target.value === 'QUIZ_SCORE' ? '80' : '1',
+                            }))
+                          }
+                        >
+                          <option value="COMPETITION_WINS">Competition wins</option>
+                          <option value="QUIZ_SCORE">Quiz score (%)</option>
+                          <option value="HACKATHON_SUBMISSIONS">Hackathon submissions</option>
+                        </select>
+                      </div>
+
+                      <div className="col-md-8">
+                        <label className="form-label">Description</label>
+                        <input
+                          className="form-control"
+                          value={editForm.description}
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, description: e.target.value }))}
+                          placeholder="How to get this badge"
+                          maxLength={600}
+                        />
+                      </div>
+
+                      <div className="col-md-4">
+                        <label className="form-label">
+                          Threshold{editForm.ruleType === 'QUIZ_SCORE' ? ' (%)' : ''}
+                        </label>
+                        <input
+                          type="number"
+                          className="form-control"
+                          min={1}
+                          max={editForm.ruleType === 'QUIZ_SCORE' ? 100 : undefined}
+                          value={editForm.ruleThreshold}
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, ruleThreshold: e.target.value }))}
+                        />
+                      </div>
+
+                      <div className="col-md-6">
+                        <label className="form-label">Badge image</label>
+                        <select
+                          className="form-select"
+                          value={editForm.imagePath}
+                          onChange={(e) => {
+                            setEditForm((prev) => ({ ...prev, imagePath: e.target.value }));
+                            setEditSelectedImageFile(null);
+                          }}
+                        >
+                          <option value="">No image</option>
+                          {imageOptions.map((img) => (
+                            <option key={img} value={img}>{img}</option>
+                          ))}
+                        </select>
+                        <small className="text-muted d-block mt-1">Or upload a new image from your computer:</small>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/jpg,image/gif,image/webp,image/svg+xml"
+                          className="form-control mt-2"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] || null;
+                            setEditSelectedImageFile(file);
+                          }}
+                        />
+                      </div>
+
+                      <div className="col-md-6 d-flex align-items-end">
+                        {editSelectedImagePreviewUrl ? (
+                          <div
+                            className="w-100 d-flex align-items-center gap-3"
+                            style={{
+                              border: '1px solid #dbe2ef',
+                              borderRadius: 12,
+                              minHeight: 128,
+                              padding: '10px 12px',
+                              background: '#f8fbff',
+                            }}
+                          >
+                            <img
+                              src={editSelectedImagePreviewUrl}
+                              alt="Selected badge preview"
+                              style={{
+                                width: 108,
+                                height: 108,
+                                objectFit: 'contain',
+                                borderRadius: 10,
+                                border: '1px solid #e5e7eb',
+                                background: '#fff',
+                                padding: 6,
+                              }}
+                            />
+                            <div>
+                              <div className="fw-semibold">Selected image preview</div>
+                              <div className="text-muted" style={{ fontSize: 12 }}>{editSelectedImageFile?.name}</div>
+                            </div>
+                          </div>
+                        ) : editForm.imagePath ? (
+                          <img
+                            src={`${API}${editForm.imagePath}`}
+                            alt="Badge preview"
+                            style={{ width: 56, height: 56, objectFit: 'contain' }}
+                          />
+                        ) : (
+                          <span className="text-muted">No preview</span>
+                        )}
+                      </div>
+
+                      <div className="col-12 d-flex justify-content-end gap-2 pt-2">
+                        <button type="button" className="btn btn-outline-secondary" onClick={closeEditModal}>
+                          Cancel
+                        </button>
+                        <button className="btn btn-primary" type="submit" disabled={savingEdit || uploadingEditImage}>
+                          {uploadingEditImage
+                            ? 'Uploading image...'
+                            : savingEdit
+                              ? 'Saving...'
+                              : 'Save badge changes'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {badgePendingDelete && (
+              <div className="user-form-modal-overlay" onMouseDown={closeDeleteModal}>
+                <div className="badge-delete-modal" onMouseDown={(e) => e.stopPropagation()}>
+                  <div className="badge-delete-modal__header">
+                    <h4 className="badge-delete-modal__title">Delete badge?</h4>
+                    <button type="button" className="user-form-modal__close" onClick={closeDeleteModal} aria-label="Close">
+                      ×
+                    </button>
+                  </div>
+                  <div className="badge-delete-modal__body">
+                    <div className="badge-delete-modal__alert-row">
+                      <div className="badge-delete-modal__alert" aria-hidden="true">!</div>
+                      <div>
+                        <p className="badge-delete-modal__eyebrow">Destructive action</p>
+                        <p className="badge-delete-modal__message">
+                          This badge and all linked earned records will be removed permanently.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="badge-delete-modal__badge-key">{badgePendingDelete.key}</div>
+                    <p className="badge-delete-modal__note">This action cannot be undone.</p>
+                    <div className="badge-delete-modal__actions">
+                      <button type="button" className="btn badge-delete-modal__cancel" onClick={closeDeleteModal}>
+                        Cancel
+                      </button>
+                      <button type="button" className="btn badge-delete-modal__confirm" onClick={confirmDeleteBadge}>
+                        Yes, delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
