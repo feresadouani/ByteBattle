@@ -1,5 +1,11 @@
 import { Column, Entity, ObjectId, ObjectIdColumn } from 'typeorm';
 
+export enum BadgeRuleType {
+  COMPETITION_WINS = 'COMPETITION_WINS',
+  QUIZ_SCORE = 'QUIZ_SCORE',
+  HACKATHON_SUBMISSIONS = 'HACKATHON_SUBMISSIONS',
+}
+
 @Entity()
 export class Badge {
   @ObjectIdColumn()
@@ -26,4 +32,10 @@ export class Badge {
 
   @Column({ nullable: true })
   createdAt?: Date | null;
+
+  @Column({ type: 'string', nullable: true })
+  ruleType?: BadgeRuleType | null;
+
+  @Column({ type: 'int', nullable: true })
+  ruleThreshold?: number | null;
 }

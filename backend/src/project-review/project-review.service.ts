@@ -7,6 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { ObjectId } from 'mongodb';
 import { MongoRepository } from 'typeorm';
+import { BadgeService } from '../badge/badge.service';
 import { HackathonService } from '../hackathon/hackathon.service';
 import { HackathonParticipationKind } from '../hackathon/hackathon.entity';
 import { UserRole } from '../user/User.entity';
@@ -33,6 +34,7 @@ export class ProjectReviewService {
     @InjectRepository(ProjectReview)
     private readonly reviewRepo: MongoRepository<ProjectReview>,
     private readonly hackathonService: HackathonService,
+    private readonly badgeService: BadgeService,
   ) {}
 
   private isAdmin(requester: Requester): boolean {
@@ -200,6 +202,13 @@ export class ProjectReviewService {
     });
 
     const saved = await this.reviewRepo.save(review as any);
+
+    if (saved.hackathonId) {
+      await this.badgeService.evaluateAndAwardSmartBadges(
+        saved.createdById,
+        'hackathon_submitted',
+      );
+    }
 
     return this.toPublicView(saved);
   }

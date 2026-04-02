@@ -304,6 +304,8 @@ export class CompetitionService {
                 competition.endedAt = new Date();
                 if (competition.winnerId) {
                     await this.awardXP(competition.winnerId, 100);
+                    await this.awardFirstCompetitionWinBadge(competition.winnerId);
+                    await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
                 }
             }
         }
@@ -361,6 +363,8 @@ export class CompetitionService {
             competition.aiVerdict = `🏆 Final Verdict: <@${competition.winnerId}> wins the Hackathon with a combined score of ${sorted[0].score.toFixed(1)}%.`;
             if (competition.winnerId) {
                 await this.awardXP(competition.winnerId, 250); // Hackathons give more XP
+                await this.awardFirstCompetitionWinBadge(competition.winnerId);
+                await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
             }
         }
 
@@ -523,6 +527,7 @@ export class CompetitionService {
         if (otherParticipantId) {
             await this.awardXP(otherParticipantId, 100);
             await this.awardFirstCompetitionWinBadge(otherParticipantId);
+            await this.badgeService.evaluateAndAwardSmartBadges(otherParticipantId, 'competition_win');
         }
 
         if (competition.matchId) {
@@ -672,6 +677,7 @@ export class CompetitionService {
 
         if (competition.winnerId) {
             await this.awardFirstCompetitionWinBadge(competition.winnerId);
+            await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
         }
 
         return this.competitionRepository.save(competition);

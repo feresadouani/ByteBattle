@@ -1,9 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { readdir } from 'fs/promises';
+import * as path from 'path';
 import { MongoRepository } from 'typeorm';
-import { Badge } from './badge.entity';
+import { Badge, BadgeRuleType } from './badge.entity';
 import { UserBadge } from './user-badge.entity';
 import { User } from '../user/User.entity';
+import { Competition, CompetitionStatus } from '../competition/competition.entity';
+import { QuizResult } from '../quiz/quiz-result.entity';
+import { ProjectReview } from '../project-review/project-review.entity';
+import { CreateSmartBadgeDto } from './dto/create-smart-badge.dto';
 
 export const BADGE_KEYS = {
   TWO_FACTOR_ENABLED: 'two_factor_enabled',
@@ -13,6 +19,9 @@ export const BADGE_KEYS = {
 
 @Injectable()
 export class BadgeService {
+  private readonly logger = new Logger(BadgeService.name);
+  private readonly protectedBadgeKeys = new Set<string>(Object.values(BADGE_KEYS));
+
   constructor(
     @InjectRepository(Badge)
     private readonly badgeRepository: MongoRepository<Badge>,
@@ -20,13 +29,45 @@ export class BadgeService {
     private readonly userBadgeRepository: MongoRepository<UserBadge>,
     @InjectRepository(User)
     private readonly userRepository: MongoRepository<User>,
+    @InjectRepository(Competition)
+    private readonly competitionRepository: MongoRepository<Competition>,
+    @InjectRepository(QuizResult)
+    private readonly quizResultRepository: MongoRepository<QuizResult>,
+    @InjectRepository(ProjectReview)
+    private readonly projectReviewRepository: MongoRepository<ProjectReview>,
   ) {}
+
+  private normalizeKey(input: string): string {
+    return input
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 80);
+  }
+
+  private assertBadgeKeyCanBeModified(key: string): void {
+    if (this.protectedBadgeKeys.has(key)) {
+      throw new BadRequestException('This built-in badge cannot be edited or deleted.');
+    }
+  }
+
+  private validateRule(ruleType: BadgeRuleType, ruleThreshold: number): void {
+    if (!Number.isInteger(ruleThreshold) || ruleThreshold <= 0) {
+      throw new BadRequestException('Rule threshold must be a positive integer.');
+    }
+    if (ruleType === BadgeRuleType.QUIZ_SCORE && ruleThreshold > 100) {
+      throw new BadRequestException('Quiz score threshold must be between 1 and 100.');
+    }
+  }
 
   async ensureBadgeDefinition(def: {
     key: string;
     name: string;
     description?: string | null;
     imagePath?: string | null;
+    ruleType?: BadgeRuleType | null;
+    ruleThreshold?: number | null;
   }): Promise<Badge> {
     const existing = await this.badgeRepository.findOne({ where: { key: def.key } });
     if (existing) {
@@ -35,6 +76,8 @@ export class BadgeService {
         name: def.name,
         description: def.description ?? null,
         imagePath: def.imagePath ?? null,
+        ruleType: def.ruleType ?? null,
+        ruleThreshold: def.ruleThreshold ?? null,
       };
       Object.assign(existing, next);
       return this.badgeRepository.save(existing);
@@ -45,9 +88,216 @@ export class BadgeService {
       name: def.name,
       description: def.description ?? null,
       imagePath: def.imagePath ?? null,
+      ruleType: def.ruleType ?? null,
+      ruleThreshold: def.ruleThreshold ?? null,
       createdAt: new Date(),
     });
     return this.badgeRepository.save(created);
+  }
+
+  async createSmartBadgeDefinition(dto: CreateSmartBadgeDto): Promise<Badge> {
+    const normalizedName = dto.name.trim();
+    const normalizedKey = this.normalizeKey(dto.key?.trim() || normalizedName);
+    if (!normalizedKey) {
+      throw new BadRequestException('Badge key cannot be empty.');
+    }
+
+    this.validateRule(dto.ruleType, Number(dto.ruleThreshold));
+
+    const existing = await this.badgeRepository.findOne({ where: { key: normalizedKey } });
+    if (existing) {
+      throw new BadRequestException(`Badge key "${normalizedKey}" already exists.`);
+    }
+
+    return this.ensureBadgeDefinition({
+      key: normalizedKey,
+      name: normalizedName,
+      description: dto.description?.trim() || null,
+      imagePath: dto.imagePath?.trim() || null,
+      ruleType: dto.ruleType,
+      ruleThreshold: Number(dto.ruleThreshold),
+    });
+  }
+
+  async updateSmartBadgeDefinition(
+    key: string,
+    dto: Partial<CreateSmartBadgeDto>,
+  ): Promise<Badge> {
+    const normalizedKey = this.normalizeKey(key);
+    if (!normalizedKey) {
+      throw new BadRequestException('Badge key cannot be empty.');
+    }
+
+    this.assertBadgeKeyCanBeModified(normalizedKey);
+
+    const existing = await this.badgeRepository.findOne({ where: { key: normalizedKey } });
+    if (!existing) {
+      throw new BadRequestException(`Badge "${normalizedKey}" does not exist.`);
+    }
+
+    const nextName = typeof dto.name === 'string' ? dto.name.trim() : existing.name;
+    if (!nextName) {
+      throw new BadRequestException('Badge name cannot be empty.');
+    }
+
+    const nextDescription =
+      typeof dto.description === 'string'
+        ? dto.description.trim() || null
+        : (existing.description ?? null);
+
+    const nextImagePath =
+      typeof dto.imagePath === 'string'
+        ? dto.imagePath.trim() || null
+        : (existing.imagePath ?? null);
+
+    const nextRuleType =
+      typeof dto.ruleType !== 'undefined'
+        ? dto.ruleType
+        : (existing.ruleType ?? null);
+
+    const nextRuleThreshold =
+      typeof dto.ruleThreshold !== 'undefined'
+        ? Number(dto.ruleThreshold)
+        : (existing.ruleThreshold ?? null);
+
+    if (nextRuleType) {
+      this.validateRule(nextRuleType, Number(nextRuleThreshold));
+    }
+
+    existing.name = nextName;
+    existing.description = nextDescription;
+    existing.imagePath = nextImagePath;
+    existing.ruleType = nextRuleType ?? null;
+    existing.ruleThreshold = nextRuleType ? Number(nextRuleThreshold) : null;
+
+    return this.badgeRepository.save(existing);
+  }
+
+  async deleteSmartBadgeDefinition(key: string): Promise<{ deleted: boolean; key: string }> {
+    const normalizedKey = this.normalizeKey(key);
+    if (!normalizedKey) {
+      throw new BadRequestException('Badge key cannot be empty.');
+    }
+
+    this.assertBadgeKeyCanBeModified(normalizedKey);
+
+    const existing = await this.badgeRepository.findOne({ where: { key: normalizedKey } });
+    if (!existing) {
+      throw new BadRequestException(`Badge "${normalizedKey}" does not exist.`);
+    }
+
+    await this.badgeRepository.delete({ key: normalizedKey } as any);
+    await this.userBadgeRepository.delete({ badgeKey: normalizedKey } as any);
+
+    return {
+      deleted: true,
+      key: normalizedKey,
+    };
+  }
+
+  async listBadgeImageOptions(): Promise<string[]> {
+    const folder = path.join(process.cwd(), 'public', 'Badges');
+    try {
+      const files = await readdir(folder, { withFileTypes: true });
+      return files
+        .filter((f) => f.isFile())
+        .map((f) => f.name)
+        .filter((name) => /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(name))
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => `/public/Badges/${name}`);
+    } catch {
+      return [];
+    }
+  }
+
+  private async getUserCompetitionWins(userId: string): Promise<number> {
+    return this.competitionRepository.count({
+      where: {
+        winnerId: userId,
+        status: CompetitionStatus.FINISHED,
+      } as any,
+    } as any);
+  }
+
+  private async getUserHackathonSubmissions(userId: string): Promise<number> {
+    return this.projectReviewRepository.count({
+      where: {
+        createdById: userId,
+        hackathonId: { $ne: null } as any,
+      } as any,
+    } as any);
+  }
+
+  private async shouldAwardRuleBadge(
+    badge: Badge,
+    userId: string,
+    context?: { quizScorePercent?: number },
+  ): Promise<boolean> {
+    if (!badge.ruleType || !badge.ruleThreshold) return false;
+
+    if (badge.ruleType === BadgeRuleType.COMPETITION_WINS) {
+      const wins = await this.getUserCompetitionWins(userId);
+      return wins >= badge.ruleThreshold;
+    }
+
+    if (badge.ruleType === BadgeRuleType.QUIZ_SCORE) {
+      const scoreFromContext = Number(context?.quizScorePercent);
+      if (Number.isFinite(scoreFromContext)) {
+        return scoreFromContext >= badge.ruleThreshold;
+      }
+
+      const results = await this.quizResultRepository.find({ where: { userId } as any });
+      return results.some((r) => {
+        const total = Number(r.totalQuestions) || 0;
+        const score = Number(r.score) || 0;
+        if (total <= 0) return false;
+        const percent = Math.round((score / total) * 100);
+        return percent >= badge.ruleThreshold!;
+      });
+    }
+
+    if (badge.ruleType === BadgeRuleType.HACKATHON_SUBMISSIONS) {
+      const submissions = await this.getUserHackathonSubmissions(userId);
+      return submissions >= badge.ruleThreshold;
+    }
+
+    return false;
+  }
+
+  async evaluateAndAwardSmartBadges(
+    userId: string,
+    trigger: 'competition_win' | 'quiz_submitted' | 'hackathon_submitted',
+    context?: { quizScorePercent?: number },
+  ): Promise<void> {
+    const badges = await this.badgeRepository.find({
+      where: {
+        ruleType: {
+          $in: [
+            BadgeRuleType.COMPETITION_WINS,
+            BadgeRuleType.QUIZ_SCORE,
+            BadgeRuleType.HACKATHON_SUBMISSIONS,
+          ],
+        } as any,
+      } as any,
+    } as any);
+
+    const relevant = badges.filter((b) => {
+      if (trigger === 'competition_win') return b.ruleType === BadgeRuleType.COMPETITION_WINS;
+      if (trigger === 'quiz_submitted') return b.ruleType === BadgeRuleType.QUIZ_SCORE;
+      return b.ruleType === BadgeRuleType.HACKATHON_SUBMISSIONS;
+    });
+
+    for (const badge of relevant) {
+      try {
+        const ok = await this.shouldAwardRuleBadge(badge, userId, context);
+        if (!ok) continue;
+        await this.awardBadgeToUser(userId, badge.key);
+      } catch (error: any) {
+        this.logger.warn(
+          `Failed evaluating smart badge ${badge.key} for user ${userId}: ${error?.message || 'unknown error'}`,
+        );
+      }
+    }
   }
 
   async getAllBadgeDefinitions(): Promise<Badge[]> {
