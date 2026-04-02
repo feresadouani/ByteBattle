@@ -309,6 +309,61 @@
   box-shadow: 0 0 18px rgba(255, 23, 68, 0.15);
 }
 
+/* ── Mode Selection Buttons ── */
+.queue-mode-buttons {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.queue-mode-btn {
+  flex: 1;
+  min-width: 140px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(64, 196, 255, 0.2);
+  border-radius: 12px;
+  color: #8fa3b8;
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 12px 16px;
+  height: 48px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  position: relative;
+  overflow: hidden;
+}
+
+.queue-mode-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(64, 196, 255, 0.1) 0%, transparent 50%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.queue-mode-btn:hover:not(:disabled) {
+  border-color: rgba(64, 196, 255, 0.5);
+  background: rgba(64, 196, 255, 0.08);
+  color: #40c4ff;
+}
+
+.queue-mode-btn.active {
+  background: linear-gradient(135deg, rgba(64, 196, 255, 0.3) 0%, rgba(64, 196, 255, 0.1) 100%);
+  border-color: rgba(64, 196, 255, 0.8);
+  color: #40c4ff;
+  box-shadow: 
+    0 0 20px rgba(64, 196, 255, 0.3),
+    inset 0 0 20px rgba(64, 196, 255, 0.08);
+  font-weight: 700;
+}
+
+.queue-mode-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ── Idle hint ── */
 .queue-idle-hint {
   text-align: center;
@@ -1051,6 +1106,77 @@
   color: #ff5252;
 }
 
+/* 2v2 Team Display in Modal */
+.q-modal-teams-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.q-modal-team {
+  flex: 1;
+  min-width: 120px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.q-modal-team--yours {
+  background: rgba(0, 230, 118, 0.08);
+  border-color: rgba(0, 230, 118, 0.25);
+}
+
+.q-modal-team--opponents {
+  background: rgba(255, 31, 31, 0.08);
+  border-color: rgba(255, 31, 31, 0.25);
+}
+
+.q-team-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #6b7fa0;
+  margin-bottom: 8px;
+}
+
+.q-modal-team--yours .q-team-label {
+  color: #00e676;
+}
+
+.q-modal-team--opponents .q-team-label {
+  color: #ff5252;
+}
+
+.q-team-members {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.q-team-member {
+  font-size: 0.85rem;
+  color: #e2eaf4;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.q-modal-teams-spacer {
+  padding: 0 8px;
+  color: #4a5568;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
 /* Modal action buttons */
 .q-modal-actions {
   display: flex;
@@ -1714,5 +1840,444 @@
 
   .match-anim-1v1 {
     font-size: 2.5rem;
+  }
+}
+
+/* ═══════════════════════════════════════
+   2v2 Queue Stage
+   ═══════════════════════════════════════ */
+
+.queue-stage--2v2 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  padding: 1.5rem 0 2rem;
+  flex-wrap: wrap;
+  min-height: 340px;
+}
+
+/* Team block (left = Alpha, right = Beta) */
+.q-team-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 240px;
+  flex-shrink: 0;
+}
+
+.q-team-label-row {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 6px 18px;
+  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.q-team-block--alpha .q-team-label-row {
+  background: rgba(255, 60, 60, 0.12);
+  border: 1px solid rgba(255, 60, 60, 0.28);
+  color: #ff6b6b;
+}
+
+.q-team-block--beta .q-team-label-row {
+  background: rgba(64, 196, 255, 0.1);
+  border: 1px solid rgba(64, 196, 255, 0.26);
+  color: #40c4ff;
+}
+
+/* Slots container */
+.q-team-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Individual slot card */
+.q-slot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  position: relative;
+  overflow: hidden;
+  animation: slotSlideIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes slotSlideIn {
+  from { opacity: 0; transform: translateX(-18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.q-team-block--beta .q-slot {
+  animation-name: slotSlideInRight;
+}
+
+@keyframes slotSlideInRight {
+  from { opacity: 0; transform: translateX(18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Filled slot — You */
+.q-slot--me {
+  background: linear-gradient(135deg, rgba(255, 40, 40, 0.18) 0%, rgba(18, 20, 40, 0.95) 100%);
+  border: 1px solid rgba(255, 60, 60, 0.4);
+  box-shadow: 0 0 0 1px rgba(255, 60, 60, 0.12), 0 6px 28px rgba(255, 31, 31, 0.18);
+}
+
+/* Waiting / empty slot */
+.q-slot--waiting {
+  background: rgba(14, 16, 34, 0.7);
+  border: 1.5px dashed rgba(255, 255, 255, 0.1);
+}
+
+/* Beta (opponent) empty slots */
+.q-team-block--beta .q-slot--waiting {
+  border-color: rgba(64, 196, 255, 0.18);
+  background: rgba(10, 15, 35, 0.65);
+}
+
+/* Slot avatar */
+.q-slot-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.q-slot-avatar--me {
+  background: linear-gradient(145deg, #ff3333 0%, #ff6b6b 50%, #c00 100%);
+  box-shadow: 0 0 0 3px rgba(255,31,31,0.18), 0 4px 16px rgba(255,31,31,0.45);
+  animation: meRing 2s ease-in-out infinite;
+}
+
+.q-slot-avatar--waiting {
+  background: linear-gradient(145deg, #1a2035 0%, #2a3255 100%);
+  color: #4a5e8a;
+  border: 2px dashed rgba(255, 255, 255, 0.1);
+  animation: waitingPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes waitingPulse {
+  0%, 100% { opacity: 0.5; }
+  50%       { opacity: 1; }
+}
+
+/* Slot text */
+.q-slot-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #e2eaf4;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.q-slot--waiting .q-slot-name {
+  color: #4a5e8a;
+  font-style: italic;
+}
+
+/* Slot badge */
+.q-slot-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 50px;
+  flex-shrink: 0;
+}
+
+.q-slot-badge--you {
+  background: rgba(0, 230, 118, 0.15);
+  border: 1px solid rgba(0, 230, 118, 0.4);
+  color: #00e676;
+}
+
+.q-slot-badge--waiting {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #4a5e8a;
+}
+
+/* Centre column for 2v2 */
+.q-vs-centre--2v2 {
+  width: 160px;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+/* Progress ring */
+.q-progress-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+.q-prog-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 5;
+}
+
+.q-prog-fill {
+  fill: none;
+  stroke: url(#progGrad);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  stroke: #40c4ff;
+  filter: drop-shadow(0 0 6px rgba(64, 196, 255, 0.8));
+}
+
+.q-prog-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.q-prog-num {
+  font-size: 1.1rem;
+  color: #40c4ff;
+}
+
+.q-prog-sep {
+  font-size: 0.75rem;
+  color: #4a5e8a;
+}
+
+.q-prog-req {
+  font-size: 0.85rem;
+  color: #8899aa;
+}
+
+/* Hint text below searching */
+.q-hint-2v2 {
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: #4a5e8a;
+  text-align: center;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+}
+
+/* ── Queue chat (inline below stage — does not cover match modal) ─ */
+.queue-chat-panel {
+  width: 100%;
+  max-width: 920px;
+  margin: 1.5rem auto 0;
+  position: relative;
+  z-index: 1;
+}
+
+.queue-chat-panel-inner {
+  padding: 12px 16px 14px;
+  background: linear-gradient(180deg, rgba(18, 22, 34, 0.94) 0%, rgba(12, 14, 24, 0.98) 100%);
+  border: 1px solid rgba(100, 120, 180, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+}
+
+.queue-chat-head {
+  margin-bottom: 8px;
+}
+
+.queue-chat-title {
+  display: block;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #e8eef8;
+  letter-spacing: 0.02em;
+}
+
+.queue-chat-sub {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: rgba(200, 210, 235, 0.75);
+  margin-top: 4px;
+}
+
+.queue-chat-sub kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.7rem;
+  font-family: ui-monospace, monospace;
+}
+
+.queue-chat-msgs {
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 6px 4px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.queue-chat-empty {
+  font-size: 0.8rem;
+  color: rgba(180, 190, 220, 0.55);
+  margin: 8px 4px;
+}
+
+.queue-chat-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  padding: 4px 6px;
+  border-radius: 6px;
+  margin-bottom: 2px;
+}
+
+.queue-chat-line--mine {
+  background: rgba(64, 156, 255, 0.08);
+}
+
+.queue-chat-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.queue-chat-badge--team {
+  background: rgba(0, 230, 118, 0.18);
+  color: #69f0ae;
+}
+
+.queue-chat-badge--all {
+  background: rgba(255, 138, 101, 0.2);
+  color: #ffab91;
+}
+
+.queue-chat-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.queue-chat-who {
+  font-weight: 600;
+  color: #b0c4ff;
+  flex-shrink: 0;
+}
+
+.queue-chat-text {
+  color: #e4e9f4;
+  word-break: break-word;
+}
+
+.queue-chat-compose {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.queue-chat-input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(120, 140, 200, 0.35);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #eef2ff;
+  font-size: 0.85rem;
+}
+
+.queue-chat-input::placeholder {
+  color: rgba(180, 190, 220, 0.45);
+}
+
+.queue-chat-input:focus {
+  outline: 2px solid rgba(100, 180, 255, 0.45);
+  outline-offset: 0;
+}
+
+.queue-chat-send {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #5c7cfa 0%, #4263eb 100%);
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+
+.queue-chat-send:hover {
+  filter: brightness(1.08);
+}
+
+.queue-chat-send:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Responsive: stack on small screens */
+@media (max-width: 768px) {
+  .queue-stage--2v2 {
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .q-team-block {
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .q-vs-centre--2v2 {
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .queue-chat-panel {
+    margin-top: 1rem;
+  }
+
+  .queue-chat-panel-inner {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .queue-chat-msgs {
+    max-height: 100px;
   }
 }

@@ -6,6 +6,13 @@ import { API_BASE_URL } from '../config/api';
 
 const ACTIVE_COMPETITION_KEY = 'loc_active_competition_id';
 
+/** Routes autorisées même pendant une compétition 1v1 active (consultation hackathons, etc.). */
+const ALLOWED_WHILE_ACTIVE_BATTLE = /^\/hackathons(\/|$)/;
+
+function isAllowedWhileLockedToBattle(pathname) {
+  return ALLOWED_WHILE_ACTIVE_BATTLE.test(pathname);
+}
+
 function extractBattleId(pathname) {
   const match = pathname.match(/^\/battle\/([^/]+)$/);
   return match?.[1] || null;
@@ -28,8 +35,10 @@ export default function ActiveCompetitionGuard() {
 
     // Fast local protection: if we already know an active battle, force user back to it.
     if (storedId && currentBattleId !== storedId) {
-      navigate(`/battle/${storedId}`, { replace: true });
-      return;
+      if (!isAllowedWhileLockedToBattle(location.pathname)) {
+        navigate(`/battle/${storedId}`, { replace: true });
+        return;
+      }
     }
 
     if (requestInFlightRef.current) return;
@@ -47,7 +56,7 @@ export default function ActiveCompetitionGuard() {
         }
 
         sessionStorage.setItem(ACTIVE_COMPETITION_KEY, activeId);
-        if (liveBattleId !== activeId) {
+        if (liveBattleId !== activeId && !isAllowedWhileLockedToBattle(location.pathname)) {
           navigate(`/battle/${activeId}`, { replace: true });
         }
       })

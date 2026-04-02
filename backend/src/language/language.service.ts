@@ -41,7 +41,7 @@ export class LanguageService {
         }
 
         const language = await this.languageRepository.findOne({
-            where: { _id: new ObjectId(id) },
+            where: { _id: new ObjectId(id) } as any,
         });
 
         if (!language) {

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -6,8 +7,13 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { ObjectId } from 'mongodb';
 import { MongoRepository } from 'typeorm';
+import { HackathonService } from '../hackathon/hackathon.service';
+import { HackathonParticipationKind } from '../hackathon/hackathon.entity';
 import { UserRole } from '../user/User.entity';
-import { CreateProjectReviewDto } from './dto/create-project-review.dto';
+import {
+  CreateProjectReviewDto,
+  HackathonSubmissionType,
+} from './dto/create-project-review.dto';
 import { FinalizeProjectReviewDto } from './dto/finalize-project-review.dto';
 import {
   ProjectReview,
@@ -26,6 +32,7 @@ export class ProjectReviewService {
   constructor(
     @InjectRepository(ProjectReview)
     private readonly reviewRepo: MongoRepository<ProjectReview>,
+    private readonly hackathonService: HackathonService,
   ) {}
 
   private isAdmin(requester: Requester): boolean {
@@ -36,7 +43,18 @@ export class ProjectReviewService {
     return repoUrl.trim();
   }
 
+  /** Métadonnées hackathon pour les participants — sans identifiant interne. */
+  private hackathonMetaPublic(review: ProjectReview) {
+    if (!review.hackathonId) return {};
+    return {
+      participantCount: review.participantCount ?? undefined,
+      submissionType: review.submissionType ?? undefined,
+      groupMemberCount: review.groupMemberCount ?? undefined,
+    };
+  }
+
   private toPublicView(review: ProjectReview) {
+    const meta = this.hackathonMetaPublic(review);
     if (review.status !== ProjectReviewStatus.FINALIZED || !review.finalEvaluation) {
       return {
         id: String(review._id),
@@ -44,6 +62,7 @@ export class ProjectReviewService {
         status: review.status,
         createdAt: review.createdAt,
         updatedAt: review.updatedAt,
+        ...meta,
       };
     }
 
@@ -55,11 +74,13 @@ export class ProjectReviewService {
       updatedAt: review.updatedAt,
       finalizedAt: review.finalizedAt,
       result: review.finalEvaluation,
+      ...meta,
     };
   }
 
-  private toAdminView(review: ProjectReview) {
-    return {
+  /** Vue admin : pas d’ID hackathon exposé — titre résolu côté serveur. */
+  private async enrichAdminView(review: ProjectReview) {
+    const base = {
       id: String(review._id),
       repoUrl: review.repoUrl,
       status: review.status,
@@ -71,10 +92,95 @@ export class ProjectReviewService {
       createdAt: review.createdAt,
       updatedAt: review.updatedAt,
     };
+    if (!review.hackathonId) {
+      return base;
+    }
+    let hackathonTitle: string | undefined;
+    try {
+      const h = await this.hackathonService.findByIdForAdminOrThrow(
+        review.hackathonId,
+      );
+      hackathonTitle = h.title;
+    } catch {
+      hackathonTitle = undefined;
+    }
+    return {
+      ...base,
+      hackathonTitle,
+      participantCount: review.participantCount ?? undefined,
+      submissionType: review.submissionType ?? undefined,
+      groupMemberCount: review.groupMemberCount ?? undefined,
+    };
   }
 
   async createSubmission(dto: CreateProjectReviewDto, requester: Requester) {
     const now = new Date().toISOString();
+
+    let hackathonId: string | null = null;
+    let participantCount: number | null = null;
+    let submissionType: string | null = null;
+    let groupMemberCount: number | null = null;
+
+    if (dto.hackathonId) {
+      const h = await this.hackathonService.findPublishedByIdOrThrow(
+        dto.hackathonId,
+      );
+      this.hackathonService.assertSubmissionAllowed(h);
+
+      const kind =
+        h.participationKind ?? HackathonParticipationKind.EITHER;
+      const ruleGmc = h.groupMemberCount;
+
+      if (kind === HackathonParticipationKind.INDIVIDUAL_ONLY) {
+        if (dto.submissionType === HackathonSubmissionType.GROUP) {
+          throw new BadRequestException(
+            "Ce hackathon n'accepte que des participations individuelles.",
+          );
+        }
+      }
+      if (kind === HackathonParticipationKind.GROUP_ONLY) {
+        if (dto.submissionType !== HackathonSubmissionType.GROUP) {
+          throw new BadRequestException(
+            'Ce hackathon exige une participation en groupe.',
+          );
+        }
+        if (!ruleGmc || dto.groupMemberCount !== ruleGmc) {
+          throw new BadRequestException(
+            `L'effectif du groupe doit être exactement ${ruleGmc ?? '?'} personne(s).`,
+          );
+        }
+      }
+      if (
+        kind === HackathonParticipationKind.EITHER &&
+        ruleGmc != null &&
+        dto.submissionType === HackathonSubmissionType.GROUP &&
+        dto.groupMemberCount !== ruleGmc
+      ) {
+        throw new BadRequestException(
+          `Pour une soumission en groupe, l'effectif doit être de ${ruleGmc} membre(s).`,
+        );
+      }
+
+      const dup = await this.reviewRepo.findOne({
+        where: {
+          hackathonId: dto.hackathonId,
+          createdById: requester.sub,
+        } as any,
+      });
+      if (dup) {
+        throw new BadRequestException(
+          'Vous avez déjà soumis un dépôt pour ce hackathon.',
+        );
+      }
+
+      hackathonId = dto.hackathonId;
+      participantCount = dto.participantCount ?? null;
+      submissionType = dto.submissionType ?? null;
+      if (dto.submissionType === HackathonSubmissionType.GROUP) {
+        groupMemberCount = dto.groupMemberCount ?? null;
+      }
+    }
+
     const review = this.reviewRepo.create({
       repoUrl: this.normalizeRepoUrl(dto.repoUrl),
       createdById: requester.sub,
@@ -87,6 +193,10 @@ export class ProjectReviewService {
       finalizedAt: undefined,
       createdAt: now,
       updatedAt: now,
+      hackathonId: hackathonId ?? undefined,
+      participantCount: participantCount ?? undefined,
+      submissionType: submissionType ?? undefined,
+      groupMemberCount: groupMemberCount ?? undefined,
     });
 
     const saved = await this.reviewRepo.save(review as any);
@@ -118,7 +228,7 @@ export class ProjectReviewService {
     const review = await this.getByIdOrThrow(id);
 
     if (this.isAdmin(requester)) {
-      return this.toAdminView(review);
+      return this.enrichAdminView(review);
     }
 
     if (String(review.createdById) !== String(requester.sub)) {
@@ -128,13 +238,44 @@ export class ProjectReviewService {
     return this.toPublicView(review);
   }
 
+  async listSubmissionsByHackathonForAdmin(
+    hackathonId: string,
+    requester: Requester,
+  ) {
+    if (!this.isAdmin(requester)) {
+      throw new ForbiddenException('Admin access required');
+    }
+
+    const hackathon =
+      await this.hackathonService.findByIdForAdminOrThrow(hackathonId);
+
+    const reviews = await this.reviewRepo.find({
+      where: { hackathonId } as any,
+      order: { createdAt: 'DESC' as any },
+    } as any);
+
+    return {
+      hackathonTitle: hackathon.title,
+      submissions: reviews.map((r) => ({
+        id: String(r._id),
+        repoUrl: r.repoUrl,
+        status: r.status,
+        createdByEmail: r.createdByEmail,
+        createdAt: r.createdAt,
+        participantCount: r.participantCount ?? undefined,
+        submissionType: r.submissionType ?? undefined,
+        groupMemberCount: r.groupMemberCount ?? undefined,
+      })),
+    };
+  }
+
   async listAllForAdmin(requester: Requester) {
     if (!this.isAdmin(requester)) {
       throw new ForbiddenException('Admin access required');
     }
 
     const reviews = await this.reviewRepo.find({ order: { createdAt: 'DESC' as any } } as any);
-    return reviews.map((review) => this.toAdminView(review));
+    return Promise.all(reviews.map((review) => this.enrichAdminView(review)));
   }
 
   async finalizeSubmission(id: string, dto: FinalizeProjectReviewDto, requester: Requester) {
@@ -170,7 +311,7 @@ export class ProjectReviewService {
     review.updatedAt = now;
 
     const saved = await this.reviewRepo.save(review as any);
-    return this.toAdminView(saved);
+    return this.enrichAdminView(saved);
   }
 
   async deleteSubmission(id: string, requester: Requester) {

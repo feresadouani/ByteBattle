@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +25,14 @@ function ScoreBar({ label, value }) {
 
 export default function ProjectReviewPage() {
   const { user, loading } = useAuth();
+  const [searchParams] = useSearchParams();
+  const hackathonIdParam = searchParams.get('hackathon');
+
+  const [hackathon, setHackathon] = useState(null);
+  const [hackathonLoadError, setHackathonLoadError] = useState('');
+  const [participantCount, setParticipantCount] = useState(1);
+  const [submissionType, setSubmissionType] = useState('INDIVIDUAL');
+  const [groupMemberCount, setGroupMemberCount] = useState(2);
 
   const [repoUrl, setRepoUrl] = useState('');
   const [submissionId, setSubmissionId] = useState(null);
@@ -69,6 +77,55 @@ export default function ProjectReviewPage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedReview]);
+
+  useEffect(() => {
+    if (!hackathonIdParam) {
+      setHackathon(null);
+      setHackathonLoadError('');
+      return;
+    }
+
+    let alive = true;
+
+    const loadH = async () => {
+      setHackathonLoadError('');
+      try {
+        const { data } = await axios.get(`${API}/hackathons/${hackathonIdParam}`);
+        if (alive) setHackathon(data);
+      } catch (e) {
+        if (alive) {
+          setHackathon(null);
+          setHackathonLoadError(
+            e.response?.data?.message || 'Hackathon introuvable ou non publié.',
+          );
+        }
+      }
+    };
+
+    void loadH();
+    const interval = setInterval(loadH, 60000);
+
+    return () => {
+      alive = false;
+      clearInterval(interval);
+    };
+  }, [hackathonIdParam]);
+
+  useEffect(() => {
+    if (!hackathon?.participationKind) return;
+    const k = hackathon.participationKind;
+    if (k === 'GROUP_ONLY') {
+      setSubmissionType('GROUP');
+      if (hackathon.groupMemberCount != null) {
+        const n = hackathon.groupMemberCount;
+        setGroupMemberCount(String(n));
+        setParticipantCount(n);
+      }
+    } else if (k === 'INDIVIDUAL_ONLY') {
+      setSubmissionType('INDIVIDUAL');
+      setParticipantCount(1);
+    }
+  }, [hackathon?.id, hackathon?.participationKind, hackathon?.groupMemberCount]);
 
   useEffect(() => {
     if (loading || !user) return;
@@ -157,15 +214,60 @@ export default function ProjectReviewPage() {
     };
   }, [submissionId]);
 
+  const hackathonBlocksForm = Boolean(
+    hackathonIdParam && !hackathonLoadError && hackathon && !hackathon.canSubmit,
+  );
+  const hackathonFormPending = Boolean(
+    hackathonIdParam && !hackathonLoadError && !hackathon,
+  );
+
   const submitRepo = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setError('');
 
     try {
+      const payload = { repoUrl: repoUrl.trim() };
+      if (hackathonIdParam) {
+        if (!hackathon?.canSubmit) {
+          setError(
+            hackathon?.submissionReason ||
+              'La soumission pour ce hackathon n’est pas ouverte.',
+          );
+          setSubmitting(false);
+          return;
+        }
+        payload.hackathonId = hackathonIdParam;
+        payload.participantCount = Math.min(
+          500,
+          Math.max(1, parseInt(String(participantCount), 10) || 1),
+        );
+        const pk = hackathon.participationKind || 'EITHER';
+        let effectiveType = submissionType;
+        let effectiveGmc = null;
+        if (pk === 'INDIVIDUAL_ONLY') {
+          effectiveType = 'INDIVIDUAL';
+        } else if (pk === 'GROUP_ONLY') {
+          effectiveType = 'GROUP';
+          effectiveGmc = hackathon.groupMemberCount;
+        } else if (submissionType === 'GROUP') {
+          effectiveGmc =
+            hackathon.groupMemberCount != null
+              ? hackathon.groupMemberCount
+              : Math.min(
+                  50,
+                  Math.max(2, parseInt(String(groupMemberCount), 10) || 2),
+                );
+        }
+        payload.submissionType = effectiveType;
+        if (effectiveType === 'GROUP' && effectiveGmc != null) {
+          payload.groupMemberCount = effectiveGmc;
+        }
+      }
+
       const { data } = await axios.post(
         `${API}/project-reviews/submissions`,
-        { repoUrl: repoUrl.trim() },
+        payload,
         { withCredentials: true },
       );
 
@@ -218,7 +320,159 @@ export default function ProjectReviewPage() {
                   <span className={`review-status-chip ${isFinalized ? 'is-final' : 'is-pending'}`}>{statusText}</span>
                 </div>
 
-                <form onSubmit={submitRepo} className="review-form">
+                {hackathonIdParam ? (
+                  <div className="mb-4 p-3 rounded" style={{ background: 'rgba(0,207,213,0.08)', border: '1px solid #4a4a6e' }}>
+                    <h4 className="h6 text-info mb-2">Soumission hackathon</h4>
+                    {hackathonLoadError ? (
+                      <p className="text-danger mb-0">{hackathonLoadError}</p>
+                    ) : !hackathon ? (
+                      <p className="text-white mb-0">Chargement du hackathon…</p>
+                    ) : (
+                      <>
+                        <p className="text-white mb-2">
+                          <strong>{hackathon.title}</strong>
+                        </p>
+                        <p className="small text-white-50 mb-2">
+                          {hackathon.participationKind === 'INDIVIDUAL_ONLY' && (
+                            <>Participation <strong>individuelle uniquement</strong>.</>
+                          )}
+                          {hackathon.participationKind === 'GROUP_ONLY' &&
+                            hackathon.groupMemberCount != null && (
+                              <>
+                                Participation en <strong>groupe uniquement</strong> —{' '}
+                                <strong>{hackathon.groupMemberCount}</strong> membre(s) par équipe.
+                              </>
+                            )}
+                          {hackathon.participationKind === 'EITHER' &&
+                            (hackathon.groupMemberCount != null ? (
+                              <>
+                                Individuel ou groupe — si groupe :{' '}
+                                <strong>{hackathon.groupMemberCount}</strong> membre(s) imposé(s).
+                              </>
+                            ) : (
+                              <>Individuel ou groupe (effectif libre entre 2 et 50 si groupe).</>
+                            ))}
+                          {!hackathon.participationKind && (
+                            <>Individuel ou groupe.</>
+                          )}
+                        </p>
+                        {hackathon.canSubmit ? (
+                          <p className="text-success small mb-0">
+                            Fenêtre ouverte jusqu’au{' '}
+                            {hackathon.submissionClosesAt
+                              ? new Date(hackathon.submissionClosesAt).toLocaleString()
+                              : '—'}
+                            .
+                          </p>
+                        ) : (
+                          <p className="text-warning small mb-0">
+                            {hackathon.submissionReason ||
+                              'Soumission non disponible (hors fenêtre ou hackathon terminé).'}
+                          </p>
+                        )}
+                        <Link to={`/hackathons/${hackathon.id}`} className="btn btn-sm btn-outline-light mt-2">
+                          Fiche hackathon
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                ) : null}
+
+                <form onSubmit={submitRepo} className="review-form review-form-stack">
+                  {hackathonIdParam && hackathon?.canSubmit ? (
+                    <>
+                      <div className="review-field">
+                        <label className="text-white small d-block mb-1">
+                          Nombre de participants (personnes impliquées dans le projet)
+                        </label>
+                        <input
+                          className="review-input"
+                          type="number"
+                          min={1}
+                          max={500}
+                          value={participantCount}
+                          onChange={(e) =>
+                            setParticipantCount(Number(e.target.value) || 1)
+                          }
+                          required
+                        />
+                      </div>
+
+                      {hackathon.participationKind === 'INDIVIDUAL_ONLY' ? (
+                        <p className="text-muted small mb-0">
+                          Type : <strong className="text-white">individuel</strong> (défini par
+                          l’organisateur).
+                        </p>
+                      ) : hackathon.participationKind === 'GROUP_ONLY' ? (
+                        <div className="review-field">
+                          <label className="text-white small d-block mb-1">
+                            Nombre de personnes dans le groupe (imposé)
+                          </label>
+                          <input
+                            className="review-input"
+                            type="number"
+                            readOnly
+                            value={hackathon.groupMemberCount ?? groupMemberCount}
+                          />
+                        </div>
+                      ) : (
+                        <>
+                          <div className="review-field">
+                            <span className="text-white small d-block mb-1">Type de participation</span>
+                            <div className="d-flex flex-wrap gap-3">
+                              <label className="text-white mb-0 d-flex align-items-center gap-2">
+                                <input
+                                  type="radio"
+                                  name="subType"
+                                  checked={submissionType === 'INDIVIDUAL'}
+                                  onChange={() => setSubmissionType('INDIVIDUAL')}
+                                />
+                                Individuel
+                              </label>
+                              <label className="text-white mb-0 d-flex align-items-center gap-2">
+                                <input
+                                  type="radio"
+                                  name="subType"
+                                  checked={submissionType === 'GROUP'}
+                                  onChange={() => {
+                                    setSubmissionType('GROUP');
+                                    if (hackathon.groupMemberCount != null) {
+                                      setGroupMemberCount(String(hackathon.groupMemberCount));
+                                    }
+                                  }}
+                                />
+                                Groupe
+                              </label>
+                            </div>
+                          </div>
+                          {submissionType === 'GROUP' ? (
+                            <div className="review-field">
+                              <label className="text-white small d-block mb-1">
+                                Nombre de personnes dans le groupe
+                                {hackathon.groupMemberCount != null
+                                  ? ' (imposé par l’organisateur)'
+                                  : ''}
+                              </label>
+                              <input
+                                className="review-input"
+                                type="number"
+                                min={2}
+                                max={50}
+                                readOnly={hackathon.groupMemberCount != null}
+                                value={
+                                  hackathon.groupMemberCount != null
+                                    ? hackathon.groupMemberCount
+                                    : groupMemberCount
+                                }
+                                onChange={(e) => setGroupMemberCount(e.target.value)}
+                                required
+                              />
+                            </div>
+                          ) : null}
+                        </>
+                      )}
+                    </>
+                  ) : null}
                   <input
                     className="review-input"
                     type="url"
@@ -226,8 +480,17 @@ export default function ProjectReviewPage() {
                     onChange={(e) => setRepoUrl(e.target.value)}
                     placeholder="https://github.com/owner/repository"
                     required
+                    disabled={Boolean(hackathonIdParam && (hackathonBlocksForm || hackathonFormPending || hackathonLoadError))}
                   />
-                  <button className="btn_1" type="submit" disabled={submitting || !repoUrl.trim()}>
+                  <button
+                    className="btn_1"
+                    type="submit"
+                    disabled={
+                      submitting ||
+                      !repoUrl.trim() ||
+                      Boolean(hackathonIdParam && (hackathonBlocksForm || hackathonFormPending || hackathonLoadError))
+                    }
+                  >
                     {submitting ? 'Submitting...' : 'Submit Repository'}
                   </button>
                 </form>

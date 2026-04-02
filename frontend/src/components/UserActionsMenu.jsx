@@ -94,8 +94,9 @@ export default function UserActionsMenu({
         }}
         aria-expanded={isOpen}
         aria-haspopup="true"
+        aria-label={isOpen ? "Close actions menu" : "Open actions menu"}
       >
-        <span className="user-actions-menu__dots">
+        <span className="user-actions-menu__dots" aria-hidden="true">
           <span />
           <span />
           <span />

@@ -1,5 +1,65 @@
 /* Dashboard isolation: avoids conflicts with gaming template */
 
+/* ------------------------------------------------------------------
+ * WCAG: focus visible and reduced motion for entire dashboard
+ * ------------------------------------------------------------------ */
+html[data-dashboard="true"] a:focus-visible,
+html[data-dashboard="true"] button:focus-visible,
+html[data-dashboard="true"] input:focus-visible,
+html[data-dashboard="true"] select:focus-visible,
+html[data-dashboard="true"] [tabindex]:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-dashboard="true"] *,
+  html[data-dashboard="true"] *::before,
+  html[data-dashboard="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * WCAG: ensure sufficient color contrast (≥ 4.5:1) for text on #f3f6f9
+ * Override template muted/secondary text (#9ba6b7 → darker gray)
+ * ------------------------------------------------------------------ */
+html[data-dashboard="true"] .text-muted,
+html[data-dashboard="true"] .breadcrumb-item,
+html[data-dashboard="true"] .breadcrumb-item a,
+html[data-dashboard="true"] [class*="text-muted"],
+html[data-dashboard="true"] .fs-12.text-muted,
+html[data-dashboard="true"] .app-search-icon.text-muted,
+html[data-dashboard="true"] .topbar-link-icon,
+html[data-dashboard="true"] .content-page .text-muted {
+  color: #5c6370 !important;
+}
+
+/* WCAG: fix low-contrast teal/success (#02bc9c on white → darker teal ≥ 4.5:1) */
+html[data-dashboard="true"] .text-success,
+html[data-dashboard="true"] .content-page .text-success,
+html[data-dashboard="true"] a.text-success,
+html[data-dashboard="true"] .content-page .link-success,
+html[data-dashboard="true"] .content-page a.text-success {
+  color: #0a7a5c !important;
+}
+html[data-dashboard="true"] .content-page .btn-success {
+  background-color: #0a7a5c !important;
+  border-color: #0a7a5c !important;
+  color: #fff !important;
+}
+
+/* WCAG: fix blue on light blue (#236dc9 on #dee9f7 → darker blue ≥ 4.5:1) */
+html[data-dashboard="true"] .badge-soft-primary,
+html[data-dashboard="true"] .bg-primary-subtle.text-primary,
+html[data-dashboard="true"] .bg-primary-subtle .text-primary,
+html[data-dashboard="true"] .content-page .badge-soft-primary,
+html[data-dashboard="true"] .content-page .bg-primary-subtle.text-primary {
+  color: #16508a !important;
+}
+
 /* Full reset when dashboard is active */
 html[data-dashboard="true"] {
   background: #f3f6f9 !important;
@@ -7,7 +67,7 @@ html[data-dashboard="true"] {
 
 html[data-dashboard="true"] body {
   background: #f3f6f9 !important;
-  min-height: 100vh;
+  min-height: 0;
   overflow-x: hidden;
   margin: 0;
   padding: 0;
@@ -15,7 +75,7 @@ html[data-dashboard="true"] body {
 
 html[data-dashboard="true"] #root {
   background: transparent !important;
-  min-height: 100vh;
+  min-height: 0;
 }
 
 /* Override body_bg and other gaming template backgrounds */
@@ -24,11 +84,24 @@ html[data-dashboard="true"] .banner_part {
   display: none !important;
 }
 
-/* Dashboard wrapper: neutral background, no repeat */
+/* Dashboard wrapper: hauteur au contenu uniquement (éviter espace vide quand sidebar ouverte) */
 html[data-dashboard="true"] .wrapper {
   background: #f3f6f9 !important;
   background-image: none !important;
-  min-height: 100vh;
+  min-height: auto !important;
+  height: auto !important;
+  display: block !important;
+}
+
+/* Empêcher tout enfant du wrapper de s'étirer (template peut mettre flex:1 sur la zone contenu) */
+html[data-dashboard="true"] .wrapper.sidebar-open .app-topbar,
+html[data-dashboard="true"] .wrapper.sidebar-open .dashboard-main,
+html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu,
+html[data-dashboard="true"] .wrapper.sidebar-closed .app-topbar,
+html[data-dashboard="true"] .wrapper.sidebar-closed .dashboard-main {
+  flex-grow: 0 !important;
+  flex-shrink: 0 !important;
+  min-height: 0 !important;
 }
 
 html[data-dashboard="true"] .sidenav-user {
@@ -59,9 +132,11 @@ html[data-dashboard="true"] .logo-sm img {
   max-height: 36px !important;
 }
 
-/* Content page et footer */
+/* Content page – pas de min-height (éviter espace vide après le contenu, surtout sidebar ouverte) */
 html[data-dashboard="true"] .content-page {
-  min-height: calc(100vh - 180px);
+  min-height: 0 !important;
+  height: auto !important;
+  padding-bottom: 1.5rem;
 }
 
 html[data-dashboard="true"] .content-page .card {
@@ -78,6 +153,93 @@ html[data-dashboard="true"] .footer {
   margin-top: auto;
   padding: 1rem 0;
   border-top: 1px solid #e9ecef;
+}
+
+/* ------------------------------------------------------------------
+ * Accessibility helpers
+ * ------------------------------------------------------------------ */
+
+html[data-dashboard="true"] .visually-hidden-focusable {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+html[data-dashboard="true"] .visually-hidden-focusable:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #0d6efd;
+  color: #ffffff;
+  border-radius: 0.25rem;
+  z-index: 1200;
+}
+
+/* Zone principale : hauteur au contenu uniquement, pas d’étirement (éviter espace vide en bas) */
+html[data-dashboard="true"] .dashboard-main {
+  min-height: 0 !important;
+  flex-grow: 0 !important;
+  flex-shrink: 0 !important;
+  height: auto !important;
+}
+
+/* ------------------------------------------------------------------
+ * Sidebar behaviour controlled by React (sidebar-open / sidebar-closed)
+ * Simple, reliable show/hide logic.
+ * ------------------------------------------------------------------ */
+
+html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu {
+  display: block !important;
+  width: 260px !important;
+  min-width: 260px !important;
+}
+
+/* Toujours afficher le texte du menu (pas seulement au hover) */
+html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .menu-text,
+html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .side-nav-link .menu-text {
+  display: inline !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+html[data-dashboard="true"] .wrapper.sidebar-closed .sidenav-menu {
+  display: none !important;
+}
+
+/* When sidebar is open: décaler topbar + zone principale (margin sur main évite l'espace vide) */
+html[data-dashboard="true"] .wrapper.sidebar-open .app-topbar,
+html[data-dashboard="true"] .wrapper.sidebar-open .dashboard-main {
+  margin-left: 260px !important;
+}
+
+html[data-dashboard="true"] .wrapper.sidebar-open .content-page {
+  margin-left: 0 !important;
+}
+
+/* When sidebar is closed, let topbar and content use full width */
+html[data-dashboard="true"] .wrapper.sidebar-closed .app-topbar,
+html[data-dashboard="true"] .wrapper.sidebar-closed .dashboard-main,
+html[data-dashboard="true"] .wrapper.sidebar-closed .content-page {
+  margin-left: 0 !important;
+}
+
+/* Always keep a visible toggle button when sidebar is closed */
+html[data-dashboard="true"] .wrapper.sidebar-closed .sidenav-toggle-button {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1100;
+}
+
+html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-toggle-button {
+  position: relative;
+  top: auto;
+  left: auto;
 }
 
 /* Dashboard user dropdown – WCAG: dark background, high-contrast text (red fails contrast) */

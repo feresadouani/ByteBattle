@@ -8,6 +8,8 @@ const BACKOFFICE = "/backoffice";
 export default function DashboardLayout() {
   const [scriptsLoaded, setScriptsLoaded] = useState(false);
   const [assetsReady, setAssetsReady] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading, logout } = useAuth();
@@ -35,6 +37,24 @@ export default function DashboardLayout() {
     navigate("/login");
   };
 
+  const handleFullscreenToggle = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        setIsFullscreen(true);
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+        setIsFullscreen(false);
+      }
+    } catch {
+      // Fail silently; fullscreen is a nice-to-have
+    }
+  };
+
   const displayName = user
     ? `${user.firstname || ""} ${user.lastname || ""}`.trim() || user.email
     : "";
@@ -53,6 +73,13 @@ export default function DashboardLayout() {
     return () => document.documentElement.removeAttribute("data-dashboard");
   }, []);
 
+  // Initial sidebar state: open on desktop, closed on small screens
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isSmall = window.innerWidth < 992;
+    setSidebarOpen(!isSmall);
+  }, []);
+
   // Load config + backoffice CSS in parallel
   useEffect(() => {
     const configScript = document.createElement("script");
@@ -65,12 +92,12 @@ export default function DashboardLayout() {
   useEffect(() => {
     if (!scriptsLoaded) return;
     const links = [];
-    let pending = 2;
+    let pending = 3;
     const onLoad = () => {
       pending--;
       if (pending <= 0) setAssetsReady(true);
     };
-    ["vendors.min.css", "app.min.css"].forEach((file) => {
+    ["vendors.min.css", "app.min.css", "dashboard-fonts.css"].forEach((file) => {
       const link = document.createElement("link");
       link.href = `${BACKOFFICE}/css/${file}`;
       link.rel = "stylesheet";
@@ -137,9 +164,13 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="wrapper">
+    <div className={`wrapper ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
+      {/* Accessibility: skip link for keyboard users */}
+      <a href="#dashboard-main" className="visually-hidden-focusable">
+        Skip to main content
+      </a>
       {/* Topbar */}
-      <header className="app-topbar">
+      <header className="app-topbar" role="banner">
         <div className="container-fluid topbar-menu d-flex justify-content-between align-items-center flex-wrap">
           <div className="d-flex align-items-center gap-2">
             <div className="logo-topbar">
@@ -188,7 +219,10 @@ export default function DashboardLayout() {
             <button
               className="sidenav-toggle-button btn btn-primary btn-icon"
               type="button"
-              data-sidenav-toggle
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-label="Toggle sidebar"
+              aria-expanded={sidebarOpen}
+              aria-controls="dashboard-sidenav"
             >
               <i className="ti ti-menu-4" />
             </button>
@@ -198,8 +232,9 @@ export default function DashboardLayout() {
               type="button"
               data-bs-toggle="collapse"
               data-bs-target="#topnav-menu"
+              aria-label="Toggle top navigation menu"
             >
-              <i className="ti ti-menu-4" />
+              <i className="ti ti-menu-4" aria-hidden="true" />
             </button>
 
             <div
@@ -213,164 +248,6 @@ export default function DashboardLayout() {
                 placeholder="Quick Search..."
               />
               <i className="ti ti-search app-search-icon text-muted" />
-            </div>
-
-            <div id="megamenu-columns" className="topbar-item d-none d-md-flex">
-              <div className="dropdown">
-                <button
-                  className="topbar-link btn fw-medium btn-link dropdown-toggle drop-arrow-none px-2"
-                  data-bs-toggle="dropdown"
-                  type="button"
-                >
-                  Mega Menu
-                  <i className="ti ti-chevron-down ms-1" />
-                </button>
-                <div className="dropdown-menu dropdown-menu-xxl p-0">
-                  <div className="row g-0">
-                    <div className="col-md-4">
-                      <div className="p-2">
-                        <h5 className="mb-1 fw-semibold fs-sm dropdown-header">
-                          Dashboard &amp; Analytics
-                        </h5>
-                        <ul className="list-unstyled megamenu-list">
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-chevron-right align-middle me-1 text-muted" />
-                              Sales Dashboard
-                            </a>
-                          </li>
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-chevron-right align-middle me-1 text-muted" />
-                              Marketing Dashboard
-                            </a>
-                          </li>
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-chevron-right align-middle me-1 text-muted" />
-                              Finance Overview
-                            </a>
-                          </li>
-                        </ul>
-                      </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="p-2">
-                        <h5 className="mb-1 fw-semibold fs-sm dropdown-header">
-                          Project Management
-                        </h5>
-                        <ul className="list-unstyled megamenu-list">
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-minus align-middle me-1 text-muted" />
-                              Kanban Workflow
-                            </a>
-                          </li>
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-minus align-middle me-1 text-muted" />
-                              Project Timeline
-                            </a>
-                          </li>
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-minus align-middle me-1 text-muted" />
-                              Task Management
-                            </a>
-                          </li>
-                        </ul>
-                      </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="p-2 bg-light bg-opacity-50">
-                        <h5 className="mb-1 fw-semibold fs-sm dropdown-header">
-                          User Management
-                        </h5>
-                        <ul className="list-unstyled megamenu-list">
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-chevron-right align-middle me-1 text-muted" />
-                              User Profiles
-                            </a>
-                          </li>
-                          <li>
-                            <a href="#!" className="dropdown-item">
-                              <i className="ti ti-chevron-right align-middle me-1 text-muted" />
-                              Access Control
-                            </a>
-                          </li>
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div id="megamenu-apps" className="topbar-item d-none d-md-flex">
-              <div className="dropdown">
-                <button
-                  className="topbar-link btn fw-medium btn-link dropdown-toggle drop-arrow-none px-2"
-                  data-bs-toggle="dropdown"
-                  type="button"
-                >
-                  Apps
-                  <i className="ti ti-chevron-down ms-1" />
-                </button>
-                <div className="dropdown-menu dropdown-menu-xxl p-0">
-                  <div className="row g-0">
-                    <div className="col-sm-6">
-                      <div className="p-2">
-                        <Link to="/dashboard" className="dropdown-item my-2">
-                          <span className="d-flex align-items-center">
-                            <span className="avatar-md me-2">
-                              <span className="avatar-title bg-primary-subtle text-primary border border-light rounded">
-                                <i className="ti ti-briefcase fs-22" />
-                              </span>
-                            </span>
-                            <span>
-                              <h5 className="fs-base mb-0 lh-base">Projects</h5>
-                              <span className="text-muted fs-12">
-                                Tasks &amp; timelines
-                              </span>
-                            </span>
-                          </span>
-                        </Link>
-                        <a href="#!" className="dropdown-item my-2">
-                          <span className="d-flex align-items-center">
-                            <span className="avatar-md me-2">
-                              <span className="avatar-title text-success border border-light bg-light bg-opacity-50 rounded">
-                                <i className="ti ti-message fs-22" />
-                              </span>
-                            </span>
-                            <span>
-                              <h5 className="fs-base mb-0 lh-base">Chat</h5>
-                              <span className="text-muted fs-12">
-                                Team conversations
-                              </span>
-                            </span>
-                          </span>
-                        </a>
-                        <a href="#!" className="dropdown-item my-2">
-                          <span className="d-flex align-items-center">
-                            <span className="avatar-md me-2">
-                              <span className="avatar-title text-warning border border-light bg-light bg-opacity-50 rounded">
-                                <i className="ti ti-calendar fs-22" />
-                              </span>
-                            </span>
-                            <span>
-                              <h5 className="fs-base mb-0 lh-base">Calendar</h5>
-                              <span className="text-muted fs-12">
-                                Events and reminders
-                              </span>
-                            </span>
-                          </span>
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -467,11 +344,11 @@ export default function DashboardLayout() {
                       >
                         <span className="avatar-sm d-block mx-auto mb-1">
                           <span className="avatar-title text-bg-light rounded-circle">
-                            <i className="ti ti-briefcase fs-18" />
+                            <i className="ti ti-dashboard fs-18" />
                           </span>
                         </span>
                         <span className="align-middle fw-medium d-block">
-                          Projects
+                          Dashboard
                         </span>
                       </Link>
                     </div>
@@ -525,7 +402,9 @@ export default function DashboardLayout() {
               <button
                 className="topbar-link"
                 type="button"
-                data-toggle="fullscreen"
+                onClick={handleFullscreenToggle}
+                aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                aria-pressed={isFullscreen}
               >
                 <i className="ti ti-maximize topbar-link-icon" />
               </button>
@@ -629,7 +508,13 @@ export default function DashboardLayout() {
       </header>
 
       {/* Sidebar */}
-      <div className="sidenav-menu">
+      <nav
+        className="sidenav-menu"
+        role="navigation"
+        aria-label="Admin sidebar"
+        id="dashboard-sidenav"
+        aria-hidden={!sidebarOpen}
+      >
         <Link to="/" className="logo">
           <span className="logo logo-light">
             <span className="logo-lg">
@@ -673,10 +558,12 @@ export default function DashboardLayout() {
           </span>
         </Link>
 
-        <button className="button-on-hover" type="button">
-          <i className="ti ti-circle align-middle" />
-        </button>
-        <button className="button-close-offcanvas" type="button">
+        <button
+          className="button-close-offcanvas"
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close sidebar"
+        >
           <i className="ti ti-menu-2 align-middle" />
         </button>
 
@@ -706,34 +593,14 @@ export default function DashboardLayout() {
             <ul className="side-nav">
               <li className="side-nav-title mt-2">Main</li>
               <li
-                className={`side-nav-item ${location.pathname.includes("dashboard") ? "active" : ""}`}
+                className={`side-nav-item ${location.pathname === "/dashboard" ? "active" : ""}`}
               >
-                <a
-                  data-bs-toggle="collapse"
-                  href="#dashboards"
-                  aria-expanded="true"
-                  aria-controls="dashboards"
-                  className="side-nav-link"
-                >
+                <Link to="/dashboard" className="side-nav-link">
                   <span className="menu-icon">
                     <i className="ti ti-dashboard" />
                   </span>
-                  <span className="menu-text">Dashboards</span>
-                  <span className="menu-arrow" />
-                </a>
-                <div
-                  className="collapse show"
-                  id="dashboards"
-                  style={{ height: "auto" }}
-                >
-                  <ul className="sub-menu">
-                    <li className="side-nav-item active">
-                      <Link to="/dashboard" className="side-nav-link">
-                        <span className="menu-text">Projects</span>
-                      </Link>
-                    </li>
-                  </ul>
-                </div>
+                  <span className="menu-text">Dashboard</span>
+                </Link>
               </li>
               <li
                 className={`side-nav-item ${location.pathname.includes("users") ? "active" : ""}`}
@@ -753,6 +620,16 @@ export default function DashboardLayout() {
                     <i className="ti ti-code" />
                   </span>
                   <span className="menu-text">Challenges</span>
+                </Link>
+              </li>
+              <li
+                className={`side-nav-item ${location.pathname.includes("solo-stages") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/solo-stages" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-trophy" />
+                  </span>
+                  <span className="menu-text">Solo Stages</span>
                 </Link>
               </li>
               <li
@@ -796,6 +673,20 @@ export default function DashboardLayout() {
                 </Link>
               </li>
               <li
+                className={`side-nav-item ${
+                  /^\/dashboard\/hackathons(\/|$)/.test(location.pathname)
+                    ? "active"
+                    : ""
+                }`}
+              >
+                <Link to="/dashboard/hackathons" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-rocket" />
+                  </span>
+                  <span className="menu-text">Hackathons</span>
+                </Link>
+              </li>
+              <li
                 className={`side-nav-item ${location.pathname.includes("project-reviews") ? "active" : ""}`}
               >
                 <Link to="/dashboard/project-reviews" className="side-nav-link">
@@ -827,10 +718,16 @@ export default function DashboardLayout() {
             </ul>
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* Main Content */}
-      <Outlet />
+      <main
+        id="dashboard-main"
+        className="dashboard-main"
+        aria-label="Dashboard main content"
+      >
+        <Outlet />
+      </main>
 
       {/* Theme Settings Offcanvas */}
       <div
