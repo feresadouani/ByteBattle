@@ -56,7 +56,7 @@ export default function QueueModePage() {
 
     const [queueChatMessages, setQueueChatMessages] = useState([]);
     const [queueChatInput, setQueueChatInput] = useState('');
-    const queueChatEndRef = useRef(null);
+    const queueChatListRef = useRef(null);
 
     const [inQueue, setInQueue] = useState(false);
     const [searching, setSearching] = useState(false);
@@ -225,7 +225,9 @@ export default function QueueModePage() {
     useEffect(() => {
         if (!inQueue) return;
         try {
-            queueChatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            const chatEl = queueChatListRef.current;
+            if (!chatEl) return;
+            chatEl.scrollTop = chatEl.scrollHeight;
         } catch {
             /* ignore */
         }
@@ -550,23 +552,6 @@ export default function QueueModePage() {
         });
 
         setQueueCount({ count: 1, required: modeFilter === '2v2' ? 4 : 2 });
-
-        const possible = challenges.find(c => {
-            const diffMatch = difficultyFilter === 'ALL' || (c.difficulty && c.difficulty.toUpperCase() === difficultyFilter);
-            const langMatch = languageFilter === 'ALL' || (c.language && c.language === languageFilter);
-            return diffMatch && langMatch;
-        });
-
-        const delay = Math.floor(2000 + Math.random() * 4000);
-        setTimeout(() => {
-            if (possible) {
-                setOpponent({ name: 'RivalCoder', language: possible.language || 'Any', difficulty: possible.difficulty || 'MEDIUM' });
-                setMatched(true);
-                setSearching(false);
-            } else {
-                setSearching(true);
-            }
-        }, delay);
 
         try { bcRef.current?.postMessage({ type: 'join', clientId, settings: { language: languageFilter, difficulty: difficultyFilter, mode: modeFilter }, user: { name: user?.firstname || user?.email } }); }
         catch (e) { }
@@ -1046,7 +1031,13 @@ export default function QueueModePage() {
                                                     While searching, everyone in your pool sees messages.
                                                 </span>
                                             </div>
-                                            <div className="queue-chat-msgs" role="log" aria-live="polite" aria-relevant="additions">
+                                            <div
+                                                ref={queueChatListRef}
+                                                className="queue-chat-msgs"
+                                                role="log"
+                                                aria-live="polite"
+                                                aria-relevant="additions"
+                                            >
                                                 {queueChatMessages.length === 0 && (
                                                     <p className="queue-chat-empty">No messages yet — say hi to your queue.</p>
                                                 )}
@@ -1068,7 +1059,6 @@ export default function QueueModePage() {
                                                         </div>
                                                     );
                                                 })}
-                                                <div ref={queueChatEndRef} />
                                             </div>
                                             <div className="queue-chat-compose">
                                                 <input
