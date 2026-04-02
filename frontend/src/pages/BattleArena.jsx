@@ -51,6 +51,7 @@ export default function BattleArena() {
 
     useEffect(() => {
         loadCompetition();
+        gaveUpRef.current = false;
     }, [id]);
 
     useEffect(() => {
