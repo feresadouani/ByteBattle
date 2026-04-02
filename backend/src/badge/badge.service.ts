@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MongoRepository } from 'typeorm';
 import { Badge } from './badge.entity';
 import { UserBadge } from './user-badge.entity';
+import { User } from '../user/User.entity';
 
 export const BADGE_KEYS = {
   TWO_FACTOR_ENABLED: 'two_factor_enabled',
@@ -17,6 +18,8 @@ export class BadgeService {
     private readonly badgeRepository: MongoRepository<Badge>,
     @InjectRepository(UserBadge)
     private readonly userBadgeRepository: MongoRepository<UserBadge>,
+    @InjectRepository(User)
+    private readonly userRepository: MongoRepository<User>,
   ) {}
 
   async ensureBadgeDefinition(def: {
@@ -105,5 +108,67 @@ export class BadgeService {
         };
       })
       .sort((a, b) => new Date(b.earnedAt).getTime() - new Date(a.earnedAt).getTime());
+  }
+
+  async getUsersBadgeStats(): Promise<
+    Array<{
+      userId: string;
+      firstname: string;
+      lastname: string;
+      email: string;
+      badgesCount: number;
+      badges: Array<{
+        key: string;
+        name: string;
+        imagePath?: string | null;
+        earnedAt: Date;
+      }>;
+    }>
+  > {
+    const [users, earned, defs] = await Promise.all([
+      this.userRepository.find(),
+      this.userBadgeRepository.find(),
+      this.badgeRepository.find(),
+    ]);
+
+    const badgeDefMap = new Map(defs.map((d) => [d.key, d]));
+    const earnedByUser = new Map<string, UserBadge[]>();
+
+    for (const e of earned) {
+      const list = earnedByUser.get(e.userId) ?? [];
+      list.push(e);
+      earnedByUser.set(e.userId, list);
+    }
+
+    return users
+      .map((u) => {
+        const userId = u?._id?.toString?.() ?? '';
+        const userEarned = userId ? earnedByUser.get(userId) ?? [] : [];
+
+        const badges = userEarned
+          .map((entry) => {
+            const def = badgeDefMap.get(entry.badgeKey);
+            return {
+              key: entry.badgeKey,
+              name: def?.name ?? entry.badgeKey,
+              imagePath: def?.imagePath ?? null,
+              earnedAt: entry.earnedAt,
+            };
+          })
+          .sort((a, b) => new Date(b.earnedAt).getTime() - new Date(a.earnedAt).getTime());
+
+        return {
+          userId,
+          firstname: u.firstname ?? '',
+          lastname: u.lastname ?? '',
+          email: u.email ?? '',
+          badgesCount: badges.length,
+          badges,
+        };
+      })
+      .sort((a, b) => {
+        if (b.badgesCount !== a.badgesCount) return b.badgesCount - a.badgesCount;
+        return a.email.localeCompare(b.email);
+      });
   }
 }

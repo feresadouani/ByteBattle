@@ -13,6 +13,12 @@ export class BadgeController {
     return this.badgeService.getAllBadgeDefinitions();
   }
 
+  @UseGuards(AdminGuard)
+  @Get('users-stats')
+  async getUsersBadgeStats() {
+    return this.badgeService.getUsersBadgeStats();
+  }
+
   @Get('me')
   async getMyBadges(@Req() req: Request & { user?: { sub?: string } }, @Res() res: Response) {
     const sub = req.user?.sub;

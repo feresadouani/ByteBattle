@@ -8,6 +8,7 @@ const API = API_BASE_URL;
 
 export default function DashboardBadges() {
   const [badges, setBadges] = useState([]);
+  const [usersStats, setUsersStats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -15,15 +16,24 @@ export default function DashboardBadges() {
     setLoading(true);
     setError(null);
     try {
-      const { data } = await axios.get(`${API}/badges`, { withCredentials: true });
-      setBadges(Array.isArray(data) ? data : []);
+      const [badgesRes, usersStatsRes] = await Promise.all([
+        axios.get(`${API}/badges`, { withCredentials: true }),
+        axios.get(`${API}/badges/users-stats`, { withCredentials: true }),
+      ]);
+
+      setBadges(Array.isArray(badgesRes.data) ? badgesRes.data : []);
+      setUsersStats(Array.isArray(usersStatsRes.data) ? usersStatsRes.data : []);
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to load badges');
       setBadges([]);
+      setUsersStats([]);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const usersWithBadges = usersStats.filter((u) => (u.badgesCount || 0) > 0).length;
+  const totalEarnedBadges = usersStats.reduce((sum, u) => sum + (u.badgesCount || 0), 0);
 
   useEffect(() => {
     fetchBadges();
@@ -59,6 +69,35 @@ export default function DashboardBadges() {
 
         <div className="row">
           <div className="col-12">
+            <div className="row g-3 mb-3">
+              <div className="col-md-4">
+                <div className="card h-100">
+                  <div className="card-body">
+                    <p className="text-muted mb-1">Users tracked</p>
+                    <h3 className="mb-0">{usersStats.length}</h3>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-4">
+                <div className="card h-100">
+                  <div className="card-body">
+                    <p className="text-muted mb-1">Users with badges</p>
+                    <h3 className="mb-0">{usersWithBadges}</h3>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-4">
+                <div className="card h-100">
+                  <div className="card-body">
+                    <p className="text-muted mb-1">Total badges earned</p>
+                    <h3 className="mb-0">{totalEarnedBadges}</h3>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-12">
             <div className="card">
               <div className="card-header border-light justify-content-between d-flex align-items-center flex-wrap gap-2">
                 <h4 className="card-title mb-0">All badge definitions</h4>
@@ -84,8 +123,8 @@ export default function DashboardBadges() {
                       </tr>
                     </thead>
                     <tbody>
-                      {badges.map((b) => (
-                        <tr key={b._id?.toString?.() || b.key || Math.random()}>
+                      {badges.map((b, index) => (
+                        <tr key={b._id?.toString?.() || b.key || `badge-${index}`}>
                           <td>
                             {b.imagePath ? (
                               <img
@@ -108,6 +147,66 @@ export default function DashboardBadges() {
                           </td>
                         </tr>
                       ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+
+            <div className="card mt-3">
+              <div className="card-header border-light justify-content-between d-flex align-items-center flex-wrap gap-2">
+                <h4 className="card-title mb-0">Users and earned badges</h4>
+              </div>
+              <div className="table-responsive">
+                {loading ? (
+                  <div className="text-center py-5">
+                    <div className="spinner-border text-primary" role="status">
+                      <span className="visually-hidden">Loading...</span>
+                    </div>
+                  </div>
+                ) : usersStats.length === 0 ? (
+                  <div className="text-center py-5 text-muted">No users found.</div>
+                ) : (
+                  <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
+                    <thead>
+                      <tr>
+                        <th>User</th>
+                        <th>Email</th>
+                        <th>Badge count</th>
+                        <th>Badges</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {usersStats.map((user) => {
+                        const fullName = `${user.firstname || ''} ${user.lastname || ''}`.trim() || 'Unknown user';
+
+                        return (
+                          <tr key={user.userId || user.email || fullName}>
+                            <td>{fullName}</td>
+                            <td className="text-muted">{user.email || '—'}</td>
+                            <td>
+                              <span className="badge badge-soft-primary">{user.badgesCount || 0}</span>
+                            </td>
+                            <td style={{ maxWidth: 600, whiteSpace: 'normal' }}>
+                              {!Array.isArray(user.badges) || user.badges.length === 0 ? (
+                                <span className="text-muted">No badges yet</span>
+                              ) : (
+                                <div className="d-flex flex-wrap gap-2">
+                                  {user.badges.map((badge) => (
+                                    <span
+                                      key={`${user.userId || user.email}-${badge.key}-${badge.earnedAt}`}
+                                      className="badge badge-soft-secondary"
+                                      title={badge.key}
+                                    >
+                                      {badge.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 )}
