@@ -106,6 +106,22 @@ export default function LoginPage() {
     }
   };
 
+  const handleDevLogin = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      await axios.post('http://localhost:3000/auth/dev-login', {}, { withCredentials: true });
+      await refetch();
+      const { data: me } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      if (me?.role === 'ADMIN') navigate('/dashboard');
+      else navigate('/');
+    } catch (err) {
+      setError('Dev login failed. Is the backend running?');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const resetTwoFaState = () => {
     setTwoFaRequired(false);
     setTwoFaUserId('');
@@ -507,6 +523,16 @@ export default function LoginPage() {
                     ) : (
                       <>⚔️ ENTER THE ARENA</>
                     )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDevLogin}
+                    className="game-auth-submit"
+                    style={{ marginTop: '10px', backgroundColor: '#4a5568' }}
+                    id="dev-login-btn"
+                  >
+                    🚀 DEV LOGIN (AUTO-ADMIN)
                   </button>
                 </form>
 

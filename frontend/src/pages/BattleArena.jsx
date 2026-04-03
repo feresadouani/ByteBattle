@@ -15,6 +15,23 @@ import './BattleArena.css';
 const API = API_BASE_URL;
 const ACTIVE_COMPETITION_KEY = 'loc_active_competition_id';
 
+const toMonacoLanguage = (lang) => {
+    if (!lang) return 'javascript';
+    const l = String(lang).toLowerCase();
+    if (l === 'cpp' || l === 'c++') return 'cpp';
+    if (l === 'py' || l === 'python') return 'python';
+    if (l === 'js' || l === 'javascript') return 'javascript';
+    if (l === 'java') return 'java';
+    if (l === 'php') return 'php';
+    if (l === 'csharp' || l === 'cs' || l === 'c#') return 'csharp';
+    if (l === 'go' || l === 'golang') return 'go';
+    if (l === 'rust' || l === 'rs') return 'rust';
+    if (l === 'html') return 'html';
+    if (l === 'css') return 'css';
+    if (l === 'sql') return 'sql';
+    return 'javascript';
+};
+
 export default function BattleArena() {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -565,8 +582,8 @@ export default function BattleArena() {
                                 <div style={{ flex: 1, position: 'relative' }}>
                                     <Editor
                                         height="100%"
-                                        defaultLanguage={competition.language === 'cpp' ? 'cpp' : (competition.language === 'python' ? 'python' : 'javascript')}
-                                        language={competition.language === 'cpp' ? 'cpp' : (competition.language === 'python' ? 'python' : 'javascript')}
+                                        defaultLanguage={toMonacoLanguage(competition.language)}
+                                        language={toMonacoLanguage(competition.language)}
                                         theme="vs-dark"
                                         value={solution}
                                         onChange={(value) => setSolution(value)}
