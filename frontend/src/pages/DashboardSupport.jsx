@@ -94,11 +94,11 @@ export default function DashboardSupport() {
   };
 
   return (
-    <div className="content-page">
+    <div className="content-page" role="region" aria-label="Support tickets">
       <div className="container-fluid">
         <div className="page-title-head d-flex align-items-center">
           <div className="flex-grow-1">
-            <h4 className="page-main-title m-0">Support</h4>
+            <h1 className="page-main-title m-0 fs-4">Support</h1>
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">
@@ -248,13 +248,8 @@ export default function DashboardSupport() {
       <footer className="footer">
         <div className="container-fluid">
           <div className="row">
-            <div className="col-md-6 text-center text-md-start">
+            <div className="col-12 text-center text-md-start">
               © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Support</span>
-            </div>
-            <div className="col-md-6">
-              <div className="text-md-end d-none d-md-block">
-                <Link to="/">Back to site</Link>
-              </div>
             </div>
           </div>
         </div>

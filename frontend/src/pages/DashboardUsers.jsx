@@ -220,11 +220,11 @@ export default function DashboardUsers() {
   };
 
   return (
-    <div className="content-page">
+    <div className="content-page" role="region" aria-label="Users management">
       <div className="container-fluid">
         <div className="page-title-head d-flex align-items-center">
           <div className="flex-grow-1">
-            <h4 className="page-main-title m-0">Users</h4>
+            <h1 className="page-main-title m-0 fs-4">Users</h1>
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">
@@ -322,7 +322,7 @@ export default function DashboardUsers() {
                 <div className="d-flex align-items-center gap-2">
                   <div className="app-search">
                     <input
-                      type="text"
+                      type="search"
                       className="form-control"
                       placeholder="Search user..."
                       value={search}
@@ -330,6 +330,7 @@ export default function DashboardUsers() {
                         setSearch(e.target.value);
                         setCurrentPage(1);
                       }}
+                      aria-label="Search users by name, email or role"
                     />
                     <i className="ti ti-search app-search-icon text-muted" />
                   </div>
@@ -340,6 +341,7 @@ export default function DashboardUsers() {
                       setRowsPerPage(Number(e.target.value));
                       setCurrentPage(1);
                     }}
+                    aria-label="Rows per page"
                   >
                     <option value={5}>5 lignes</option>
                     <option value={10}>10 lignes</option>
@@ -368,14 +370,14 @@ export default function DashboardUsers() {
                     <p className="mb-0">{error}</p>
                   </div>
                 ) : (
-                  <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
+                  <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0" aria-label="User list">
                     <thead>
                       <tr>
-                        <th>User</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Statut</th>
-                        <th style={{ width: 30 }} />
+                        <th scope="col">User</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Statut</th>
+                        <th scope="col" style={{ width: 30 }} aria-hidden="true" />
                       </tr>
                     </thead>
                     <tbody>
@@ -493,8 +495,9 @@ export default function DashboardUsers() {
                               e.preventDefault();
                               if (currentPage > 1) setCurrentPage((p) => p - 1);
                             }}
+                            aria-label="Previous page"
                           >
-                            <i className="ti ti-chevron-left" />
+                            <i className="ti ti-chevron-left" aria-hidden="true" />
                           </a>
                         </li>
                         {Array.from(
@@ -521,6 +524,8 @@ export default function DashboardUsers() {
                                     e.preventDefault();
                                     setCurrentPage(p);
                                   }}
+                                  aria-label={`Page ${p}`}
+                                  aria-current={currentPage === p ? "page" : undefined}
                                 >
                                   {p}
                                 </a>
@@ -539,8 +544,9 @@ export default function DashboardUsers() {
                               if (currentPage < totalPages)
                                 setCurrentPage((p) => p + 1);
                             }}
+                            aria-label="Next page"
                           >
-                            <i className="ti ti-chevron-right" />
+                            <i className="ti ti-chevron-right" aria-hidden="true" />
                           </a>
                         </li>
                       </ul>
@@ -563,9 +569,9 @@ export default function DashboardUsers() {
                 type="button"
                 className="user-form-modal__close"
                 onClick={closeProfileModal}
-                aria-label="Fermer"
+                aria-label="Close"
               >
-                <i className="ti ti-x" />
+                <i className="ti ti-x" aria-hidden="true" />
               </button>
             </div>
             <form

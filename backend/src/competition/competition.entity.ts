@@ -6,6 +6,17 @@ export enum CompetitionStatus {
     FINISHED = 'FINISHED',
 }
 
+export enum CompetitionMode {
+    BATTLE = 'BATTLE',
+    HACKATHON = 'HACKATHON',
+}
+
+export enum GradingType {
+    AUTOMATED = 'AUTOMATED', // AI-only
+    MANUAL = 'MANUAL',    // Admin-only
+    HYBRID = 'HYBRID',    // AI + Admin
+}
+
 export enum Difficulty {
     EASY = 'EASY',
     MEDIUM = 'MEDIUM',
@@ -19,10 +30,15 @@ export interface TestCase {
 
 export interface PlayerScore {
     userId: string;
-    score: number;
+    score: number; // Final score (automated or weighted average)
     submittedAt?: Date;
     solution?: string;
     feedback?: string;
+    aiScore?: number;
+    aiFeedback?: string;
+    adminScore?: number;
+    adminFeedback?: string;
+    criteriaScores?: Record<string, number>; // e.g., { "Creativity": 85, "Code Quality": 90 }
 }
 
 
@@ -43,6 +59,9 @@ export class Competition {
     @Column()
     participants: string[]; // Array of user IDs
 
+    @Column({ type: 'json', nullable: true })
+    teams?: Record<string, string[]>; // Map of teamName -> array of userIds
+
     @Column({ default: 2 })
     maxParticipants: number; // 0 = no limit
 
@@ -51,6 +70,15 @@ export class Competition {
 
     @Column({ type: 'string', default: CompetitionStatus.WAITING })
     status: CompetitionStatus;
+
+    @Column({ type: 'string', default: CompetitionMode.BATTLE })
+    mode: CompetitionMode;
+
+    @Column({ type: 'string', default: GradingType.AUTOMATED })
+    gradingType: GradingType;
+
+    @Column({ type: 'json', nullable: true })
+    gradingCriteria?: Array<{ name: string; weight: number }>; // e.g., { "Creativity": 30, "Code Quality": 70 }
 
     @Column({ type: 'string', default: Difficulty.MEDIUM })
     difficulty: Difficulty;

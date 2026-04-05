@@ -33,13 +33,13 @@ export class PathLevelService {
     if (!ObjectId.isValid(id)) {
       throw new NotFoundException('Invalid path level ID');
     }
-    const level = await this.pathLevelRepository.findOne({
-      where: { _id: new ObjectId(id) },
+    const pathLevel = await this.pathLevelRepository.findOne({
+      where: { _id: new ObjectId(id) } as any,
     });
-    if (!level) {
+    if (!pathLevel) {
       throw new NotFoundException('Path level not found');
     }
-    return this.normalizeLevel(level);
+    return this.normalizeLevel(pathLevel);
   }
 
   async create(dto: CreatePathLevelDto, userId?: string): Promise<PathLevel> {

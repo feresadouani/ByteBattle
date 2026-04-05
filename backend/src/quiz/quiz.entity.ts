@@ -17,6 +17,9 @@ export class Quiz {
   @Column()
   language: string;
 
+  @Column({ default: 'medium' })
+  difficulty: string;
+
   @Column()
   questions: QuizQuestion[];
 

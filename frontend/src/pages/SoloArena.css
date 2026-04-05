@@ -1,0 +1,47 @@
+/* Solo arena – match battle arena theme */
+
+.solo-header-card,
+.solo-panel {
+  background-color: #1a1a2e;
+  color: #fff;
+  border: 2px solid #4a4a6e;
+}
+
+.solo-panel-header {
+  background-color: #2a2a3e;
+  border-bottom: 2px solid #4a4a6e;
+}
+
+.solo-footer {
+  background-color: #2a2a3e;
+  border-top: 2px solid #4a4a6e;
+}
+
+.solo-timer {
+  color: #81c784;
+}
+
+.solo-testcase {
+  background-color: #2a2a3e;
+  border-radius: 5px;
+}
+
+.solo-run-output {
+  background-color: #1e1e2d;
+  border: 1px solid #4a4a6e;
+}
+
+.solo-pre {
+  background-color: #0d1117;
+  color: #c9d1d9;
+  overflow: auto;
+  max-height: 140px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solo-header-card,
+  .solo-panel {
+    transition: none;
+  }
+}
+

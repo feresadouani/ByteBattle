@@ -1,0 +1,24 @@
+.hackathons-section .hackathons-search {
+  background-color: #1e1e2d;
+  border: 1px solid #4a4a6e;
+  color: #e0e0e0;
+}
+
+.hackathons-section .hackathons-search:focus {
+  border-color: #00cfd5;
+  box-shadow: 0 0 0 0.2rem rgba(0, 207, 213, 0.25);
+}
+
+.hackathon-card {
+  background-color: #1a1a2e;
+  border: 2px solid #4a4a6e;
+  border-radius: 12px;
+}
+
+.hackathon-card .text-truncate-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}

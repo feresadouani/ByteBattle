@@ -1,0 +1,40 @@
+/* Solo stage arena – consistent with battle arena theme */
+
+.solo-stage-header-card,
+.solo-stage-panel {
+  background-color: #1a1a2e;
+  color: #fff;
+  border: 2px solid #4a4a6e;
+}
+
+.solo-stage-panel-header {
+  background-color: #2a2a3e;
+  border-bottom: 2px solid #4a4a6e;
+}
+
+.solo-stage-footer {
+  background-color: #2a2a3e;
+  border-top: 2px solid #4a4a6e;
+}
+
+.solo-stage-timer {
+  color: #81c784;
+}
+
+.solo-stage-testcase {
+  background-color: #2a2a3e;
+  border-radius: 5px;
+}
+
+.solo-stage-run-output {
+  background-color: #1e1e2d;
+  border: 1px solid #4a4a6e;
+}
+
+.solo-stage-pre {
+  background-color: #0d1117;
+  color: #c9d1d9;
+  overflow: auto;
+  max-height: 140px;
+}
+

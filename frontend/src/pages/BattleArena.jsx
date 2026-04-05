@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment, useMemo, useRef } from 'react';
+import { useState, useEffect, Fragment, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Editor } from '@monaco-editor/react';
@@ -13,6 +13,24 @@ import { API_BASE_URL } from '../config/api';
 import './BattleArena.css';
 
 const API = API_BASE_URL;
+const ACTIVE_COMPETITION_KEY = 'loc_active_competition_id';
+
+const toMonacoLanguage = (lang) => {
+    if (!lang) return 'javascript';
+    const l = String(lang).toLowerCase();
+    if (l === 'cpp' || l === 'c++') return 'cpp';
+    if (l === 'py' || l === 'python') return 'python';
+    if (l === 'js' || l === 'javascript') return 'javascript';
+    if (l === 'java') return 'java';
+    if (l === 'php') return 'php';
+    if (l === 'csharp' || l === 'cs' || l === 'c#') return 'csharp';
+    if (l === 'go' || l === 'golang') return 'go';
+    if (l === 'rust' || l === 'rs') return 'rust';
+    if (l === 'html') return 'html';
+    if (l === 'css') return 'css';
+    if (l === 'sql') return 'sql';
+    return 'javascript';
+};
 
 export default function BattleArena() {
     const { id } = useParams();
@@ -21,24 +39,66 @@ export default function BattleArena() {
     const myUserId = String(user?._id || user?.id || '');
     const [competition, setCompetition] = useState(null);
     const [solution, setSolution] = useState('');
+    const lastReceivedCodeRef = useRef(''); // Tracks code from sockets to prevent emit loops
     const [message, setMessage] = useState('');
     const [timeRemaining, setTimeRemaining] = useState(null);
     const [loading, setLoading] = useState(true);
     const [hint, setHint] = useState('');
     const [hintLoading, setHintLoading] = useState(false);
+    const [cheatAlert, setCheatAlert] = useState(null); // { reason: string } | null
+    const [runInput, setRunInput] = useState('');
+    const [runOutput, setRunOutput] = useState(null);
+    const [runLoading, setRunLoading] = useState(false);
 
     const socketRef = useRef(null);
+    const editorContainerRef = useRef(null);
+    const cheatForfeitInFlight = useRef(false);
     const [emotes, setEmotes] = useState([]); // { id, fromUserId, text, ts }
     const [emoteCooldownMs, setEmoteCooldownMs] = useState(0);
+    const [battleChatMessages, setBattleChatMessages] = useState([]);
+    const [battleChatInput, setBattleChatInput] = useState('');
+    const battleChatEndRef = useRef(null);
 
     const EMOTE_OPTIONS = useMemo(
         () => ['GOOD LUCK', 'I WILL WIN', 'NICE TRY', 'GG', 'WELL PLAYED', 'WOW', 'LOL', 'HURRY UP', 'RESPECT'],
         [],
     );
+    const gaveUpRef = useRef(false);
+    const inProgressRef = useRef(false);
 
     useEffect(() => {
         loadCompetition();
+        gaveUpRef.current = false;
     }, [id]);
+
+    useEffect(() => {
+        cheatForfeitInFlight.current = false;
+    }, [id]);
+
+    useEffect(() => {
+        setBattleChatMessages([]);
+        setBattleChatInput('');
+    }, [id]);
+
+    const myTeam = useMemo(() => {
+        if (!competition?.teams) return null;
+        for (const [teamName, playerIds] of Object.entries(competition.teams)) {
+            if (playerIds.includes(myUserId)) {
+                return playerIds;
+            }
+        }
+        return null;
+    }, [competition, myUserId]);
+
+    const myTeammateId = useMemo(() => {
+        if (!myTeam) return null;
+        return myTeam.find(uid => String(uid) !== myUserId) || null;
+    }, [myTeam, myUserId]);
+
+    const myTeammateIdRef = useRef(null);
+    useEffect(() => {
+        myTeammateIdRef.current = myTeammateId;
+    }, [myTeammateId]);
 
     // Socket.io emotes channel (per competition)
     useEffect(() => {
@@ -70,6 +130,21 @@ export default function BattleArena() {
             }, 4000);
         });
 
+        socket.on('teammate_code_update', (payload) => {
+            if (myTeammateIdRef.current && String(payload.userId) === String(myTeammateIdRef.current)) {
+                // Ignore if it's the exact same code we already have
+                if (payload.code !== undefined) {
+                    lastReceivedCodeRef.current = payload.code;
+                    setSolution(payload.code);
+                }
+            }
+        });
+
+        socket.on('battle_chat_message', (payload) => {
+            if (!payload?.text || String(payload.competitionId) !== String(id)) return;
+            setBattleChatMessages((prev) => [...prev.slice(-199), payload]);
+        });
+
         return () => {
             try {
                 socket.disconnect();
@@ -90,6 +165,30 @@ export default function BattleArena() {
         socket.emit('send_emote', { competitionId: id, userId: myUserId, text });
     };
 
+    const sendBattleChat = useCallback(() => {
+        const text = battleChatInput.trim();
+        if (!text || !socketRef.current?.connected || !id || !myUserId) return;
+        const senderName = user
+            ? (`${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email || 'Player')
+            : 'You';
+        socketRef.current.emit('battle_chat', {
+            competitionId: id,
+            userId: myUserId,
+            text,
+            senderName,
+        });
+        setBattleChatInput('');
+    }, [battleChatInput, id, myUserId, user]);
+
+    useEffect(() => {
+        if (battleChatMessages.length === 0) return;
+        try {
+            battleChatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        } catch {
+            /* ignore */
+        }
+    }, [battleChatMessages]);
+
     useEffect(() => {
         if (emoteCooldownMs <= 0) return;
         const t = setInterval(() => {
@@ -97,6 +196,30 @@ export default function BattleArena() {
         }, 100);
         return () => clearInterval(t);
     }, [emoteCooldownMs]);
+
+    inProgressRef.current = competition?.status === 'IN_PROGRESS';
+
+    // Emit code updates to teammate
+    useEffect(() => {
+        // Only emit if the change came from ME (not echoed from a teammate socket event)
+        if (solution !== lastReceivedCodeRef.current) {
+            if (socketRef.current?.connected && id && myUserId && myTeammateIdRef.current) {
+                socketRef.current.emit('code_update', { competitionId: id, userId: myUserId, code: solution });
+            }
+        }
+    }, [solution, id, myUserId]);
+
+
+
+    // If user navigates away from battle page (e.g. clicks another route), count as give-up
+    useEffect(() => {
+        const compId = id;
+        return () => {
+            if (inProgressRef.current && !gaveUpRef.current && compId) {
+                axios.post(`${API}/competitions/${compId}/give-up`, {}, { withCredentials: true }).catch(() => {});
+            }
+        };
+    }, [id]);
 
     useEffect(() => {
         if (competition && competition.status === 'IN_PROGRESS' && competition.startedAt) {
@@ -135,12 +258,27 @@ export default function BattleArena() {
                 withCredentials: true,
             });
             setCompetition(data);
+            if (data?.status === 'IN_PROGRESS' && data?._id) {
+                sessionStorage.setItem(ACTIVE_COMPETITION_KEY, String(data._id));
+            } else {
+                sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
+            }
             setLoading(false);
         } catch (error) {
+            sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
             setMessage('Error loading competition: ' + (error.response?.data?.message || error.message));
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (!competition) return;
+        if (competition.status === 'IN_PROGRESS' && competition._id) {
+            sessionStorage.setItem(ACTIVE_COMPETITION_KEY, String(competition._id));
+            return;
+        }
+        sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
+    }, [competition]);
 
     const handleSubmit = async () => {
         if (!solution.trim()) {
@@ -178,6 +316,32 @@ export default function BattleArena() {
         }
     };
 
+    const handleRunCode = async () => {
+        if (!solution.trim()) {
+            setMessage('Please write some code first');
+            return;
+        }
+        setRunLoading(true);
+        setRunOutput(null);
+        try {
+            const { data } = await axios.post(
+                `${API}/competitions/${id}/run`,
+                { solution: solution.trim(), stdin: runInput.trim() || undefined },
+                { withCredentials: true }
+            );
+            setRunOutput(data);
+        } catch (error) {
+            setRunOutput({
+                stdout: '',
+                stderr: '',
+                exitCode: null,
+                error: error.response?.data?.message || error.message,
+            });
+        } finally {
+            setRunLoading(false);
+        }
+    };
+
     const handleEnd = async () => {
         try {
             const { data } = await axios.post(
@@ -196,6 +360,7 @@ export default function BattleArena() {
         if (!window.confirm('Are you sure you want to give up? Your opponent will win.')) return;
 
         try {
+            gaveUpRef.current = true;
             const { data } = await axios.post(
                 `${API}/competitions/${id}/give-up`,
                 {},
@@ -208,6 +373,45 @@ export default function BattleArena() {
         }
     };
 
+    const giveUpAndLose = useCallback(
+        async (reason) => {
+            if (!id || competition?.status !== 'IN_PROGRESS' || cheatForfeitInFlight.current || gaveUpRef.current) return;
+            gaveUpRef.current = true;
+            cheatForfeitInFlight.current = true;
+            try {
+                const { data } = await axios.post(
+                    `${API}/competitions/${id}/give-up`,
+                    {},
+                    { withCredentials: true }
+                );
+                setCompetition(data);
+                setCheatAlert({ reason: reason || 'Fair play violation.' });
+            } catch (error) {
+                cheatForfeitInFlight.current = false;
+                setMessage('Error: ' + (error.response?.data?.message || error.message));
+                setCheatAlert({ reason: reason || 'Fair play violation.' });
+            }
+        },
+        [id, competition?.status]
+    );
+
+    useEffect(() => {
+        if (!id || competition?.status !== 'IN_PROGRESS') return;
+
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') {
+                giveUpAndLose('Leaving the battle page is not allowed.');
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, [id, competition?.status, giveUpAndLose]);
+
+    const closeCheatAlertAndLeave = useCallback(() => {
+        setCheatAlert(null);
+        sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
+        navigate('/competitions');
+    }, [navigate]);
 
     const formatTime = (seconds) => {
         const mins = Math.floor(seconds / 60);
@@ -265,6 +469,33 @@ export default function BattleArena() {
     return (
         <div className="body_bg">
             <Header />
+
+            {/* Custom cheat alert modal */}
+            {cheatAlert && (
+                <div className="cheat-alert-overlay" role="alertdialog" aria-modal="true" aria-labelledby="cheat-alert-title" aria-describedby="cheat-alert-desc">
+                    <div className="cheat-alert-card">
+                        <div className="cheat-alert-icon" aria-hidden="true">
+                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="12" y1="8" x2="12" y2="12" />
+                                <line x1="12" y1="16" x2="12.01" y2="16" />
+                            </svg>
+                        </div>
+                        <h2 id="cheat-alert-title" className="cheat-alert-title">Fair play violation</h2>
+                        <p id="cheat-alert-desc" className="cheat-alert-message">{cheatAlert.reason}</p>
+                        <p className="cheat-alert-verdict">You lose this battle.</p>
+                        <button
+                            type="button"
+                            className="cheat-alert-btn"
+                            onClick={closeCheatAlertAndLeave}
+                            autoFocus
+                        >
+                            Back to Competitions
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <main className="container-fluid py-4" id="main-content" aria-label="Battle arena">
                 {/* Header Bar – live region for timer and status */}
                 <header className="row mb-3" aria-label="Battle status">
@@ -332,22 +563,40 @@ export default function BattleArena() {
                             <div className="card-header" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
                                 <h2 id="solution-heading" className="h5 mb-0">Your Solution</h2>
                             </div>
-                            <div className="card-body d-flex flex-column p-0" style={{ height: '500px', position: 'relative' }}>
-                                <Editor
-                                    height="100%"
-                                    defaultLanguage={competition.language === 'cpp' ? 'cpp' : (competition.language === 'python' ? 'python' : 'javascript')}
-                                    language={competition.language === 'cpp' ? 'cpp' : (competition.language === 'python' ? 'python' : 'javascript')}
-                                    theme="vs-dark"
-                                    value={solution}
-                                    onChange={(value) => setSolution(value)}
-                                    options={{
-                                        fontSize: 14,
-                                        minimap: { enabled: false },
-                                        scrollBeyondLastLine: false,
-                                        automaticLayout: true,
-                                        readOnly: isFinished || message.includes('Waiting')
-                                    }}
-                                />
+                            <div
+                                ref={editorContainerRef}
+                                className="card-body d-flex flex-column p-0"
+                                style={{ height: '500px', position: 'relative' }}
+                                onPaste={!isFinished ? (e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    giveUpAndLose('Copy-paste is not allowed.');
+                                } : undefined}
+                            >
+                                {myTeammateId && (
+                                    <div className="px-3 py-2 d-flex justify-content-between" style={{ backgroundColor: '#1e1e2d', fontWeight: 'bold', color: '#00e676', borderBottom: '1px solid #4a4a6e' }}>
+                                        <span>👥 Live Co-Editing Mode</span>
+                                        <span className="text-muted small">You and your teammate share this editor</span>
+                                    </div>
+                                )}
+                                <div style={{ flex: 1, position: 'relative' }}>
+                                    <Editor
+                                        height="100%"
+                                        defaultLanguage={toMonacoLanguage(competition.language)}
+                                        language={toMonacoLanguage(competition.language)}
+                                        theme="vs-dark"
+                                        value={solution}
+                                        onChange={(value) => setSolution(value)}
+                                        options={{
+                                            fontSize: 14,
+                                            minimap: { enabled: false },
+                                            scrollBeyondLastLine: false,
+                                            automaticLayout: true,
+                                            readOnly: isFinished || message.includes('Waiting')
+                                        }}
+                                    />
+                                </div>
+
                                 {message.includes('Waiting') && !isFinished && (
                                     <div className="position-absolute w-100 h-100 d-flex flex-column align-items-center justify-content-center" style={{ top: 0, left: 0, backgroundColor: 'rgba(13, 17, 23, 0.8)', zIndex: 10, backdropFilter: 'blur(2px)' }} role="status" aria-live="polite">
                                         <div className="spinner-border text-info mb-3" aria-hidden="true"></div>
@@ -425,6 +674,42 @@ export default function BattleArena() {
                                     </div>
                                 )}
 
+                                {!isFinished && (
+                                    <div className="mb-3">
+                                        <label className="form-label small text-muted mb-1">Entrée pour le test (optionnel)</label>
+                                        <textarea
+                                            className="form-control font-monospace small"
+                                            rows={2}
+                                            placeholder={competition.testCases?.[0]?.input ? `Ex: ${competition.testCases[0].input}` : 'Stdin (ex: valeur pour readline)...'}
+                                            value={runInput}
+                                            onChange={(e) => setRunInput(e.target.value)}
+                                            style={{ backgroundColor: '#1e1e2d', color: '#e0e0e0', border: '1px solid #4a4a6e' }}
+                                        />
+                                    </div>
+                                )}
+
+                                {runOutput && (
+                                    <div className="mb-3 battle-run-output p-3 rounded" style={{ backgroundColor: '#1e1e2d', border: '1px solid #4a4a6e' }}>
+                                        <strong className="text-info">Résultat de l’exécution</strong>
+                                        {runOutput.error && <div className="text-danger small mt-1">{runOutput.error}</div>}
+                                        {runOutput.stdout && (
+                                            <div className="mt-2">
+                                                <span className="text-muted small">Stdout:</span>
+                                                <pre className="mb-0 mt-1 p-2 rounded small" style={{ backgroundColor: '#0d1117', color: '#c9d1d9', overflow: 'auto', maxHeight: '120px' }}>{runOutput.stdout || '(vide)'}</pre>
+                                            </div>
+                                        )}
+                                        {runOutput.stderr && (
+                                            <div className="mt-2">
+                                                <span className="text-muted small">Stderr:</span>
+                                                <pre className="mb-0 mt-1 p-2 rounded small text-warning" style={{ backgroundColor: '#0d1117', overflow: 'auto', maxHeight: '120px' }}>{runOutput.stderr}</pre>
+                                            </div>
+                                        )}
+                                        <div className="mt-2 small text-muted">
+                                            Code de sortie: {runOutput.exitCode != null ? runOutput.exitCode : '—'} {runOutput.timedOut && '(timeout)'}
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="mt-3 d-flex justify-content-between flex-wrap gap-2">
                                     <div className="d-flex flex-wrap align-items-center gap-2">
                                         <button
@@ -438,6 +723,16 @@ export default function BattleArena() {
                                         </button>
                                         {!isFinished && (
                                             <>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-success battle-action-btn"
+                                                    onClick={handleRunCode}
+                                                    disabled={runLoading}
+                                                    aria-busy={runLoading}
+                                                    aria-label={runLoading ? 'Exécution…' : 'Exécuter le code'}
+                                                >
+                                                    {runLoading ? 'Exécution…' : 'Exécuter'}
+                                                </button>
                                                 <button
                                                     type="button"
                                                     className="btn btn-outline-info battle-action-btn"
@@ -484,6 +779,75 @@ export default function BattleArena() {
                         </div>
                     </section>
                 </div>
+
+                {!isFinished && competition.status === 'IN_PROGRESS' && (
+                    <div className="row mt-3 mb-4">
+                        <div className="col-12">
+                            <div className="battle-chat-panel" role="region" aria-label="Battle chat">
+                                <div className="battle-chat-panel-inner">
+                                    <div className="battle-chat-head">
+                                        <span className="battle-chat-title">Battle chat</span>
+                                        <span className="battle-chat-sub">
+                                            <strong>Team:</strong> type normally (2v2: teammates only).{' '}
+                                            <strong>All:</strong> start with <kbd className="battle-chat-kbd">/all</kbd> for the other team.
+                                            In 1v1 both see the same messages.
+                                        </span>
+                                    </div>
+                                    <div className="battle-chat-msgs" role="log" aria-live="polite" aria-relevant="additions">
+                                        {battleChatMessages.length === 0 && (
+                                            <p className="battle-chat-empty">No messages yet.</p>
+                                        )}
+                                        {battleChatMessages.map((m, i) => {
+                                            const mine = String(m.fromUserId) === myUserId;
+                                            const ch = m.channel === 'all' ? 'all' : 'team';
+                                            const ally =
+                                                myTeam &&
+                                                myTeam.some((uid) => String(uid) === String(m.fromUserId));
+                                            let roleTag = mine ? 'You' : ally ? 'Teammate' : 'Opponent';
+                                            if (!myTeam) roleTag = mine ? 'You' : 'Opponent';
+                                            return (
+                                                <div
+                                                    key={`${m.ts}-${i}`}
+                                                    className={`battle-chat-line${mine ? ' battle-chat-line--mine' : ''}`}
+                                                >
+                                                    <span className={`battle-chat-badge battle-chat-badge--${ch}`}>
+                                                        {ch === 'all' ? 'All' : 'Team'}
+                                                    </span>
+                                                    <span className="battle-chat-role">{roleTag}</span>
+                                                    <span className="battle-chat-meta">
+                                                        <span className="battle-chat-who">{m.senderName || 'Player'}</span>
+                                                        <span className="battle-chat-text">{m.text}</span>
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+                                        <div ref={battleChatEndRef} />
+                                    </div>
+                                    <div className="battle-chat-compose">
+                                        <input
+                                            type="text"
+                                            className="battle-chat-input"
+                                            value={battleChatInput}
+                                            onChange={(e) => setBattleChatInput(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' && !e.shiftKey) {
+                                                    e.preventDefault();
+                                                    sendBattleChat();
+                                                }
+                                            }}
+                                            placeholder="Message…  (/all for both teams)"
+                                            maxLength={500}
+                                            aria-label="Battle chat message"
+                                        />
+                                        <button type="button" className="battle-chat-send" onClick={sendBattleChat}>
+                                            Send
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </main>
             <Footer />
         </div>

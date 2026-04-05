@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
@@ -9,6 +9,9 @@ import { io } from 'socket.io-client';
 import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../config/api';
 
 const API = API_BASE_URL;
+const QUEUE_STATE_KEY = 'league_queue_state_v1';
+const QUEUE_CLIENT_ID_KEY = 'league_queue_client_id_v1';
+const QUEUE_RESTORE_MAX_AGE_MS = 45_000;
 
 // Floating code particles config
 const PARTICLES = [
@@ -49,6 +52,11 @@ export default function QueueModePage() {
     const [languages, setLanguages] = useState([]);
     const [difficultyFilter, setDifficultyFilter] = useState('ALL');
     const [languageFilter, setLanguageFilter] = useState('ALL');
+    const [modeFilter, setModeFilter] = useState('1v1'); // '1v1' or '2v2'
+
+    const [queueChatMessages, setQueueChatMessages] = useState([]);
+    const [queueChatInput, setQueueChatInput] = useState('');
+    const queueChatListRef = useRef(null);
 
     const [inQueue, setInQueue] = useState(false);
     const [searching, setSearching] = useState(false);
@@ -61,16 +69,140 @@ export default function QueueModePage() {
     const [matchAnim, setMatchAnim] = useState(null); // { myName, myAvatarUrl, oppName, oppAvatarUrl, gameId }
 
     const [queueSessionId, setQueueSessionId] = useState(null);
-    const [clientId] = useState(() => `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`);
+    const [clientId] = useState(() => {
+        try {
+            const existing = localStorage.getItem(QUEUE_CLIENT_ID_KEY);
+            if (existing) return existing;
+            const created = `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+            localStorage.setItem(QUEUE_CLIENT_ID_KEY, created);
+            return created;
+        } catch {
+            return `c_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        }
+    });
     const bcRef = useRef(null);
     const socketRef = useRef(null);
-    const stateRef = useRef({ inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: null });
+    const stateRef = useRef({ inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', queueSessionId: null, user: null });
     const offerOpponentRef = useRef(null); // { name, avatarUrl }
 
     const [offerModal, setOfferModal] = useState(null);
+    const [queueCount, setQueueCount] = useState({ count: 0, required: 2 }); // live player count in queue
     const acceptancesRef = useRef({});
     const validOfferIdsRef = useRef(new Set());
     const offerTimerRef = useRef(null); // tracks the active countdown interval
+
+    const persistQueueState = (next) => {
+        try {
+            if (!next?.inQueue) {
+                localStorage.removeItem(QUEUE_STATE_KEY);
+                return;
+            }
+            localStorage.setItem(
+                QUEUE_STATE_KEY,
+                JSON.stringify({
+                    ...next,
+                    updatedAt: Date.now(),
+                }),
+            );
+        } catch (e) { }
+    };
+
+    const clearQueueState = () => {
+        try { localStorage.removeItem(QUEUE_STATE_KEY); } catch (e) { }
+    };
+
+    const emitJoinQueue = (sessionId, lang, diff, mode = '1v1') => {
+        const payload = {
+            language: lang,
+            difficulty: diff,
+            mode: mode,
+            clientId,
+            queueSessionId: sessionId,
+            user: {
+                id: user?.id || user?._id,
+                firstname: user?.firstname,
+                lastname: user?.lastname,
+                email: user?.email,
+                profilePicture: user?.profilePicture || null,
+            },
+        };
+
+        const socket = socketRef.current;
+        if (!socket) return;
+
+        const runEmit = () => {
+            try { socket.emit('join_queue', payload); } catch (e) { }
+        };
+
+        if (socket.connected) {
+            runEmit();
+            return;
+        }
+
+        try {
+            socket.once('connect', runEmit);
+            socket.connect();
+        } catch (e) { }
+    };
+
+    useEffect(() => {
+        if (!user) return;
+        try {
+            // Only auto-resume queue on an actual browser refresh, not on normal navigation.
+            const navEntry = performance.getEntriesByType?.('navigation')?.[0];
+            const navType = navEntry?.type || 'navigate';
+            const isReload = navType === 'reload';
+            if (!isReload) return;
+
+            const raw = localStorage.getItem(QUEUE_STATE_KEY);
+            if (!raw) return;
+            const saved = JSON.parse(raw);
+            if (!saved || !saved.inQueue) return;
+
+            const updatedAt = Number(saved.updatedAt || 0);
+            if (!updatedAt || Date.now() - updatedAt > QUEUE_RESTORE_MAX_AGE_MS) {
+                clearQueueState();
+                return;
+            }
+
+            const me = String(user?.id || user?._id || '');
+            if (!me || String(saved.userId || '') !== me) {
+                return;
+            }
+
+            const restoredLanguage = saved.languageFilter || 'ALL';
+            const restoredDifficulty = saved.difficultyFilter || 'ALL';
+            const restoredMode = saved.modeFilter || '1v1';
+            const restoredSession = saved.queueSessionId || `session_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+
+            setLanguageFilter(restoredLanguage);
+            setDifficultyFilter(restoredDifficulty);
+            setModeFilter(restoredMode);
+            setQueueSessionId(restoredSession);
+            setInQueue(true);
+            setSearching(true);
+            setMatched(false);
+            setElapsed(0);
+            stateRef.current = {
+                inQueue: true,
+                languageFilter: restoredLanguage,
+                difficultyFilter: restoredDifficulty,
+                modeFilter: restoredMode,
+                queueSessionId: restoredSession,
+                user,
+            };
+
+            persistQueueState({
+                inQueue: true,
+                userId: me,
+                languageFilter: restoredLanguage,
+                difficultyFilter: restoredDifficulty,
+                modeFilter: restoredMode,
+                queueSessionId: restoredSession,
+            });
+        } catch (e) { }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.id, user?._id]);
 
     // ── Elapsed timer while in queue ──────────────────────────────
     useEffect(() => {
@@ -85,6 +217,40 @@ export default function QueueModePage() {
         return `${m}:${sec.toString().padStart(2, '0')}`;
     };
 
+    // Keep latest local state for socket callbacks without recreating socket.
+    useEffect(() => {
+        stateRef.current = { inQueue, languageFilter, difficultyFilter, modeFilter, queueSessionId, user };
+    }, [inQueue, languageFilter, difficultyFilter, modeFilter, queueSessionId, user]);
+
+    useEffect(() => {
+        if (!inQueue) return;
+        try {
+            const chatEl = queueChatListRef.current;
+            if (!chatEl) return;
+            chatEl.scrollTop = chatEl.scrollHeight;
+        } catch {
+            /* ignore */
+        }
+    }, [queueChatMessages, inQueue]);
+
+    const sendQueueChat = useCallback(() => {
+        const text = queueChatInput.trim();
+        if (!text || !socketRef.current?.connected) return;
+        const st = stateRef.current;
+        const senderName = st.user
+            ? (`${st.user.firstname || ''} ${st.user.lastname || ''}`.trim() || st.user.email)
+            : 'You';
+        socketRef.current.emit('queue_speak', {
+            clientId,
+            text,
+            senderName,
+            language: st.languageFilter || 'ALL',
+            difficulty: st.difficultyFilter || 'ALL',
+            mode: st.modeFilter || '1v1',
+        });
+        setQueueChatInput('');
+    }, [clientId, queueChatInput]);
+
     // ── Socket setup ──────────────────────────────────────────────
     useEffect(() => {
         try {
@@ -93,41 +259,92 @@ export default function QueueModePage() {
             });
             socketRef.current = socket;
 
+            socket.on('connect', () => {
+                const st = stateRef.current;
+                if (st?.inQueue && st?.queueSessionId) {
+                    emitJoinQueue(st.queueSessionId, st.languageFilter || 'ALL', st.difficultyFilter || 'ALL', st.modeFilter || '1v1');
+                }
+            });
+
             socket.on('offer', (payload) => {
                 if (!stateRef.current.inQueue) return;
-                if (payload?.opponent?.clientId === clientId) return;
                 validOfferIdsRef.current.add(payload.offerId);
-                const oppUser = payload?.opponent?.user || null;
-                const oppName = getDisplayNameFromUser(oppUser) || 'Opponent';
-                const oppAvatarUrl = resolveAvatarUrl(
-                    oppUser?.profilePicture || oppUser?.avatarUrl || oppUser?.avatar || oppUser?.picture || oppUser?.image
-                );
-                offerOpponentRef.current = { name: oppName, avatarUrl: oppAvatarUrl };
-                stateRef.current.offerOpponentName = oppName;
-                stateRef.current.offerOpponentAvatarUrl = oppAvatarUrl;
-                showOfferModal({
-                    offerId: payload.offerId,
-                    opponent: { ...payload.opponent, name: oppName, avatarUrl: oppAvatarUrl },
-                });
+                
+                if (payload?.mode === '2v2') {
+                    // 2v2 offer
+                    showOfferModal({
+                        offerId: payload.offerId,
+                        mode: '2v2',
+                        teammates: payload.teammates || [],
+                        opponents: payload.opponents || [],
+                        offerExpiresAt: payload.offerExpiresAt,
+                    });
+                } else {
+                    // 1v1 offer
+                    if (payload?.opponent?.clientId === clientId) return;
+                    const oppUser = payload?.opponent?.user || null;
+                    const oppName = getDisplayNameFromUser(oppUser) || 'Opponent';
+                    const oppAvatarUrl = resolveAvatarUrl(
+                        oppUser?.profilePicture || oppUser?.avatarUrl || oppUser?.avatar || oppUser?.picture || oppUser?.image
+                    );
+                    offerOpponentRef.current = { name: oppName, avatarUrl: oppAvatarUrl };
+                    stateRef.current.offerOpponentName = oppName;
+                    stateRef.current.offerOpponentAvatarUrl = oppAvatarUrl;
+                    showOfferModal({
+                        offerId: payload.offerId,
+                        mode: '1v1',
+                        opponent: { ...payload.opponent, name: oppName, avatarUrl: oppAvatarUrl },
+                        offerExpiresAt: payload.offerExpiresAt,
+                    });
+                }
             });
 
             socket.on('offer_cancelled', (p) => {
                 clearOfferTimer();
                 if (p?.reason === 'declined') {
-                    // Server confirmed a decline — show message briefly then remove both from queue
+                    // If this client already left queue (manual decline), keep it that way.
+                    if (!stateRef.current.inQueue) {
+                        setOfferModal(null);
+                        return;
+                    }
+                    // Opponent side remains queued and continues searching.
                     setOfferModal(o => o ? { ...o, declined: true } : o);
-                    setTimeout(() => leaveQueue(), 1800);
+                    setTimeout(() => continueQueueSearch(), 1200);
                 } else {
-                    // Timed out server-side — just close modal
-                    setOfferModal(null);
+                    // Timed out server-side — stay queued and keep searching.
+                    continueQueueSearch();
                 }
+            });
+
+            socket.on('match_preparing', (p) => {
+                setOfferModal((o) => {
+                    if (!o) return o;
+                    if (p?.offerId && o.offerId !== p.offerId) return o;
+                    return { ...o, opponentAccepted: true, preparing: true };
+                });
             });
 
             // opponent_declined arrives alongside offer_cancelled — kept as a redundant safety net
             socket.on('opponent_declined', () => {
                 clearOfferTimer();
                 setOfferModal(o => o ? { ...o, declined: true } : o);
-                setTimeout(() => leaveQueue(), 1800);
+                setTimeout(() => continueQueueSearch(), 1200);
+            });
+
+            socket.on('queue_update', (p) => {
+                setQueueCount({ count: p.count ?? 0, required: p.required ?? 2 });
+            });
+
+            socket.on('queue_chat_message', (msg) => {
+                if (!msg?.text) return;
+                setQueueChatMessages((prev) => [...prev.slice(-199), msg]);
+            });
+
+            socket.on('queue_requeued', () => {
+                setInQueue(true);
+                setSearching(true);
+                setMatched(false);
+                setOpponent(null);
             });
 
             socket.on('game_created', (p) => {
@@ -157,13 +374,12 @@ export default function QueueModePage() {
             console.warn('Socket init failed', e);
         }
 
-        stateRef.current = { inQueue, languageFilter, difficultyFilter, user };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         return () => {
             // Disconnect old socket when effect re-runs or component unmounts
             try { socket.disconnect(); } catch (e) { }
         };
-    }, [inQueue, languageFilter, difficultyFilter, user, queueSessionId]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [clientId, user?.id, user?.email]);
 
     // ── BroadcastChannel setup ────────────────────────────────────
     useEffect(() => {
@@ -233,20 +449,23 @@ export default function QueueModePage() {
                     setOfferModal(o => (o && o.offerId === offerId) ? { ...o, opponentAccepted: true } : o);
                 }
                 if (acc.has(clientId) && acc.size >= 2) {
-                    const games = JSON.parse(localStorage.getItem('mock_games') || '[]');
-                    const newGame = {
-                        id: `g_${Date.now()}`, players: Array.from(acc),
-                        offerId, startedAt: Date.now(),
-                        settings: acceptancesRef.current[offerId].offer?.opponent || {},
-                    };
-                    games.push(newGame);
-                    localStorage.setItem('mock_games', JSON.stringify(games));
-                    bcRef.current.postMessage({ type: 'game_created', game: newGame });
-                    const oppNameBC = acceptancesRef.current[offerId].offer?.opponent?.name || null;
-                    const oppAvatarUrlBC = resolveAvatarUrl(acceptancesRef.current[offerId].offer?.opponent?.profilePicture);
-                    setOfferModal(null);
-                    leaveQueue();
-                    triggerMatchAnimation(newGame.id, { name: oppNameBC, avatarUrl: oppAvatarUrlBC });
+                    setOfferModal(o => (o && o.offerId === offerId) ? { ...o, opponentAccepted: true, preparing: true } : o);
+                    setTimeout(() => {
+                        const games = JSON.parse(localStorage.getItem('mock_games') || '[]');
+                        const newGame = {
+                            id: `g_${Date.now()}`, players: Array.from(acc),
+                            offerId, startedAt: Date.now(),
+                            settings: acceptancesRef.current[offerId].offer?.opponent || {},
+                        };
+                        games.push(newGame);
+                        localStorage.setItem('mock_games', JSON.stringify(games));
+                        bcRef.current.postMessage({ type: 'game_created', game: newGame });
+                        const oppNameBC = acceptancesRef.current[offerId].offer?.opponent?.name || null;
+                        const oppAvatarUrlBC = resolveAvatarUrl(acceptancesRef.current[offerId].offer?.opponent?.profilePicture);
+                        setOfferModal(null);
+                        leaveQueue();
+                        triggerMatchAnimation(newGame.id, { name: oppNameBC, avatarUrl: oppAvatarUrlBC });
+                    }, 1400);
                 }
             }
 
@@ -263,10 +482,11 @@ export default function QueueModePage() {
             }
 
             if (msg.type === 'decline') {
-                // Show declined state briefly, then remove this player from queue too
+                if (msg.from === clientId) return;
+                // Show declined state briefly, then continue searching in queue.
                 clearOfferTimer();
                 setOfferModal(o => (o && o.offerId === msg.offerId) ? { ...o, declined: true } : o);
-                setTimeout(() => leaveQueue(), 1800);
+                setTimeout(() => continueQueueSearch(), 1200);
             }
         };
 
@@ -321,43 +541,21 @@ export default function QueueModePage() {
         setSearching(true);
         setMatched(false);
         setElapsed(0);
-        stateRef.current = { inQueue: true, languageFilter, difficultyFilter, user };
-
-        const possible = challenges.find(c => {
-            const diffMatch = difficultyFilter === 'ALL' || (c.difficulty && c.difficulty.toUpperCase() === difficultyFilter);
-            const langMatch = languageFilter === 'ALL' || (c.language && c.language === languageFilter);
-            return diffMatch && langMatch;
+        stateRef.current = { inQueue: true, languageFilter, difficultyFilter, modeFilter, queueSessionId: newSessionId, user };
+        persistQueueState({
+            inQueue: true,
+            userId: String(user?.id || user?._id || ''),
+            languageFilter,
+            difficultyFilter,
+            modeFilter,
+            queueSessionId: newSessionId,
         });
 
-        const delay = Math.floor(2000 + Math.random() * 4000);
-        setTimeout(() => {
-            if (possible) {
-                setOpponent({ name: 'RivalCoder', language: possible.language || 'Any', difficulty: possible.difficulty || 'MEDIUM' });
-                setMatched(true);
-                setSearching(false);
-            } else {
-                setSearching(true);
-            }
-        }, delay);
+        setQueueCount({ count: 1, required: modeFilter === '2v2' ? 4 : 2 });
 
-        try { bcRef.current?.postMessage({ type: 'join', clientId, settings: { language: languageFilter, difficulty: difficultyFilter }, user: { name: user?.firstname || user?.email } }); }
+        try { bcRef.current?.postMessage({ type: 'join', clientId, settings: { language: languageFilter, difficulty: difficultyFilter, mode: modeFilter }, user: { name: user?.firstname || user?.email } }); }
         catch (e) { }
-        try {
-            socketRef.current?.emit('join_queue', {
-                language: languageFilter,
-                difficulty: difficultyFilter,
-                clientId,
-                queueSessionId: newSessionId,
-                user: {
-                    id: user?.id || user?._id,
-                    firstname: user?.firstname,
-                    lastname: user?.lastname,
-                    email: user?.email,
-                    profilePicture: user?.profilePicture || null,
-                },
-            });
-        }
-        catch (e) { }
+        emitJoinQueue(newSessionId, languageFilter, difficultyFilter, modeFilter);
     }
 
     function clearOfferTimer() {
@@ -365,6 +563,13 @@ export default function QueueModePage() {
             clearInterval(offerTimerRef.current);
             offerTimerRef.current = null;
         }
+    }
+
+    function continueQueueSearch() {
+        setMatched(false);
+        setOpponent(null);
+        setSearching(true);
+        setOfferModal(null);
     }
 
     function leaveQueue() {
@@ -377,7 +582,11 @@ export default function QueueModePage() {
         setQueueSessionId(null);
         validOfferIdsRef.current.clear();
         acceptancesRef.current = {};
-        stateRef.current = { inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', user: stateRef.current.user };
+        stateRef.current = { inQueue: false, languageFilter: 'ALL', difficultyFilter: 'ALL', modeFilter: '1v1', queueSessionId: null, user: stateRef.current.user };
+        setQueueCount({ count: 0, required: 2 });
+        setQueueChatMessages([]);
+        setQueueChatInput('');
+        clearQueueState();
         try { bcRef.current?.postMessage({ type: 'leave', clientId }); } catch (e) { }
         try {
             socketRef.current?.emit('leave_queue', {
@@ -385,6 +594,7 @@ export default function QueueModePage() {
                 queueSessionId,
                 language: languageFilter,
                 difficulty: difficultyFilter,
+                mode: modeFilter,
             });
         } catch (e) { }
     }
@@ -420,16 +630,35 @@ export default function QueueModePage() {
 
     // ── Offer modal ───────────────────────────────────────────────
     const OFFER_COUNTDOWN = 10;
+    const OFFER_COUNTDOWN_MS = OFFER_COUNTDOWN * 1000;
 
     function showOfferModal(offer) {
         // Always clear any previous running timer before showing a new offer
         clearOfferTimer();
 
-        setOfferModal({ ...offer, countdown: OFFER_COUNTDOWN, accepted: false, declined: false });
-        let remaining = OFFER_COUNTDOWN;
+        const expiresAt = Number(offer?.offerExpiresAt) || (Date.now() + OFFER_COUNTDOWN_MS);
+        const initialRemaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+
+        setOfferModal({
+            ...offer,
+            offerExpiresAt: expiresAt,
+            countdown: initialRemaining,
+            accepted: !!offer?.accepted,
+            opponentAccepted: !!offer?.opponentAccepted,
+            declined: false,
+        });
+
+        if (initialRemaining <= 0) {
+            if (stateRef.current.inQueue) {
+                try { socketRef.current?.emit('decline_offer', { offerId: offer.offerId }); } catch (e) { }
+                setOfferModal(o => (o && o.offerId === offer.offerId) ? { ...o, declined: true, timedOut: true } : o);
+                setTimeout(() => continueQueueSearch(), 1200);
+            }
+            return;
+        }
 
         offerTimerRef.current = setInterval(() => {
-            remaining -= 1;
+            const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
             setOfferModal(o => {
                 // If the modal was already dismissed (null) or belongs to a different offer, stop
                 if (!o || o.offerId !== offer.offerId) {
@@ -440,13 +669,13 @@ export default function QueueModePage() {
             });
             if (remaining <= 0) {
                 clearOfferTimer();
-                // Only auto-decline if we are still logically in queue
+                // Auto-decline offer but keep the player queued.
                 if (stateRef.current.inQueue) {
                     bcRef.current?.postMessage({ type: 'decline', offerId: offer.offerId, from: clientId });
                     try { socketRef.current?.emit('decline_offer', { offerId: offer.offerId }); } catch (e) { }
-                    // Show timed-out state briefly, then leave queue (timer expired = forfeit spot)
+                    // Show timed-out state briefly, then continue queue search.
                     setOfferModal(o => (o && o.offerId === offer.offerId) ? { ...o, declined: true, timedOut: true } : o);
-                    setTimeout(() => leaveQueue(), 1800);
+                    setTimeout(() => continueQueueSearch(), 1200);
                 }
             }
         }, 1000);
@@ -471,7 +700,6 @@ export default function QueueModePage() {
         clearOfferTimer();
         bcRef.current?.postMessage({ type: 'decline', offerId, from: clientId });
         if (socketRef.current?.connected) socketRef.current.emit('decline_offer', { offerId });
-        setOfferModal(null);
         leaveQueue();
     }
 
@@ -549,9 +777,33 @@ export default function QueueModePage() {
                             <div className="col-lg-9 col-md-11">
                                 <div className="queue-filter-panel">
 
-                                    {/* Panel header */}
                                     <div className="queue-filter-panel-header">
                                         <span className="queue-filter-panel-title">⚙ Match Settings</span>
+                                    </div>
+
+                                    {/* Game Mode Selection */}
+                                    <div className="row g-3 mb-3">
+                                        <div className="col-12">
+                                            <label className="queue-filter-label">
+                                                <span className="queue-filter-label-icon">🎮</span> Game Mode
+                                            </label>
+                                            <div className="queue-mode-buttons">
+                                                <button
+                                                    className={`queue-mode-btn ${modeFilter === '1v1' ? 'active' : ''}`}
+                                                    onClick={() => setModeFilter('1v1')}
+                                                    disabled={inQueue}
+                                                >
+                                                    1v1 Duel
+                                                </button>
+                                                <button
+                                                    className={`queue-mode-btn ${modeFilter === '2v2' ? 'active' : ''}`}
+                                                    onClick={() => setModeFilter('2v2')}
+                                                    disabled={inQueue}
+                                                >
+                                                    2v2 Team Battle
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div className="row align-items-end g-3">
@@ -629,79 +881,206 @@ export default function QueueModePage() {
 
                                 {/* In-queue stage */}
                                 {inQueue && (
-                                    <div className="queue-stage">
+                                    <div className={`queue-stage ${modeFilter === '2v2' ? 'queue-stage--2v2' : ''}`}>
 
-                                        {/* Me card */}
-                                        <div className="q-card q-card--me">
-                                            <span className="q-rank-badge q-rank-badge--me">🔴 You</span>
-                                            <span className="q-level-badge">Lv. 1</span>
-
-                                            <div className="q-avatar q-avatar--me">{myInitial}</div>
-                                            <div className="q-name">{myDisplayName}</div>
-                                            <div className="q-meta">
-                                                {languageFilter === 'ALL' ? 'Any language' : languageFilter}
-                                                &nbsp;•&nbsp;
-                                                {difficultyFilter === 'ALL' ? 'Any difficulty' : difficultyFilter}
-                                            </div>
-
-
-                                        </div>
-
-                                        {/* VS centre */}
-                                        <div className="q-vs-centre">
-                                            <div className={`q-vs-badge ${searching ? 'pulse' : ''}`}>VS</div>
-
-                                            {searching && !matched && (
-                                                <div className="q-searching">
-                                                    <span>Searching</span>
-                                                    <div className="q-dots">
-                                                        <span className="q-dot" />
-                                                        <span className="q-dot" />
-                                                        <span className="q-dot" />
+                                        {modeFilter === '2v2' ? (
+                                            /* ── 2v2 Layout ── */
+                                            <>
+                                                {/* Team Alpha */}
+                                                <div className="q-team-block q-team-block--alpha">
+                                                    <div className="q-team-label-row">👥 Your Team</div>
+                                                    <div className="q-team-slots">
+                                                        {/* Slot 1 — You (always filled) */}
+                                                        <div className="q-slot q-slot--filled q-slot--me">
+                                                            <div className="q-slot-avatar q-slot-avatar--me">{myInitial}</div>
+                                                            <div className="q-slot-name">{myDisplayName}</div>
+                                                            <div className="q-slot-badge q-slot-badge--you">✓ You</div>
+                                                        </div>
+                                                        {/* Slot 2 — Waiting */}
+                                                        <div className="q-slot q-slot--waiting">
+                                                            <div className="q-slot-avatar q-slot-avatar--waiting">?</div>
+                                                            <div className="q-slot-name">Waiting...</div>
+                                                            <div className="q-slot-badge q-slot-badge--waiting">⏳ Open</div>
+                                                        </div>
                                                     </div>
-                                                    <div className="q-timer">{fmtElapsed(elapsed)}</div>
                                                 </div>
-                                            )}
 
-                                            {matched && opponent && (
-                                                <div className="q-searching" style={{ color: '#00e676' }}>
-                                                    <span>✓ Match Found!</span>
+                                                {/* Centre */}
+                                                <div className="q-vs-centre q-vs-centre--2v2">
+                                                    <div className={`q-vs-badge ${searching ? 'pulse' : ''}`}>VS</div>
+                                                    <div className="q-progress-ring">
+                                                        <svg viewBox="0 0 64 64" width="64" height="64">
+                                                            <circle className="q-prog-bg" cx="32" cy="32" r="28" />
+                                                            <circle
+                                                                className="q-prog-fill"
+                                                                cx="32" cy="32" r="28"
+                                                                strokeDasharray={`${2 * Math.PI * 28}`}
+                                                                strokeDashoffset={`${2 * Math.PI * 28 * (1 - queueCount.count / queueCount.required)}`}
+                                                            />
+                                                        </svg>
+                                                        <div className="q-prog-label">
+                                                            <span className="q-prog-num">{queueCount.count}</span>
+                                                            <span className="q-prog-sep">/</span>
+                                                            <span className="q-prog-req">{queueCount.required}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="q-searching">
+                                                        <span>Searching</span>
+                                                        <div className="q-dots">
+                                                            <span className="q-dot" />
+                                                            <span className="q-dot" />
+                                                            <span className="q-dot" />
+                                                        </div>
+                                                        <div className="q-timer">{fmtElapsed(elapsed)}</div>
+                                                    </div>
+                                                    <div className="q-hint-2v2">Need {queueCount.required} players with<br />same language &amp; difficulty</div>
                                                 </div>
-                                            )}
-                                        </div>
 
-                                        {/* Opponent card */}
-                                        <div className={`q-card q-card--opponent ${matched ? 'q-card--matched' : ''}`}>
-                                            <span className="q-rank-badge q-rank-badge--opp">
-                                                {matched ? '🔵 Rival' : '⏳ ???'}
-                                            </span>
-                                            {matched && <span className="q-level-badge">Lv. ?</span>}
+                                                {/* Team Beta */}
+                                                <div className="q-team-block q-team-block--beta">
+                                                    <div className="q-team-label-row">⚔️ Opponent Team</div>
+                                                    <div className="q-team-slots">
+                                                        <div className="q-slot q-slot--waiting">
+                                                            <div className="q-slot-avatar q-slot-avatar--waiting">?</div>
+                                                            <div className="q-slot-name">Waiting...</div>
+                                                            <div className="q-slot-badge q-slot-badge--waiting">⏳ Open</div>
+                                                        </div>
+                                                        <div className="q-slot q-slot--waiting">
+                                                            <div className="q-slot-avatar q-slot-avatar--waiting">?</div>
+                                                            <div className="q-slot-name">Waiting...</div>
+                                                            <div className="q-slot-badge q-slot-badge--waiting">⏳ Open</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            /* ── 1v1 Layout (original) ── */
+                                            <>
+                                                {/* Me card */}
+                                                <div className="q-card q-card--me">
+                                                    <span className="q-rank-badge q-rank-badge--me">🔴 You</span>
+                                                    <span className="q-level-badge">Lv. 1</span>
+                                                    <div className="q-avatar q-avatar--me">{myInitial}</div>
+                                                    <div className="q-name">{myDisplayName}</div>
+                                                    <div className="q-meta">
+                                                        {languageFilter === 'ALL' ? 'Any language' : languageFilter}
+                                                        &nbsp;•&nbsp;
+                                                        {difficultyFilter === 'ALL' ? 'Any difficulty' : difficultyFilter}
+                                                    </div>
+                                                </div>
 
-                                            <div className={`q-avatar q-avatar--opponent ${matched ? 'found' : ''}`}>
-                                                {matched ? (opponent.name[0] || 'R').toUpperCase() : '?'}
-                                                {matched && <div className="q-avatar-ready">✓</div>}
+                                                {/* VS centre */}
+                                                <div className="q-vs-centre">
+                                                    <div className={`q-vs-badge ${searching ? 'pulse' : ''}`}>VS</div>
+                                                    {searching && !matched && (
+                                                        <div className="q-searching">
+                                                            <span>Searching</span>
+                                                            <div className="q-dots">
+                                                                <span className="q-dot" />
+                                                                <span className="q-dot" />
+                                                                <span className="q-dot" />
+                                                            </div>
+                                                            <div className="q-timer">{fmtElapsed(elapsed)}</div>
+                                                        </div>
+                                                    )}
+                                                    {matched && opponent && (
+                                                        <div className="q-searching" style={{ color: '#00e676' }}>
+                                                            <span>✓ Match Found!</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {/* Opponent card */}
+                                                <div className={`q-card q-card--opponent ${matched ? 'q-card--matched' : ''}`}>
+                                                    <span className="q-rank-badge q-rank-badge--opp">
+                                                        {matched ? '🔵 Rival' : '⏳ ???'}
+                                                    </span>
+                                                    {matched && <span className="q-level-badge">Lv. ?</span>}
+                                                    <div className={`q-avatar q-avatar--opponent ${matched ? 'found' : ''}`}>
+                                                        {matched ? (opponent.name[0] || 'R').toUpperCase() : '?'}
+                                                        {matched && <div className="q-avatar-ready">✓</div>}
+                                                    </div>
+                                                    <div className="q-name">{matched ? opponent.name : 'Searching...'}</div>
+                                                    <div className="q-meta">
+                                                        {matched
+                                                            ? `${opponent.language} • ${opponent.difficulty}`
+                                                            : 'Looking for a match'}
+                                                    </div>
+                                                    {matched && (
+                                                        <button
+                                                            className="queue-join-btn mt-3"
+                                                            style={{ fontSize: '0.85rem', padding: '9px 20px', height: 'auto', width: '100%' }}
+                                                            onClick={() => triggerMatchAnimation(null)}
+                                                        >
+                                                            Start Battle ⚔️
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+
+                                {inQueue && (
+                                    <div className="queue-chat-panel" role="region" aria-label="Queue chat">
+                                        <div className="queue-chat-panel-inner">
+                                            <div className="queue-chat-head">
+                                                <span className="queue-chat-title">Queue chat</span>
+                                                <span className="queue-chat-sub">
+                                                    Type normally for <strong>team</strong> only (2v2). Start with <kbd>/all</kbd> for <strong>both teams</strong>.
+                                                    While searching, everyone in your pool sees messages.
+                                                </span>
                                             </div>
-
-                                            <div className="q-name">{matched ? opponent.name : 'Searching...'}</div>
-                                            <div className="q-meta">
-                                                {matched
-                                                    ? `${opponent.language} • ${opponent.difficulty}`
-                                                    : 'Looking for a match'}
+                                            <div
+                                                ref={queueChatListRef}
+                                                className="queue-chat-msgs"
+                                                role="log"
+                                                aria-live="polite"
+                                                aria-relevant="additions"
+                                            >
+                                                {queueChatMessages.length === 0 && (
+                                                    <p className="queue-chat-empty">No messages yet — say hi to your queue.</p>
+                                                )}
+                                                {queueChatMessages.map((m, i) => {
+                                                    const mine = String(m.clientId) === String(clientId);
+                                                    const ch = m.channel === 'all' ? 'all' : 'team';
+                                                    return (
+                                                        <div
+                                                            key={`${m.ts}-${i}`}
+                                                            className={`queue-chat-line${mine ? ' queue-chat-line--mine' : ''}`}
+                                                        >
+                                                            <span className={`queue-chat-badge queue-chat-badge--${ch}`}>
+                                                                {ch === 'all' ? 'All' : 'Team'}
+                                                            </span>
+                                                            <span className="queue-chat-meta">
+                                                                <span className="queue-chat-who">{m.senderName || 'Player'}</span>
+                                                                <span className="queue-chat-text">{m.text}</span>
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
                                             </div>
-
-
-
-                                            {matched && (
-                                                <button
-                                                    className="queue-join-btn mt-3"
-                                                    style={{ fontSize: '0.85rem', padding: '9px 20px', height: 'auto', width: '100%' }}
-                                                    onClick={() => triggerMatchAnimation(null)}
-                                                >
-                                                    Start Battle ⚔️
+                                            <div className="queue-chat-compose">
+                                                <input
+                                                    type="text"
+                                                    className="queue-chat-input"
+                                                    value={queueChatInput}
+                                                    onChange={(e) => setQueueChatInput(e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                                            e.preventDefault();
+                                                            sendQueueChat();
+                                                        }
+                                                    }}
+                                                    placeholder="Message…  (/all for everyone)"
+                                                    maxLength={500}
+                                                    aria-label="Queue chat message"
+                                                />
+                                                <button type="button" className="queue-chat-send" onClick={sendQueueChat}>
+                                                    Send
                                                 </button>
-                                            )}
+                                            </div>
                                         </div>
-
                                     </div>
                                 )}
                             </div>
@@ -719,12 +1098,46 @@ export default function QueueModePage() {
                     <div className="q-modal-card">
                         <div className="q-modal-badge">⚡ Match Request</div>
 
-                        <h3 className="q-modal-title">Opponent Found!</h3>
-                        <p className="q-modal-opp">
-                            <strong>{offerModal.opponent?.name || 'Unknown'}</strong>
-                            {' '}wants to battle&nbsp;—&nbsp;
-                            {offerModal.opponent?.language || '?'} &bull; {offerModal.opponent?.difficulty || '?'}
-                        </p>
+                        {offerModal.mode === '2v2' ? (
+                            <>
+                                <h3 className="q-modal-title">2v2 Battle Ready!</h3>
+                                <p className="q-modal-opp">Your team vs the opposing team</p>
+                                
+                                {/* 2v2 Team Display */}
+                                <div className="q-modal-teams-wrap">
+                                    <div className="q-modal-team q-modal-team--yours">
+                                        <div className="q-team-label">Your Team</div>
+                                        <div className="q-team-members">
+                                            {(offerModal.teammates || []).map((teammate, idx) => (
+                                                <div key={idx} className="q-team-member">
+                                                    {teammate.name || `Player ${idx + 1}`}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="q-modal-teams-spacer">VS</div>
+                                    <div className="q-modal-team q-modal-team--opponents">
+                                        <div className="q-team-label">Opponent Team</div>
+                                        <div className="q-team-members">
+                                            {(offerModal.opponents || []).map((opponent, idx) => (
+                                                <div key={idx} className="q-team-member">
+                                                    {opponent.name || `Player ${idx + 1}`}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <h3 className="q-modal-title">Opponent Found!</h3>
+                                <p className="q-modal-opp">
+                                    <strong>{offerModal.opponent?.name || 'Unknown'}</strong>
+                                    {' '}wants to battle&nbsp;—&nbsp;
+                                    {offerModal.opponent?.language || '?'} &bull; {offerModal.opponent?.difficulty || '?'}
+                                </p>
+                            </>
+                        )}
 
                         {!offerModal.declined ? (
                             <>
@@ -764,13 +1177,26 @@ export default function QueueModePage() {
                                     </>
                                 ) : (
                                     <>
-                                        <div className={`q-modal-status ${offerModal.opponentAccepted ? 'q-modal-status--both' : 'q-modal-status--waiting'}`}>
-                                            {offerModal.opponentAccepted
+                                        <div
+                                            className={`q-modal-status ${offerModal.preparing ? 'q-modal-status--preparing' : (offerModal.opponentAccepted || offerModal.allAccepted ? 'q-modal-status--both' : 'q-modal-status--waiting')}`}
+                                        >
+                                            {offerModal.preparing ? (
+                                                <span className="q-preparing-inline">
+                                                    🛠 Preparing game
+                                                    <span className="q-inline-dots" aria-hidden="true">
+                                                        <span className="q-inline-dot" />
+                                                        <span className="q-inline-dot" />
+                                                        <span className="q-inline-dot" />
+                                                    </span>
+                                                </span>
+                                            ) : offerModal.opponentAccepted || offerModal.allAccepted
                                                 ? '🎮 Both players ready — starting now!'
                                                 : '⏳ Accepted — waiting for opponent...'}
                                         </div>
                                         <div className="q-modal-actions">
-                                            <button className="q-btn-accept" disabled>Accepted</button>
+                                            <button className="q-btn-accept" disabled>
+                                                {offerModal.preparing ? 'Preparing...' : 'Accepted'}
+                                            </button>
                                         </div>
                                     </>
                                 )}
@@ -779,7 +1205,7 @@ export default function QueueModePage() {
                             <>
                                 <div className="q-modal-status q-modal-status--declined">
                                     {offerModal.timedOut
-                                        ? '⏱ Time ran out. You left the queue.'
+                                        ? '⏱ Time ran out. Staying in queue and searching for a new match…'
                                         : '✕ Opponent declined — searching for a new match…'}
                                 </div>
                                 {/* Only show close button if the player is being removed from queue (timed out / they declined) */}

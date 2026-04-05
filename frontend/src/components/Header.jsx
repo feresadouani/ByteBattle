@@ -108,6 +108,10 @@ export default function Header() {
                       <Link className="dropdown-item" to="/mode/queue">
                         Queue
                       </Link>
+    
+                      <Link className="dropdown-item" to="/hackathons">
+                        Hackathons
+                      </Link>
                       <div className="dropdown-divider" />
                       <Link className="dropdown-item" to="/quiz">
                         Quiz
@@ -156,6 +160,13 @@ export default function Header() {
                           </li>
                         )}
                       </ul>
+                    </li>
+                  )}
+                  {user && (
+                    <li className="nav-item">
+                      <Link className="nav-link" to="/assistant">
+                        Assistant
+                      </Link>
                     </li>
                   )}
                   {!user && (

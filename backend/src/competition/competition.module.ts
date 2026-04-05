@@ -9,6 +9,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { Game } from '../matchmaking/game.entity';
 import { BadgeModule } from '../badge/badge.module';
 import { CompetitionGateway } from './competition.gateway';
+import { CodeRunnerModule } from '../code-runner/code-runner.module';
 
 @Module({
     imports: [
@@ -18,12 +19,12 @@ import { CompetitionGateway } from './competition.gateway';
         }),
         TypeOrmModule.forFeature([Competition, User, Game]),
         BadgeModule,
+        CodeRunnerModule,
     ],
 
 
     controllers: [CompetitionController],
     providers: [CompetitionService, AiService, CompetitionGateway],
     exports: [CompetitionService],
-
 })
 export class CompetitionModule { }

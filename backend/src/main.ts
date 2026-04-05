@@ -1,8 +1,11 @@
-import 'dotenv/config';
+import { config as loadDotenv } from 'dotenv';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import * as cookieParser from 'cookie-parser';
+import { resolve } from 'path';
 import { AppModule } from './app.module';
+
+loadDotenv({ path: resolve(__dirname, '../.env'), quiet: true });
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -19,7 +22,10 @@ async function bootstrap() {
     }
     next();
   });
+  console.log('Attempting to listen on port 3000...');
   await app.listen(process.env.PORT ?? 3000);
   console.log(`Application is running on: ${await app.getUrl()}`);
 }
-bootstrap();
+bootstrap().catch(err => {
+  console.error('Bootstrap failed:', err);
+});

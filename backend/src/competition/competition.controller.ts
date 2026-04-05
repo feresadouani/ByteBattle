@@ -66,12 +66,39 @@ export class CompetitionController {
     }
 
     /**
+     * Run / test code without submitting (for testing during competition)
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/run')
+    async runSolution(
+        @Param('id') id: string,
+        @Request() req,
+        @Body() body: { solution: string; stdin?: string },
+    ) {
+        return this.competitionService.runSolution(id, req.user.sub, body.solution, body.stdin);
+    }
+
+    /**
      * Get an AI hint for the current challenge (during battle only)
      */
     @UseGuards(AuthGuard)
     @Post(':id/hint')
     async getHint(@Param('id') id: string, @Request() req, @Body() body: { solution?: string }) {
         return this.competitionService.getHint(id, req.user.sub, body?.solution);
+    }
+
+    /**
+     * Admin manual grading for Hackathons
+     */
+    @UseGuards(AuthGuard)
+    @Post(':id/grade/:userId')
+    async gradeSubmission(
+        @Param('id') id: string,
+        @Param('userId') userId: string,
+        @Request() req,
+        @Body() body: { score: number; feedback: string },
+    ) {
+        return this.competitionService.gradeSubmission(id, req.user.sub, userId, body.score, body.feedback);
     }
 
     /**
@@ -137,6 +164,15 @@ export class CompetitionController {
         return this.competitionService.generateAIProblem(language, difficulty);
     }
 
+
+    /**
+     * Get user's competitions
+     */
+    @UseGuards(AuthGuard)
+    @Get('my/active')
+    async getMyActiveCompetition(@Request() req) {
+        return this.competitionService.getMyActiveCompetition(req.user.sub);
+    }
 
     /**
      * Get user's competitions
