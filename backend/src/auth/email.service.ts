@@ -13,8 +13,13 @@ export class EmailService {
 
         this.logger.log(`Initializing Email Service with user: ${emailUser}`);
 
+        // Host explicite + family: 4 — sur Render (et beaucoup de clouds) l’IPv6 sortante est
+        // indisponible ; sans ça Node peut résoudre smtp.gmail.com en AAAA → ENETUNREACH.
         this.transporter = nodemailer.createTransport({
-            service: 'gmail',
+            host: 'smtp.gmail.com',
+            port: 465,
+            secure: true,
+            family: 4,
             auth: {
                 user: emailUser,
                 pass: emailPassword,

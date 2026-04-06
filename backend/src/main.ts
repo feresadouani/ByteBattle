@@ -10,6 +10,20 @@ if (process.env.NODE_ENV !== 'production') {
   loadDotenv({ path: resolve(__dirname, '../.env') });
 }
 
+function collectCorsOrigins(): string[] {
+  const origins = new Set<string>([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ]);
+  const single = process.env.FRONTEND_URL?.trim();
+  if (single) origins.add(single);
+  for (const part of process.env.CORS_ORIGINS?.split(',') ?? []) {
+    const o = part.trim();
+    if (o) origins.add(o);
+  }
+  return [...origins];
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
@@ -22,10 +36,7 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: [
-      'http://localhost:5173',
-      'https://your-frontend.vercel.app',
-    ],
+    origin: collectCorsOrigins(),
     credentials: true,
   });
 

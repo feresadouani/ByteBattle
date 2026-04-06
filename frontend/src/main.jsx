@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 // Template CSS (Bootstrap, Owl, Magnific, Slick, FA, Animate, Nice Select → CDN dans index.html)
 import './assets/css/style.css'
-import { AuthProvider } from './context/AuthContext'
+// Avant AuthProvider / App : configure axios (withCredentials) + API_BASE_URL
 import { preloadDefaultAvatar } from './config/api'
+import { AuthProvider } from './context/AuthContext'
 import App from './App.jsx'
 
 // Load default avatar once so all <img> use the cached copy (no repeated requests)
