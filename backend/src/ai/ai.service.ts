@@ -341,32 +341,77 @@ Reply with only 1-2 sentences: a hint that points in the right direction (e.g. w
         return text || null;
     }
 
+    /**
+     * BATTLE 1v1 rules:
+     * - If exactly one solution is fully correct → that player wins.
+     * - If both are correct → earliest submission wins (speed).
+     * - If both are incorrect → higher accuracy (score %) wins; tie-break: earlier submission.
+     * Legacy scores without isCorrect: treat as correct when accuracy ≥ 99.5%.
+     */
     async determineWinner(competition: any): Promise<{ winnerId: string | null; verdict: string }> {
-        const scores = competition.scores;
+        const scores = competition.scores as Array<{
+            userId: string;
+            score: number;
+            submittedAt?: Date | string;
+            isCorrect?: boolean;
+        }>;
         if (scores.length < 2) return { winnerId: null, verdict: 'Waiting for the final duel to conclude...' };
 
-        const p1 = scores[0];
-        const p2 = scores[1];
+        const [p1, p2] = scores;
 
+        const fullyCorrect = (s: typeof p1): boolean => {
+            if (typeof s.isCorrect === 'boolean') return s.isCorrect;
+            return s.score >= 99.5;
+        };
+
+        const submitTime = (s: typeof p1): number => {
+            if (!s.submittedAt) return 0;
+            const t = new Date(s.submittedAt).getTime();
+            return Number.isFinite(t) ? t : 0;
+        };
+
+        const c1 = fullyCorrect(p1);
+        const c2 = fullyCorrect(p2);
         let winnerId: string | null = null;
         let verdict = '';
 
-        if (p1.score > p2.score) {
+        if (c1 && !c2) {
             winnerId = p1.userId;
-            verdict = `🏆 Victory belongs to <@${p1.userId}>! With an accuracy of ${p1.score}%, they outshone the competition. The logic was sharper, the execution more precise.`;
-        } else if (p2.score > p1.score) {
+            verdict = `🏆 <@${p1.userId}> wins — full solution. Opponent did not pass all tests.`;
+        } else if (c2 && !c1) {
             winnerId = p2.userId;
-            verdict = `🏆 Victory belongs to <@${p2.userId}>! A staggering display of skill with ${p2.score}% accuracy. Truly a masterpiece in code.`;
-        } else {
-            if (p1.submittedAt < p2.submittedAt) {
+            verdict = `🏆 <@${p2.userId}> wins — full solution. Opponent did not pass all tests.`;
+        } else if (c1 && c2) {
+            const t1 = submitTime(p1);
+            const t2 = submitTime(p2);
+            if (t1 < t2) {
                 winnerId = p1.userId;
-                verdict = `⚖️ It was a neck-and-neck race, but <@${p1.userId}> was faster to the draw! Even though both logic streams were equally powerful, speed determined the champion.`;
-            } else if (p2.submittedAt < p1.submittedAt) {
+                verdict = `⚖️ Both solutions are correct. <@${p1.userId}> submitted first and wins.`;
+            } else if (t2 < t1) {
                 winnerId = p2.userId;
-                verdict = `⚖️ A legendary tie in logic! However, <@${p2.userId}> crossed the finish line first. Speed is a feature, and they demonstrated it perfectly.`;
+                verdict = `⚖️ Both solutions are correct. <@${p2.userId}> submitted first and wins.`;
             } else {
-                verdict =
-                    "🤝 An absolute stalemate! Two minds thinking in perfect synchronization. This round is a draw.";
+                verdict = '🤝 Both solutions are correct and submitted at the same time — draw.';
+            }
+        } else {
+            if (p1.score > p2.score) {
+                winnerId = p1.userId;
+                verdict = `🏆 Neither passed all tests. <@${p1.userId}> wins with higher accuracy (${p1.score.toFixed(1)}% vs ${p2.score.toFixed(1)}%).`;
+            } else if (p2.score > p1.score) {
+                winnerId = p2.userId;
+                verdict = `🏆 Neither passed all tests. <@${p2.userId}> wins with higher accuracy (${p2.score.toFixed(1)}% vs ${p1.score.toFixed(1)}%).`;
+            } else {
+                const t1 = submitTime(p1);
+                const t2 = submitTime(p2);
+                if (t1 < t2) {
+                    winnerId = p1.userId;
+                    verdict = `⚖️ Same accuracy (${p1.score.toFixed(1)}%). <@${p1.userId}> was faster and wins.`;
+                } else if (t2 < t1) {
+                    winnerId = p2.userId;
+                    verdict = `⚖️ Same accuracy (${p1.score.toFixed(1)}%). <@${p2.userId}> was faster and wins.`;
+                } else {
+                    verdict = `🤝 Same accuracy and submit time — draw.`;
+                }
             }
         }
 

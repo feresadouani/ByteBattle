@@ -30,8 +30,10 @@ export interface TestCase {
 
 export interface PlayerScore {
     userId: string;
-    score: number; // Final score (automated or weighted average)
+    score: number; // Final score (automated or weighted average); in BATTLE = test accuracy %
     submittedAt?: Date;
+    /** BATTLE: AI evaluation — true if solution passes all test cases logic */
+    isCorrect?: boolean;
     solution?: string;
     feedback?: string;
     aiScore?: number;

@@ -41,6 +41,8 @@ export default function BattleArena() {
     const [solution, setSolution] = useState('');
     const lastReceivedCodeRef = useRef(''); // Tracks code from sockets to prevent emit loops
     const [message, setMessage] = useState('');
+    /** True after we submitted and the battle is still IN_PROGRESS (waiting for other duelist / team). */
+    const [submittedWaiting, setSubmittedWaiting] = useState(false);
     const [timeRemaining, setTimeRemaining] = useState(null);
     const [loading, setLoading] = useState(true);
     const [hint, setHint] = useState('');
@@ -67,8 +69,11 @@ export default function BattleArena() {
     const inProgressRef = useRef(false);
 
     useEffect(() => {
+        setSolution('');
+        lastReceivedCodeRef.current = '';
         loadCompetition();
         gaveUpRef.current = false;
+        setSubmittedWaiting(false);
     }, [id]);
 
     useEffect(() => {
@@ -232,7 +237,7 @@ export default function BattleArena() {
         }
     }, [competition]);
 
-    // POLLING: Check for competition updates (opponent submission or end)
+    // POLLING: Refresh battle state (opponent submit / FINISHED) — not only on FINISHED
     useEffect(() => {
         if (competition && competition.status === 'IN_PROGRESS') {
             const interval = setInterval(async () => {
@@ -240,13 +245,11 @@ export default function BattleArena() {
                     const { data } = await axios.get(`${API}/competitions/${id}`, {
                         withCredentials: true
                     });
-                    if (data.status === 'FINISHED') {
-                        setCompetition(data);
-                    }
+                    setCompetition(data);
                 } catch (err) {
                     console.error('Battle polling error:', err);
                 }
-            }, 5000);
+            }, 3000);
             return () => clearInterval(interval);
         }
     }, [competition, id]);
@@ -280,6 +283,42 @@ export default function BattleArena() {
         sessionStorage.removeItem(ACTIVE_COMPETITION_KEY);
     }, [competition]);
 
+    useEffect(() => {
+        if (!competition || !myUserId) return;
+        if (competition.status === 'FINISHED') {
+            setSubmittedWaiting(false);
+        } else {
+            const iSubmitted = competition.scores?.some((s) => String(s.userId) === myUserId);
+            setSubmittedWaiting(!!iSubmitted);
+        }
+
+        let submitted = '';
+        const myScore = competition.scores?.find((s) => String(s.userId) === myUserId);
+        if (typeof myScore?.solution === 'string' && myScore.solution.trim()) {
+            submitted = myScore.solution;
+        } else if (myTeam?.length) {
+            const teamScore = competition.scores?.find((s) =>
+                myTeam.some((tid) => String(tid) === String(s.userId)),
+            );
+            if (typeof teamScore?.solution === 'string' && teamScore.solution.trim()) {
+                submitted = teamScore.solution;
+            }
+        }
+        if (!submitted.trim()) return;
+
+        if (competition.status === 'FINISHED') {
+            setSolution(submitted);
+            lastReceivedCodeRef.current = submitted;
+            return;
+        }
+
+        setSolution((prev) => {
+            if (prev.trim()) return prev;
+            lastReceivedCodeRef.current = submitted;
+            return submitted;
+        });
+    }, [competition, myUserId, myTeam]);
+
     const handleSubmit = async () => {
         if (!solution.trim()) {
             setMessage('Please write a solution first');
@@ -293,7 +332,13 @@ export default function BattleArena() {
                 { withCredentials: true }
             );
             setCompetition(data);
-            setMessage('Solution submitted! Waiting for opponent to finish their ritual...');
+            if (data.status === 'FINISHED') {
+                setSubmittedWaiting(false);
+                setMessage('');
+            } else {
+                setSubmittedWaiting(true);
+                setMessage('Solution submitted! Waiting for opponent to finish their ritual...');
+            }
         } catch (error) {
             setMessage('Error: ' + (error.response?.data?.message || error.message));
         }
@@ -465,6 +510,33 @@ export default function BattleArena() {
 
     const isHost = String(competition.hostId) === myUserId;
     const isFinished = competition.status === 'FINISHED';
+    const participantDisplay = competition.participantDisplay || {};
+
+    const firstNameOf = (uid) => {
+        if (uid == null || uid === '') return null;
+        const id = String(uid).trim();
+        const p = participantDisplay[id];
+        if (!p) return null;
+        const fn = (p.firstname || '').trim();
+        if (fn) return fn;
+        const em = (p.email || '').trim();
+        if (em.includes('@')) return em.split('@')[0];
+        return null;
+    };
+
+    const verdictPlayerLabel = (uid) => {
+        if (String(uid) === myUserId) return 'Vous';
+        return firstNameOf(uid) || 'Adversaire';
+    };
+
+    const winnerFirstNameOrLabel = () => {
+        if (!competition.winnerId) return null;
+        return (
+            firstNameOf(competition.winnerId) ||
+            (competition.winnerName && String(competition.winnerName).split(/\s+/)[0]) ||
+            null
+        );
+    };
 
     return (
         <div className="body_bg">
@@ -519,7 +591,11 @@ export default function BattleArena() {
                                     <div className="col-md-3 text-right">
                                         {isFinished ? (
                                             <span className="badge badge-success battle-status-badge" style={{ fontSize: '16px' }} role="status">
-                                                {String(competition.winnerId) === myUserId ? 'You won!' : 'You lost'}
+                                                {!competition.winnerId
+                                                    ? 'Match nul'
+                                                    : String(competition.winnerId) === myUserId
+                                                      ? 'Victoire !'
+                                                      : `Victoire de ${winnerFirstNameOrLabel() || 'l’adversaire'}`}
                                             </span>
                                         ) : (
                                             <span className="badge badge-warning battle-status-badge" style={{ fontSize: '16px' }} role="status">
@@ -533,10 +609,10 @@ export default function BattleArena() {
                     </div>
                 </header>
 
-                <div className="row">
+                <div className="row battle-arena-main-row">
                     {/* Problem Panel */}
-                    <section className="col-md-4" aria-labelledby="problem-heading">
-                        <div className="card battle-panel" style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '2px solid #4a4a6e', height: '600px' }}>
+                    <section className="col-md-4 d-flex flex-column" aria-labelledby="problem-heading">
+                        <div className="card battle-panel battle-problem-card flex-grow-1" style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '2px solid #4a4a6e' }}>
                             <div className="card-header" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
                                 <h2 id="problem-heading" className="h5 mb-0">Problem Statement</h2>
                             </div>
@@ -558,15 +634,17 @@ export default function BattleArena() {
                     </section>
 
                     {/* Code Editor Panel */}
-                    <section className="col-md-8" aria-labelledby="solution-heading">
-                        <div className="card battle-panel" style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '2px solid #4a4a6e', height: '600px' }}>
-                            <div className="card-header" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
+                    <section className="col-md-8 d-flex flex-column" aria-labelledby="solution-heading">
+                        <div
+                            className="card battle-panel battle-solution-card flex-grow-1"
+                            style={{ backgroundColor: '#1a1a2e', color: '#fff', border: '2px solid #4a4a6e' }}
+                        >
+                            <div className="card-header flex-shrink-0" style={{ backgroundColor: '#2a2a3e', borderBottom: '2px solid #4a4a6e' }}>
                                 <h2 id="solution-heading" className="h5 mb-0">Your Solution</h2>
                             </div>
                             <div
                                 ref={editorContainerRef}
-                                className="card-body d-flex flex-column p-0"
-                                style={{ height: '500px', position: 'relative' }}
+                                className="card-body d-flex flex-column p-0 battle-editor-body"
                                 onPaste={!isFinished ? (e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
@@ -574,12 +652,12 @@ export default function BattleArena() {
                                 } : undefined}
                             >
                                 {myTeammateId && (
-                                    <div className="px-3 py-2 d-flex justify-content-between" style={{ backgroundColor: '#1e1e2d', fontWeight: 'bold', color: '#00e676', borderBottom: '1px solid #4a4a6e' }}>
+                                    <div className="px-3 py-2 d-flex justify-content-between flex-shrink-0" style={{ backgroundColor: '#1e1e2d', fontWeight: 'bold', color: '#00e676', borderBottom: '1px solid #4a4a6e' }}>
                                         <span>👥 Live Co-Editing Mode</span>
                                         <span className="text-muted small">You and your teammate share this editor</span>
                                     </div>
                                 )}
-                                <div style={{ flex: 1, position: 'relative' }}>
+                                <div className="battle-monaco-host">
                                     <Editor
                                         height="100%"
                                         defaultLanguage={toMonacoLanguage(competition.language)}
@@ -592,12 +670,12 @@ export default function BattleArena() {
                                             minimap: { enabled: false },
                                             scrollBeyondLastLine: false,
                                             automaticLayout: true,
-                                            readOnly: isFinished || message.includes('Waiting')
+                                            readOnly: isFinished || submittedWaiting
                                         }}
                                     />
                                 </div>
 
-                                {message.includes('Waiting') && !isFinished && (
+                                {submittedWaiting && !isFinished && (
                                     <div className="position-absolute w-100 h-100 d-flex flex-column align-items-center justify-content-center" style={{ top: 0, left: 0, backgroundColor: 'rgba(13, 17, 23, 0.8)', zIndex: 10, backdropFilter: 'blur(2px)' }} role="status" aria-live="polite">
                                         <div className="spinner-border text-info mb-3" aria-hidden="true"></div>
                                         <h3 className="h4 text-white">Transmitting Data...</h3>
@@ -606,55 +684,75 @@ export default function BattleArena() {
                                 )}
                             </div>
 
-                            <div className="card-footer" style={{ backgroundColor: '#2a2a3e', borderTop: '2px solid #4a4a6e' }}>
-                                {/* Emote bubbles (non-blocking: placed in footer, never over editor) */}
-                                <div className="battle-emote-stage" aria-live="polite" aria-relevant="additions">
-                                    {emotes.map((e) => {
-                                        const mine = String(e.fromUserId) === myUserId;
-                                        return (
-                                            <div
-                                                key={e.id}
-                                                className={`battle-emote-toast ${mine ? 'battle-emote-toast--me' : 'battle-emote-toast--them'}`}
-                                            >
-                                                <span className={`battle-emote-tag ${mine ? 'battle-emote-tag--me' : 'battle-emote-tag--them'}`}>{mine ? 'YOU' : 'RIVAL'}</span>
-                                                <span className="battle-emote-toast-text">{e.text}</span>
+                            <div className="card-footer battle-results-footer">
+                                {!isFinished && (
+                                    <>
+                                        <div className="battle-emote-stage" aria-live="polite" aria-relevant="additions">
+                                            {emotes.map((e) => {
+                                                const mine = String(e.fromUserId) === myUserId;
+                                                return (
+                                                    <div
+                                                        key={e.id}
+                                                        className={`battle-emote-toast ${mine ? 'battle-emote-toast--me' : 'battle-emote-toast--them'}`}
+                                                    >
+                                                        <span className={`battle-emote-tag ${mine ? 'battle-emote-tag--me' : 'battle-emote-tag--them'}`}>{mine ? 'YOU' : 'RIVAL'}</span>
+                                                        <span className="battle-emote-toast-text">{e.text}</span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <div className="battle-emotes-picker" aria-label="Emote picker">
+                                            {EMOTE_OPTIONS.map((label) => (
+                                                <button
+                                                    key={label}
+                                                    type="button"
+                                                    className="btn btn-outline-info btn-sm battle-emote-btn"
+                                                    onClick={() => sendEmote(label)}
+                                                    disabled={emoteCooldownMs > 0}
+                                                >
+                                                    {label}
+                                                </button>
+                                            ))}
+
+                                            <div className="battle-emote-cooldown" aria-live="polite">
+                                                {emoteCooldownMs > 0 ? `Cooldown: ${Math.ceil(emoteCooldownMs / 1000)}s` : ''}
                                             </div>
-                                        );
-                                    })}
-                                </div>
-
-                                <div className="battle-emotes-picker" aria-label="Emote picker">
-                                    {EMOTE_OPTIONS.map((label) => (
-                                        <button
-                                            key={label}
-                                            type="button"
-                                            className="btn btn-outline-info btn-sm battle-emote-btn"
-                                            onClick={() => sendEmote(label)}
-                                            disabled={emoteCooldownMs > 0}
-                                        >
-                                            {label}
-                                        </button>
-                                    ))}
-
-                                    <div className="battle-emote-cooldown" aria-live="polite">
-                                        {emoteCooldownMs > 0 ? `Cooldown: ${Math.ceil(emoteCooldownMs / 1000)}s` : ''}
-                                    </div>
-                                </div>
+                                        </div>
+                                    </>
+                                )}
 
                                 {isFinished && competition.aiVerdict && (
-                                    <div className="ai-verdict-box p-4 mb-4" style={{ backgroundColor: '#1e1e2d', borderRadius: '12px', borderLeft: '4px solid #00cfd5', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
-                                        <h4 className="text-info mb-3">✨ AI Oracle Verdict</h4>
-                                        <p className="lead text-white" style={{ fontStyle: 'italic', lineHeight: '1.6' }}>
+                                    <div className="battle-ai-verdict" role="status" aria-live="polite">
+                                        <h3 className="battle-ai-verdict__title">Résultat du combat</h3>
+                                        <p className="battle-ai-verdict__text">
                                             {competition.aiVerdict.split('<@').map((part, i) => {
                                                 if (i === 0) return <Fragment key={i}>{part}</Fragment>;
                                                 const [userId, ...rest] = part.split('>');
-                                                return <Fragment key={i}><span className="badge badge-info">{String(userId) === myUserId ? 'YOU' : 'Opponent'}</span>{rest.join('>')}</Fragment>;
+                                                return (
+                                                    <Fragment key={i}>
+                                                        <span className="battle-verdict-badge">
+                                                            {verdictPlayerLabel(userId)}
+                                                        </span>
+                                                        {rest.join('>')}
+                                                    </Fragment>
+                                                );
                                             })}
                                         </p>
-                                        <hr style={{ borderColor: '#4a4a6e' }} />
-                                        <div className="d-flex align-items-center">
-                                            <div className="badge badge-success p-2 mr-3">Winning Strategy ID: {competition.winnerId?.slice(-6).toUpperCase()}</div>
-                                            {String(competition.winnerId) === myUserId && <div className="text-warning font-weight-bold">💎 +100 XP Gained!</div>}
+                                        <div className="battle-ai-verdict__meta">
+                                            {competition.winnerId ? (
+                                                <span className="badge badge-success battle-ai-verdict__winner-pill">
+                                                    Gagnant :{' '}
+                                                    {winnerFirstNameOrLabel() ||
+                                                        competition.winnerName?.trim() ||
+                                                        `Joueur …${String(competition.winnerId).slice(-6).toUpperCase()}`}
+                                                </span>
+                                            ) : (
+                                                <span className="badge badge-secondary battle-ai-verdict__winner-pill">Match nul</span>
+                                            )}
+                                            {competition.winnerId && String(competition.winnerId) === myUserId && (
+                                                <span className="battle-ai-verdict__xp">+100 XP</span>
+                                            )}
                                         </div>
                                     </div>
                                 )}
@@ -710,19 +808,18 @@ export default function BattleArena() {
                                     </div>
                                 )}
 
-                                <div className="mt-3 d-flex justify-content-between flex-wrap gap-2">
+                                <div className="mt-3 d-flex justify-content-between flex-wrap gap-2 battle-footer-actions">
                                     <div className="d-flex flex-wrap align-items-center gap-2">
-                                        <button
-                                            type="button"
-                                            className="btn btn_1 battle-action-btn"
-                                            onClick={handleSubmit}
-                                            disabled={isFinished}
-                                            aria-label="Submit your solution"
-                                        >
-                                            Submit Solution
-                                        </button>
                                         {!isFinished && (
                                             <>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn_1 battle-action-btn"
+                                                    onClick={handleSubmit}
+                                                    aria-label="Submit your solution"
+                                                >
+                                                    Submit Solution
+                                                </button>
                                                 <button
                                                     type="button"
                                                     className="btn btn-success battle-action-btn"
