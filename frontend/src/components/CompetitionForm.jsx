@@ -89,19 +89,46 @@ export default function CompetitionForm({ onClose, onSuccess }) {
     };
 
     const handleSubmit = async (e) => {
-
         e.preventDefault();
-        setLoading(true);
         setError('');
+
+        const nameTrim = String(formData.name ?? '').trim();
+        const problemTrim = String(formData.problemStatement ?? '').trim();
+        const testCasesSanitized = (formData.testCases ?? [])
+            .map((tc) => ({
+                input: String(tc?.input ?? '').trim(),
+                expectedOutput: String(tc?.expectedOutput ?? '').trim(),
+            }))
+            .filter((tc) => tc.input.length > 0 && tc.expectedOutput.length > 0);
+
+        if (!nameTrim) {
+            setError('Please enter a competition name.');
+            return;
+        }
+        if (!problemTrim) {
+            setError('Please enter a problem statement (or use “Generate with AI”).');
+            return;
+        }
+        if (testCasesSanitized.length === 0) {
+            setError('Add at least one test case with input and expected output.');
+            return;
+        }
+
+        setLoading(true);
 
         try {
             const submitData = {
                 ...formData,
+                name: nameTrim,
+                problemStatement: problemTrim,
                 timeLimit: Number(formData.timeLimit) || 30,
                 aim: 'Quick Match',
-                starterCode: '',
-                testCases: [],
-                maxParticipants: (formData.maxParticipants === 0 || formData.maxParticipants === '0') ? 0 : (Number(formData.maxParticipants) || 2),
+                starterCode: formData.starterCode ?? '',
+                testCases: testCasesSanitized,
+                maxParticipants:
+                    formData.maxParticipants === 0 || formData.maxParticipants === '0'
+                        ? 0
+                        : Number(formData.maxParticipants) || 2,
             };
             const { data } = await axios.post(`${API}/competitions`, submitData, {
                 withCredentials: true,
@@ -147,7 +174,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                                 {error}
                             </div>
                         )}
-                        <form onSubmit={handleSubmit} noValidate>
+                        <form id="competition-create-form" onSubmit={handleSubmit}>
                             <div className="form-group">
                                 <label htmlFor="competition-name">Competition Name *</label>
                                 <input
@@ -326,7 +353,13 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>
                             Cancel
                         </button>
-                        <button type="submit" className="btn btn_1" onClick={handleSubmit} disabled={loading} aria-busy={loading}>
+                        <button
+                            type="submit"
+                            form="competition-create-form"
+                            className="btn btn_1"
+                            disabled={loading}
+                            aria-busy={loading}
+                        >
                             {loading ? 'Creating...' : 'Create Competition'}
                         </button>
                     </div>
