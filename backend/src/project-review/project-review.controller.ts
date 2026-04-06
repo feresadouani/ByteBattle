@@ -30,6 +30,18 @@ export class ProjectReviewController {
   }
 
   @UseGuards(AdminGuard)
+  @Get('admin/hackathon/:hackathonId/submissions')
+  async listByHackathon(
+    @Request() req,
+    @Param('hackathonId') hackathonId: string,
+  ) {
+    return this.reviews.listSubmissionsByHackathonForAdmin(
+      hackathonId,
+      req.user,
+    );
+  }
+
+  @UseGuards(AdminGuard)
   @Get('admin/submissions/:id')
   async getAdminSubmission(@Request() req, @Param('id') id: string) {
     return this.reviews.getSubmissionForRequester(id, req.user);

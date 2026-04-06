@@ -1,8 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import './Leaderboard.css';
 
 import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../config/api';
 const API = API_BASE_URL;
@@ -93,6 +93,44 @@ export default function Leaderboard() {
     return Array.from(rankNames).sort();
   }, [users]);
 
+  const displayedLanguages = useMemo(() => {
+    if (selectedLanguage) {
+      return languages.filter((language) => language._id === selectedLanguage);
+    }
+    return languages;
+  }, [languages, selectedLanguage]);
+
+  const leaderboardStats = useMemo(() => {
+    const rankedUsers = users.filter((user) => Array.isArray(user.ranks) && user.ranks.length > 0).length;
+    const languageUsage = new Map();
+
+    users.forEach((user) => {
+      if (!Array.isArray(user.ranks)) return;
+      user.ranks.forEach((rank) => {
+        if (!rank?.languageId) return;
+        languageUsage.set(rank.languageId, (languageUsage.get(rank.languageId) || 0) + 1);
+      });
+    });
+
+    let topLanguageId = null;
+    let topLanguageCount = 0;
+    languageUsage.forEach((count, languageId) => {
+      if (count > topLanguageCount) {
+        topLanguageCount = count;
+        topLanguageId = languageId;
+      }
+    });
+
+    const topLanguage = languages.find((language) => language._id === topLanguageId);
+
+    return {
+      totalUsers: users.length,
+      rankedUsers,
+      activeLanguages: languages.length,
+      topLanguageName: topLanguage ? (topLanguage.displayName || topLanguage.name) : 'N/A',
+    };
+  }, [users, languages]);
+
   // Filter users based on selected filters
   const filteredUsers = useMemo(() => {
     let filtered = users.filter((user) => {
@@ -147,246 +185,167 @@ export default function Leaderboard() {
     });
   }, [users, selectedLanguage, searchName]);
 
+  const getPodiumBadge = (index) => {
+    if (index === 0) return { icon: 'fas fa-crown', label: 'Top 1', className: 'is-gold' };
+    if (index === 1) return { icon: 'fas fa-medal', label: 'Top 2', className: 'is-silver' };
+    if (index === 2) return { icon: 'fas fa-award', label: 'Top 3', className: 'is-bronze' };
+    return null;
+  };
+
   return (
     <div className="body_bg">
       <Header />
 
-      <div className="container py-5" style={{ marginTop: '0', marginBottom: '60px' }}>
-        <div className="row mb-4">
-          <div className="col-12">
-            <br></br>
-            <br></br>
-            <br></br>
-            <br></br>
-            <br></br>
-            <br></br>
-            <center>
-            <h2 className="text-white mb-2">
-              <i className="fas fa-trophy" style={{ marginRight: '10px', color: '#FFD700' }} />
-              Leaderboard
-            </h2>
-            
-            <p className="text-muted">View all users and their ranks across different languages</p>
-            </center>
-          </div>
-        </div>
+      <main className="leaderboard-page container">
+        <section className="leaderboard-hero">
+          <p className="leaderboard-kicker">Competitive Ranking</p>
+          <h1>
+            <i className="fas fa-trophy" aria-hidden="true" />
+            Leaderboard
+          </h1>
+          <p className="leaderboard-subtitle">Track all users and compare their ranks across programming languages.</p>
+        </section>
 
-        {/* Filter Section */}
-        <div className="row mb-4" >
-          <div className="col-12" >
-            <div style={{
-              backgroundColor: '#1a1a2e',
-              padding: '20px',
-              borderRadius: '8px',
-              border: '1px solid #4a4a6e',
-              
-            }}>
-                
-              <h5 style={{ color: '#ffd700', marginTop: 0, marginBottom: '15px', textAlign: 'center' }}>
-                <i className="fas fa-filter me-2" />
-                Filters
-              </h5>
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '15px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <div style={{ flex: '0 1 auto', minWidth: '200px' }}>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: '#ccc' }}>
-                    Programming Language:
-                  </label>
-                  <select
-                    value={selectedLanguage}
-                    onChange={(e) => setSelectedLanguage(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '8px',
-                      backgroundColor: '#0f0f1e',
-                      color: '#fff',
-                      border: '1px solid #4a4a6e',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      fontSize: '0.9rem',
-                    }}
-                  >
-                    <option value="">All Languages</option>
-                    {languages.map((lang) => (
-                      <option key={lang._id} value={lang._id}>
-                        {lang.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+        <section className="leaderboard-stats" aria-label="Leaderboard Insights">
+          <article className="leaderboard-stat-card is-cyan" style={{ animationDelay: '560ms' }}>
+            <span className="leaderboard-stat-label">Players</span>
+            <strong>{leaderboardStats.totalUsers}</strong>
+            <small>Global competitors</small>
+          </article>
+          <article className="leaderboard-stat-card is-gold" style={{ animationDelay: '620ms' }}>
+            <span className="leaderboard-stat-label">Ranked</span>
+            <strong>{leaderboardStats.rankedUsers}</strong>
+            <small>Have at least one rank</small>
+          </article>
+          <article className="leaderboard-stat-card is-indigo" style={{ animationDelay: '680ms' }}>
+            <span className="leaderboard-stat-label">Languages</span>
+            <strong>{leaderboardStats.activeLanguages}</strong>
+            <small>Tracked categories</small>
+          </article>
+          <article className="leaderboard-stat-card is-pink" style={{ animationDelay: '740ms' }}>
+            <span className="leaderboard-stat-label">Most Active</span>
+            <strong>{leaderboardStats.topLanguageName}</strong>
+            <small>Highest rank activity</small>
+          </article>
+        </section>
 
-                <div style={{ flex: '0 1 auto', minWidth: '200px' }}>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: '#ccc' }}>
-                    Search Name:
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="First or Last Name..."
-                    value={searchName}
-                    onChange={(e) => setSearchName(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '8px',
-                      backgroundColor: '#0f0f1e',
-                      color: '#fff',
-                      border: '1px solid #4a4a6e',
-                      borderRadius: '4px',
-                      fontSize: '0.9rem',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-                
-                {(selectedLanguage || searchName) && (
-                  <div style={{ flex: '0 1 auto', minWidth: '200px' }}>
-                    <button
-                      onClick={() => {
-                        setSelectedLanguage('');
-                        setSearchName('');
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '8px',
-                        backgroundColor: '#dc3545',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                        fontSize: '0.9rem',
-                        fontWeight: '500',
-                        transition: 'background-color 0.3s',
-                      }}
-                      onMouseEnter={(e) => (e.target.style.backgroundColor = '#c82333')}
-                      onMouseLeave={(e) => (e.target.style.backgroundColor = '#dc3545')}
-                    >
-                      <i className="fas fa-redo me-2" />
-                      Clear Filters
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
+        <section className="leaderboard-filters" aria-label="Filters">
+          <div className="leaderboard-filters-title">
+            <i className="fas fa-filter" aria-hidden="true" />
+            <span>Filters</span>
           </div>
-        </div>
 
-        {error && (
-          <div className="row mb-3">
-            <div className="col-12">
-              <div className="alert alert-danger alert-dismissible fade show" role="alert" style={{ backgroundColor: '#721c24', borderColor: '#f5c6cb', color: '#f8d7da' }}>
-                <i className="fas fa-exclamation-circle me-2" />
-                {error}
-                <button type="button" className="btn-close" onClick={() => setError(null)} style={{ filter: 'invert(1)' }} />
-              </div>
+          <div className="leaderboard-filter-grid">
+            <div className="leaderboard-input-group">
+              <label htmlFor="leaderboard-language">Programming Language</label>
+              <select
+                id="leaderboard-language"
+                value={selectedLanguage}
+                onChange={(e) => setSelectedLanguage(e.target.value)}
+              >
+                <option value="">All Languages</option>
+                {languages.map((lang) => (
+                  <option key={lang._id} value={lang._id}>
+                    {lang.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
-        )}
 
-        {loading ? (
-          <div className="row">
-            <div className="col-12 text-center py-5">
-              <div className="spinner-border text-primary" role="status">
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <p className="text-muted mt-3">Loading leaderboard...</p>
+            <div className="leaderboard-input-group">
+              <label htmlFor="leaderboard-name">Search Name</label>
+              <input
+                id="leaderboard-name"
+                type="text"
+                placeholder="First or Last Name..."
+                value={searchName}
+                onChange={(e) => setSearchName(e.target.value)}
+              />
             </div>
-          </div>
-        ) : users.length === 0 ? (
-          <div className="row">
-            <div className="col-12 text-center py-5">
-              <p className="text-muted">No users found</p>
-            </div>
-          </div>
-        ) : filteredUsers.length === 0 ? (
-          <div className="row">
-            <div className="col-12 text-center py-5">
-              <p className="text-muted">No users match the selected filters.</p>
+
+            {(selectedLanguage || searchName) && (
               <button
+                type="button"
+                className="leaderboard-clear-btn"
                 onClick={() => {
                   setSelectedLanguage('');
                   setSearchName('');
                 }}
-                className="btn btn-sm"
-                style={{
-                  backgroundColor: '#4a4a6e',
-                  color: '#fff',
-                  border: 'none',
-                  marginTop: '10px',
-                }}
               >
+                <i className="fas fa-redo" aria-hidden="true" />
                 Clear Filters
               </button>
+            )}
+          </div>
+        </section>
+
+        {error && (
+          <div className="leaderboard-status leaderboard-status-error" role="alert">
+            <div>
+              <i className="fas fa-exclamation-circle" aria-hidden="true" />
+                {error}
             </div>
+            <button type="button" className="leaderboard-dismiss" onClick={() => setError(null)} aria-label="Dismiss error">
+              <i className="fas fa-times" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="leaderboard-status">
+            <div className="spinner-border text-primary" role="status">
+              <span className="visually-hidden">Loading...</span>
+            </div>
+            <p>Loading leaderboard...</p>
+          </div>
+        ) : users.length === 0 ? (
+          <div className="leaderboard-status">
+            <p>No users found.</p>
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="leaderboard-status">
+            <p>No users match the selected filters.</p>
+            <button
+              type="button"
+              className="leaderboard-clear-btn"
+              onClick={() => {
+                setSelectedLanguage('');
+                setSearchName('');
+              }}
+            >
+              <i className="fas fa-redo" aria-hidden="true" />
+              Clear Filters
+            </button>
           </div>
         ) : (
-          <div className="row">
-            <div className="col-12">
-              <div style={{
-                backgroundColor: '#1a1a2e',
-                borderRadius: '8px',
-                border: '1px solid #4a4a6e',
-                overflow: 'hidden',
-              }}>
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{
-                    width: '100%',
-                    borderCollapse: 'collapse',
-                    color: '#ffffff',
-                  }}>
-                    <thead>
-                      <tr style={{
-                        backgroundColor: '#16213e',
-                        borderBottom: '2px solid #4a4a6e',
-                      }}>
-                        <th style={{
-                          padding: '16px',
-                          textAlign: 'left',
-                          fontWeight: '600',
-                          color: '#ffd700',
-                          fontSize: '14px',
-                        }}>
-                          Player Name
-                        </th>
-                        {(selectedLanguage ? languages.filter((l) => l._id === selectedLanguage) : languages).map((lang) => (
-                          <th
-                            key={lang._id}
-                            style={{
-                              padding: '16px',
-                              textAlign: 'center',
-                              fontWeight: '600',
-                              color: '#ffd700',
-                              fontSize: '14px',
-                              minWidth: '120px',
-                            }}
-                          >
-                            {lang.displayName || lang.name}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredUsers.map((user, index) => (
-                        <tr
-                          key={user._id}
-                          style={{
-                            backgroundColor: index % 2 === 0 ? '#1a1a2e' : '#151525',
-                            borderBottom: '1px solid #4a4a6e',
-                            transition: 'background-color 0.3s ease',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = index % 2 === 0 ? '#252541' : '#2a2540';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = index % 2 === 0 ? '#1a1a2e' : '#151525';
-                          }}
-                        >
-                          <td style={{
-                            padding: '16px',
-                            fontWeight: '500',
-                            color: '#ffffff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '12px',
-                          }}>
-                            {index === 0 && <span style={{ color: '#FFD700', marginRight: '0px', fontSize: '16px' }}>👑</span>}
+          <section className="leaderboard-table-shell">
+            <div className="leaderboard-table-scroll">
+              <table className="leaderboard-table">
+                <thead>
+                  <tr>
+                    <th>Player Name</th>
+                    {displayedLanguages.map((lang) => (
+                      <th key={lang._id}>{lang.displayName || lang.name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUsers.map((user, index) => {
+                    const podium = getPodiumBadge(index);
+                    return (
+                      <tr
+                        key={user._id}
+                        className={`leaderboard-row ${index < 3 ? 'is-top-row' : ''}`}
+                        style={{ animationDelay: `${Math.min(index * 60, 480)}ms` }}
+                      >
+                        <td className="leaderboard-player-cell">
+                          <div className="leaderboard-player-content">
+                            <span className="leaderboard-position">#{index + 1}</span>
+                            {podium && (
+                              <span className={`leaderboard-podium ${podium.className}`} title={podium.label}>
+                                <i className={podium.icon} aria-hidden="true" />
+                              </span>
+                            )}
                             <img
                               src={user?.profilePicture ? `${API}${user.profilePicture}` : DEFAULT_AVATAR_URL}
                               alt="Profile"
@@ -394,20 +353,15 @@ export default function Leaderboard() {
                               height={40}
                               loading="lazy"
                               decoding="async"
-                              style={{
-                                width: '40px',
-                                height: '40px',
-                                borderRadius: '50%',
-                                objectFit: 'cover',
-                                border: '2px solid #4a4a6e',
-                              }}
+                              className="leaderboard-avatar"
                               onError={(e) => {
                                 if (e.target.src !== DEFAULT_AVATAR_URL) e.target.src = DEFAULT_AVATAR_URL;
                               }}
                             />
-                            <span>{displayUserName(user)}</span>
-                          </td>
-                          {(selectedLanguage ? languages.filter((l) => l._id === selectedLanguage) : languages).map((lang) => {
+                            <span className="leaderboard-player-name">{displayUserName(user)}</span>
+                          </div>
+                        </td>
+                        {displayedLanguages.map((lang) => {
                             const userRank = getRankForUserLanguage(user, lang._id);
                             const userBestRank = !selectedLanguage ? getBestRank(user) : null;
                             const isBestRank = !selectedLanguage && userRank && userBestRank && 
@@ -415,71 +369,46 @@ export default function Leaderboard() {
                               Number(userRank.rank_points || 0) === Number(userBestRank.rank_points || 0);
                             
                             return (
-                              <td
-                                key={lang._id}
-                                style={{
-                                  padding: '16px',
-                                  textAlign: 'center',
-                                  color: userRank ? '#4CAF50' : '#888888',
-                                  fontWeight: userRank ? '500' : '400',
-                                }}
-                              >
+                              <td key={lang._id}>
                                 {userRank ? (
-                                  <span style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    backgroundColor: isBestRank ? '#2a2a5e' : '#1a1a3e',
-                                    padding: '6px 12px',
-                                    borderRadius: '4px',
-                                    border: isBestRank ? '2px solid #FFD700' : '1px solid #4a4a6e',
-                                    boxShadow: isBestRank ? '0 0 10px rgba(255, 215, 0, 0.4)' : 'none',
-                                    fontWeight: isBestRank ? 'bold' : '500',
-                                  }}>
-                                    <span>{userRank.rankName}</span>
-                                    <span style={{
-                                      color: '#FFD700',
-                                      fontWeight: 'bold',
-                                      fontSize: '13px',
-                                    }}>
+                                  <span className={`leaderboard-rank-pill ${isBestRank ? 'is-best' : ''}`}>
+                                    <span className="leaderboard-rank-name">{userRank.rankName}</span>
+                                    <span className="leaderboard-rank-lp">
                                       {userRank.rank_points || 0} LP
                                     </span>
                                   </span>
                                 ) : (
-                                  <span style={{
-                                    display: 'inline-block',
-                                    backgroundColor: '#2a2a3a',
-                                    padding: '6px 12px',
-                                    borderRadius: '4px',
-                                    color: '#999999',
-                                  }}>
-                                    Unranked
-                                  </span>
+                                  <span className="leaderboard-unranked">Unranked</span>
                                 )}
                               </td>
                             );
                           })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div style={{
-                  padding: '16px',
-                  backgroundColor: '#16213e',
-                  borderTop: '1px solid #4a4a6e',
-                  textAlign: 'center',
-                  color: '#aaaaaa',
-                  fontSize: '14px',
-                }}>
-                  Showing {filteredUsers.length} of {users.length} player{users.length !== 1 ? 's' : ''}
-                </div>
-              </div>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </div>
+
+            <div className="leaderboard-footer-note">
+              Showing {filteredUsers.length} of {users.length} player{users.length !== 1 ? 's' : ''}
+            </div>
+          </section>
         )}
-      </div>
+
+        {getAllRankNames.length > 0 && (
+          <section className="leaderboard-rank-legend" aria-label="Available rank names">
+            <span>Available rank tiers:</span>
+            <div>
+              {getAllRankNames.map((rank) => (
+                <span key={rank} className="leaderboard-tier-chip">
+                  {rank}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
 
       <Footer />
     </div>

@@ -623,6 +623,16 @@ export default function DashboardLayout() {
                 </Link>
               </li>
               <li
+                className={`side-nav-item ${location.pathname.includes("solo-stages") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/solo-stages" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-trophy" />
+                  </span>
+                  <span className="menu-text">Solo Stages</span>
+                </Link>
+              </li>
+              <li
                 className={`side-nav-item ${location.pathname.includes("languages") ? "active" : ""}`}
               >
                 <Link to="/dashboard/languages" className="side-nav-link">
@@ -660,6 +670,20 @@ export default function DashboardLayout() {
                     <i className="ti ti-lifebuoy" />
                   </span>
                   <span className="menu-text">Support</span>
+                </Link>
+              </li>
+              <li
+                className={`side-nav-item ${
+                  /^\/dashboard\/hackathons(\/|$)/.test(location.pathname)
+                    ? "active"
+                    : ""
+                }`}
+              >
+                <Link to="/dashboard/hackathons" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-rocket" />
+                  </span>
+                  <span className="menu-text">Hackathons</span>
                 </Link>
               </li>
               <li

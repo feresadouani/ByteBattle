@@ -327,6 +327,12 @@ IMPORTANT:
       await this.badgeService.awardBadgeToUser(userId, BADGE_KEYS.FIRST_QUIZ_COMPLETED);
     }
 
+    const totalQuestions = Number(quiz.questions.length) || 0;
+    const scorePercent = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+    await this.badgeService.evaluateAndAwardSmartBadges(userId, 'quiz_submitted', {
+      quizScorePercent: scorePercent,
+    });
+
     return saved;
   }
 

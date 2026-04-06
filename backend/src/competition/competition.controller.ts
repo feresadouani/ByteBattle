@@ -44,7 +44,7 @@ export class CompetitionController {
     @UseGuards(AuthGuard)
     @Get(':id')
     async getCompetition(@Param('id') id: string) {
-        return this.competitionService.getCompetition(id);
+        return this.competitionService.getCompetitionForClient(id);
     }
 
     /**

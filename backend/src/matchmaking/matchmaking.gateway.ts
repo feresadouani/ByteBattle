@@ -31,36 +31,124 @@ export class MatchmakingGateway {
   private settingsKeyFromOffer(offer: any): string {
     const lang = String(offer?.settings?.language || 'ALL');
     const diff = String(offer?.settings?.difficulty || 'ALL');
-    return `lang:${lang}::diff:${diff}`;
+    const mode = String(offer?.mode || '1v1');
+    return `lang:${lang}::diff:${diff}::mode:${mode}`;
   }
 
-  private createAndDispatchOffer(other: any, clientInfo: any, settings: any) {
-    const offer = this.mm.createOffer(other, clientInfo, settings, 10_000);
+  private queueRoomName(settingsKey: string) {
+    return `queue:${settingsKey}`;
+  }
 
-    const payloadA = {
-      offerId: offer.id,
-      opponent: { clientId: clientInfo.clientId, user: clientInfo.user },
-      offerExpiresAt: offer.expiresAt,
-      accepted: false,
-      opponentAccepted: false,
-    };
-    const payloadB = {
-      offerId: offer.id,
-      opponent: { clientId: other.clientId, user: other.user },
-      offerExpiresAt: offer.expiresAt,
-      accepted: false,
-      opponentAccepted: false,
-    };
+  private socketById(socketId: string): Socket | undefined {
+    const map = (this.server as any).sockets as Map<string, Socket> | undefined;
+    return map?.get(socketId);
+  }
 
-    this.server.to(other.socketId).emit('offer', payloadA);
-    this.server.to(clientInfo.socketId).emit('offer', payloadB);
+  private joinQueueRoomForSocket(socketId: string, settingsKey: string) {
+    if (!socketId || !settingsKey) return;
+    try {
+      const sock = this.socketById(socketId);
+      sock?.join(this.queueRoomName(settingsKey));
+    } catch (e) {
+      console.warn('[MatchGateway] joinQueueRoomForSocket', e);
+    }
+  }
+
+  private leaveAllQueueRoomsBySocketId(socketId: string) {
+    if (!socketId) return;
+    try {
+      const sock = this.socketById(socketId);
+      if (!sock) return;
+      for (const room of sock.rooms) {
+        if (typeof room === 'string' && room.startsWith('queue:')) {
+          sock.leave(room);
+        }
+      }
+    } catch (e) {
+      console.warn('[MatchGateway] leaveAllQueueRoomsBySocketId', e);
+    }
+  }
+
+  private createAndDispatchOffer(other: any, clientInfo: any, settings: any, mode: string = '1v1') {
+    let offer;
+    if (mode === '2v2') {
+      // For 2v2, other should be [player2, player3, player4]
+      const players = Array.isArray(other) ? other : [other];
+      if (players.length === 3) {
+        offer = this.mm.createOffer(clientInfo, players[0], settings, 10_000, players[1], players[2]);
+      } else {
+        return null; // Not enough players
+      }
+    } else {
+      // 1v1 mode
+      offer = this.mm.createOffer(other, clientInfo, settings, 10_000);
+    }
+
+    if (!offer) return null;
+
+    const matchedSockets =
+      mode === '1v1'
+        ? [clientInfo?.socketId, other?.socketId].filter(Boolean)
+        : [clientInfo?.socketId, ...(Array.isArray(other) ? other.map((p: any) => p?.socketId) : [])].filter(Boolean);
+    for (const sid of matchedSockets) {
+      this.leaveAllQueueRoomsBySocketId(sid as string);
+    }
+
+    // For 1v1
+    if (mode === '1v1') {
+      const payloadA = {
+        offerId: offer.id,
+        opponent: { clientId: clientInfo.clientId, user: clientInfo.user },
+        offerExpiresAt: offer.expiresAt,
+        accepted: false,
+        opponentAccepted: false,
+        mode: '1v1',
+      };
+      const payloadB = {
+        offerId: offer.id,
+        opponent: { clientId: other.clientId, user: other.user },
+        offerExpiresAt: offer.expiresAt,
+        accepted: false,
+        opponentAccepted: false,
+        mode: '1v1',
+      };
+
+      this.server.to(other.socketId).emit('offer', payloadA);
+      this.server.to(clientInfo.socketId).emit('offer', payloadB);
+    } else {
+      // For 2v2, send offer to all 4 players
+      const allPlayers = [clientInfo, offer.b, offer.c, offer.d];
+      for (let i = 0; i < allPlayers.length; i++) {
+        const player = allPlayers[i];
+        const teammates = allPlayers.filter((p, idx) => [0, 1].includes(idx) && idx !== i).map(p => ({ name: p.user?.firstname || p.clientId }));
+        const opponents = allPlayers.filter((p, idx) => ![0, 1].includes(idx)).map(p => ({ name: p.user?.firstname || p.clientId }));
+        
+        const payload = {
+          offerId: offer.id,
+          mode: '2v2',
+          teammates,
+          opponents,
+          offerExpiresAt: offer.expiresAt,
+          accepted: false,
+          allAccepted: false,
+        };
+        this.server.to(player.socketId).emit('offer', payload);
+      }
+    }
 
     const msRemaining = Math.max(0, offer.expiresAt - Date.now());
     const t = setTimeout(() => {
       const current = this.mm.getOffer(offer.id);
       if (!current) return;
-      this.server.to(current.a.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'timeout' });
-      this.server.to(current.b.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'timeout' });
+      
+      const allPlayers = mode === '2v2' ? [current.a, current.b, current.c, current.d].filter(Boolean) : [current.a, current.b];
+      for (const p of allPlayers) {
+        if (!p?.socketId) continue;
+        try {
+          this.server.to(p.socketId).emit('offer_cancelled', { offerId: offer.id, reason: 'timeout', mode });
+        } catch (e) {}
+      }
+      
       this.requeueOfferParticipants(current);
       this.mm.cancelOffer(offer.id);
     }, msRemaining);
@@ -69,34 +157,68 @@ export class MatchmakingGateway {
     return offer;
   }
 
-  private tryMatchQueuedClient(settingsKey: string, clientInfo: any): boolean {
+  private tryMatchQueuedClient(settingsKey: string, clientInfo: any, mode: string = '1v1'): boolean {
     if (!this.isSocketConnected(clientInfo?.socketId)) return false;
 
-    let other = this.mm.findMatchAndPop(settingsKey, clientInfo);
-    let attempts = 0;
-    while (other && !this.isSocketConnected(other.socketId) && attempts < 5) {
-      this.mm.dequeueBySocket(settingsKey, other.socketId);
-      other = this.mm.findMatchAndPop(settingsKey, clientInfo);
-      attempts++;
-    }
+    if (mode === '2v2') {
+      // For 2v2, find 3 more players
+      let others = this.mm.findMatch2v2AndPop(settingsKey, [clientInfo]);
+      let attempts = 0;
+      while (others && attempts < 5) {
+        const allPlayers = [clientInfo, ...others];
+        const disconnected = allPlayers.find(p => !this.isSocketConnected(p?.socketId));
+        if (disconnected) {
+          // Re-enqueue all and retry
+          for (const p of allPlayers) {
+            this.mm.dequeueBySocket(settingsKey, p.socketId);
+          }
+          others = this.mm.findMatch2v2AndPop(settingsKey, [clientInfo]);
+          attempts++;
+        } else {
+          break;
+        }
+      }
 
-    if (!other) return false;
-    this.createAndDispatchOffer(other, clientInfo, {
-      language: clientInfo?.settings?.language || clientInfo?.language || 'ALL',
-      difficulty: clientInfo?.settings?.difficulty || clientInfo?.difficulty || 'ALL',
-    });
-    return true;
+      if (!others || others.length !== 3) return false;
+
+      this.createAndDispatchOffer(others, clientInfo, {
+        language: clientInfo?.settings?.language || clientInfo?.language || 'ALL',
+        difficulty: clientInfo?.settings?.difficulty || clientInfo?.difficulty || 'ALL',
+      }, '2v2');
+      return true;
+    } else {
+      // 1v1 mode
+      let other = this.mm.findMatchAndPop(settingsKey, clientInfo);
+      let attempts = 0;
+      while (other && !this.isSocketConnected(other.socketId) && attempts < 5) {
+        this.mm.dequeueBySocket(settingsKey, other.socketId);
+        other = this.mm.findMatchAndPop(settingsKey, clientInfo);
+        attempts++;
+      }
+
+      if (!other) return false;
+      this.createAndDispatchOffer(other, clientInfo, {
+        language: clientInfo?.settings?.language || clientInfo?.language || 'ALL',
+        difficulty: clientInfo?.settings?.difficulty || clientInfo?.difficulty || 'ALL',
+      }, '1v1');
+      return true;
+    }
   }
 
   private requeueOfferParticipants(offer: any) {
     if (!offer) return;
     const key = this.settingsKeyFromOffer(offer);
-    const players = [offer.a, offer.b].filter(Boolean);
+    const mode = offer.mode || '1v1';
+    // For 2v2, requeue all 4 players; for 1v1, just a and b
+    const players = mode === '2v2'
+      ? [offer.a, offer.b, offer.c, offer.d].filter(Boolean)
+      : [offer.a, offer.b].filter(Boolean);
 
     for (const p of players) {
       if (!p?.clientId) continue;
       this.mm.dequeueByClientId(p.clientId);
       this.mm.enqueue(key, { ...p, joinedAt: Date.now() });
+      this.joinQueueRoomForSocket(p.socketId, key);
 
       try {
         this.server.to(p.socketId).emit('queue_requeued', {
@@ -121,7 +243,7 @@ export class MatchmakingGateway {
 
     // Remove trigger from queue before matching to mimic join_queue behavior.
     this.mm.dequeueByClientId(trigger.clientId);
-    const matched = this.tryMatchQueuedClient(key, syntheticClient);
+    const matched = this.tryMatchQueuedClient(key, syntheticClient, mode);
     if (!matched) {
       this.mm.enqueue(key, { ...trigger, joinedAt: Date.now() });
     }
@@ -133,6 +255,7 @@ export class MatchmakingGateway {
 
     this.mm.dequeueByClientId(participant.clientId);
     this.mm.enqueue(key, { ...participant, joinedAt: Date.now() });
+    this.joinQueueRoomForSocket(participant.socketId, key);
 
     try {
       this.server.to(participant.socketId).emit('queue_requeued', {
@@ -154,6 +277,18 @@ export class MatchmakingGateway {
     const matched = this.tryMatchQueuedClient(key, syntheticClient);
     if (!matched) {
       this.mm.enqueue(key, { ...participant, joinedAt: Date.now() });
+    }
+  }
+
+  /** Broadcast live queue size to all players waiting in compatible queues */
+  private notifyQueueUpdate(settingsKey: string, mode: string) {
+    const sockets = this.mm.getCompatibleSockets(settingsKey);
+    const count = sockets.length;
+    const required = mode === '2v2' ? 4 : 2;
+    for (const socketId of sockets) {
+      try {
+        this.server.to(socketId).emit('queue_update', { count, required, mode });
+      } catch (e) {}
     }
   }
 
@@ -246,26 +381,51 @@ export class MatchmakingGateway {
   @SubscribeMessage('join_queue')
   async onJoinQueue(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
     try {
-      const { language, difficulty, clientId, queueSessionId, user } = data || {};
-      const settingsKey = `lang:${language}::diff:${difficulty}`;
-      const clientInfo = { socketId: client.id, clientId, queueSessionId, user, joinedAt: Date.now() };
+      const { language, difficulty, mode = '1v1', clientId, queueSessionId, user } = data || {};
+      const settingsKey = `lang:${language}::diff:${difficulty}::mode:${mode}`;
+      const clientInfo = { 
+        socketId: client.id, 
+        clientId, 
+        queueSessionId, 
+        user, 
+        joinedAt: Date.now(),
+        mode,
+      };
 
       // Idempotency guard: if this client already has a pending offer, re-send it instead of re-enqueueing.
       const existingOffers = this.mm.getOffersByClientId(clientId);
       if (existingOffers.length > 0) {
         const offer = existingOffers[0];
-        const opponent = offer.a?.clientId === clientId ? offer.b : offer.a;
-        const opponentClientId = opponent?.clientId;
-        const accepted = !!clientId && offer.acceptances.has(clientId);
-        const opponentAccepted = !!opponentClientId && offer.acceptances.has(opponentClientId);
+        
+        if (offer.mode === '2v2') {
+          // For 2v2, send full team info
+          const team1 = [offer.a, offer.b];
+          const team2 = [offer.c, offer.d].filter(Boolean);
+          const payload = {
+            offerId: offer.id,
+            mode: '2v2',
+            team1: team1.map(p => ({ name: p?.user?.firstname || p?.clientId })),
+            team2: team2.map(p => ({ name: p?.user?.firstname || p?.clientId })),
+            offerExpiresAt: offer.expiresAt,
+            allAccepted: offer.acceptances.size === 4,
+          };
+          this.server.to(client.id).emit('offer', payload);
+        } else {
+          // For 1v1
+          const opponent = offer.a?.clientId === clientId ? offer.b : offer.a;
+          const opponentClientId = opponent?.clientId;
+          const accepted = !!clientId && offer.acceptances.has(clientId);
+          const opponentAccepted = !!opponentClientId && offer.acceptances.has(opponentClientId);
 
-        this.server.to(client.id).emit('offer', {
-          offerId: offer.id,
-          opponent: { clientId: opponent?.clientId, user: opponent?.user },
-          offerExpiresAt: offer.expiresAt,
-          accepted,
-          opponentAccepted,
-        });
+          this.server.to(client.id).emit('offer', {
+            offerId: offer.id,
+            opponent: { clientId: opponent?.clientId, user: opponent?.user },
+            offerExpiresAt: offer.expiresAt,
+            accepted,
+            opponentAccepted,
+            mode: '1v1',
+          });
+        }
 
         return { status: 'in_offer', offerId: offer.id };
       }
@@ -282,16 +442,21 @@ export class MatchmakingGateway {
         language,
         difficulty,
         settings: { language, difficulty },
-      });
+      }, mode);
       if (matched) {
-        console.log('[MatchGateway] Sent offer for client', client.id);
-        return { status: 'match_created' };
+        console.log('[MatchGateway] Sent offer for client', client.id, 'mode:', mode);
+        return { status: 'match_created', mode };
       }
 
       // otherwise enqueue
       this.mm.enqueue(settingsKey, clientInfo);
+      await client.join(this.queueRoomName(settingsKey));
       console.log('[MatchGateway] Enqueued', client.id, 'for', settingsKey);
-      return { status: 'enqueued' };
+      // Notify all waiting players (incl. the one who just joined) of updated count
+      this.notifyQueueUpdate(settingsKey, mode);
+      const count = this.mm.getCompatibleQueueCount(settingsKey);
+      const required = mode === '2v2' ? 4 : 2;
+      return { status: 'enqueued', mode, count, required };
     } catch (err) {
       console.error('[MatchGateway] join_queue error', err);
       return { status: 'error', error: String(err) };
@@ -300,11 +465,16 @@ export class MatchmakingGateway {
 
   @SubscribeMessage('leave_queue')
   onLeaveQueue(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    const { language, difficulty, clientId, queueSessionId } = data || {};
-    const settingsKey = `lang:${language}::diff:${difficulty}`;
+    const { language, difficulty, mode = '1v1', clientId, queueSessionId } = data || {};
+    const settingsKey = `lang:${language}::diff:${difficulty}::mode:${mode}`;
+    try {
+      client.leave(this.queueRoomName(settingsKey));
+    } catch (e) {}
     this.mm.markSessionCancelled(clientId, queueSessionId);
     this.mm.dequeueBySocket(settingsKey, client.id);
     this.mm.dequeueByClientId(clientId);
+    // Notify remaining players that the count dropped
+    this.notifyQueueUpdate(settingsKey, mode);
     return { status: 'left' };
   }
 
@@ -312,57 +482,92 @@ export class MatchmakingGateway {
   async onAccept(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
     const { offerId, clientId } = data || {};
     console.log('[MatchGateway] accept_offer received from', client.id, 'clientId:', clientId, 'offerId:', offerId);
-    const offer = this.mm.acceptOffer(offerId, clientId); // Pass clientId instead of socket ID
+    const offer = this.mm.acceptOffer(offerId, clientId);
     if (!offer) {
       console.warn('[MatchGateway] offer not found for', offerId);
       return { status: 'no_offer' };
     }
     console.log('[MatchGateway] accept recorded for clientId', clientId, 'in offer', offerId);
-    console.log('[MatchGateway] offer.a.clientId:', offer.a.clientId, 'offer.b.clientId:', offer.b.clientId);
-    console.log('[MatchGateway] acceptances set:', Array.from(offer.acceptances));
-    // if both accepted (check by clientId, not socketId)
-    const bothAccepted = offer.a.clientId && offer.b.clientId && 
-                         offer.acceptances.has(offer.a.clientId) && 
-                         offer.acceptances.has(offer.b.clientId);
-    console.log('[MatchGateway] both accepted?', bothAccepted, offer.acceptances.size, 'acceptances');
-    if (bothAccepted) {
-      // finalize game
+    
+    const mode = offer.mode || '1v1';
+    const requiredAcceptances = mode === '2v2' ? 4 : 2;
+    
+    if (mode === '2v2') {
+      console.log(`[MatchGateway] 2v2 mode: ${offer.acceptances.size}/${requiredAcceptances} players accepted`);
+    }
+    
+    const allAccepted = offer.acceptances.size === requiredAcceptances;
+    
+    if (allAccepted) {
+      // Send match_preparing to all participants
       if (offer.timeout) clearTimeout(offer.timeout);
-      // Notify both clients immediately so UI can switch from "waiting" to "preparing" while competition is generated.
-      this.server.to(offer.a.socketId).emit('match_preparing', { offerId });
-      this.server.to(offer.b.socketId).emit('match_preparing', { offerId });
+      
+      const allPlayers = [offer.a, offer.b];
+      if (offer.c) allPlayers.push(offer.c);
+      if (offer.d) allPlayers.push(offer.d);
+      
+      for (const player of allPlayers) {
+        try {
+          this.server.to(player.socketId).emit('match_preparing', { offerId });
+        } catch (e) {}
+      }
+      
       try {
         console.log('[MatchGateway] finalizing game for offer', offerId);
         const game = await this.mm.finalizeGame(offer);
         console.log('[MatchGateway] game saved:', game._id || game.id);
 
-        // Create an actual Competition automatically (same logic as Competition flow).
         let competitionId: string | null = null;
         try {
-          const hostId = String(offer.a.user?.id ?? offer.a.user?._id ?? '');
-          const opponentId = String(offer.b.user?.id ?? offer.b.user?._id ?? '');
-          const matchId = String((game as any)._id ?? (game as any).id ?? '');
-          if (hostId && opponentId && matchId) {
-            const competition = await this.competitionService.createQueuedCompetition({
-              hostId,
-              opponentId,
-              language: offer.settings?.language ?? 'ALL',
-              difficulty: offer.settings?.difficulty ?? 'ALL',
-              matchId,
-            });
-            competitionId = String((competition as any)._id);
-            console.log('[MatchGateway] queued competition created:', competitionId);
+          if (mode === '2v2') {
+            // For 2v2, create competition with all 4 players
+            const playerIds = [offer.a, offer.b, offer.c, offer.d]
+              .filter(Boolean)
+              .map(p => String(p?.user?.id ?? p?.user?._id ?? ''));
+            const hostId = playerIds[0];
+            const matchId = String((game as any)._id ?? (game as any).id ?? '');
+            
+            if (playerIds.length === 4 && hostId && matchId) {
+              const competition = await this.competitionService.createQueued2v2Competition({
+                playerIds,
+                hostId,
+                language: offer.settings?.language ?? 'ALL',
+                difficulty: offer.settings?.difficulty ?? 'ALL',
+                matchId,
+                teams: game.teams,
+              });
+              competitionId = String((competition as any)._id);
+              console.log('[MatchGateway] queued 2v2 competition created:', competitionId);
+            }
           } else {
-            console.warn('[MatchGateway] missing user ids; skipping competition creation', { hostId, opponentId, matchId });
+            // 1v1 mode
+            const hostId = String(offer.a.user?.id ?? offer.a.user?._id ?? '');
+            const opponentId = String(offer.b.user?.id ?? offer.b.user?._id ?? '');
+            const matchId = String((game as any)._id ?? (game as any).id ?? '');
+            
+            if (hostId && opponentId && matchId) {
+              const competition = await this.competitionService.createQueuedCompetition({
+                hostId,
+                opponentId,
+                language: offer.settings?.language ?? 'ALL',
+                difficulty: offer.settings?.difficulty ?? 'ALL',
+                matchId,
+              });
+              competitionId = String((competition as any)._id);
+              console.log('[MatchGateway] queued competition created:', competitionId);
+            }
           }
         } catch (err) {
-          console.error('[MatchGateway] createQueuedCompetition error', err);
+          console.error('[MatchGateway] competition creation error', err);
         }
 
-        // notify both
-        this.server.to(offer.a.socketId).emit('game_created', { game, competitionId });
-        this.server.to(offer.b.socketId).emit('game_created', { game, competitionId });
-        console.log('[MatchGateway] game_created event sent to both sockets');
+        // Notify all participants
+        for (const player of allPlayers) {
+          try {
+            this.server.to(player.socketId).emit('game_created', { game, competitionId });
+          } catch (e) {}
+        }
+        console.log('[MatchGateway] game_created event sent');
       } catch (err) {
         console.error('[MatchGateway] finalizeGame error', err, err.stack);
       }
@@ -375,25 +580,115 @@ export class MatchmakingGateway {
     const { offerId } = data || {};
     const offer = this.mm.getOffer(offerId);
     if (!offer) return { status: 'no_offer' };
-    // cancel and notify both
+    
     if (offer.timeout) clearTimeout(offer.timeout);
-    // notify the other player that opponent declined
-    const otherSocket = offer.a.socketId === client.id ? offer.b.socketId : offer.a.socketId;
-    try {
-      this.server.to(otherSocket).emit('opponent_declined', { offerId, by: client.id });
-    } catch (e) {
-      console.warn('[MatchGateway] failed to notify opponent_declined', e);
+    
+    const mode = offer.mode || '1v1';
+    const allPlayers = [offer.a, offer.b];
+    if (mode === '2v2') {
+      if (offer.c) allPlayers.push(offer.c);
+      if (offer.d) allPlayers.push(offer.d);
     }
-    // emit generic offer_cancelled to both as well
-    this.server.to(offer.a.socketId).emit('offer_cancelled', { offerId, reason: 'declined' });
-    this.server.to(offer.b.socketId).emit('offer_cancelled', { offerId, reason: 'declined' });
+    
+    // Notify all players that offer was declined
+    for (const player of allPlayers) {
+      if (player.socketId !== client.id) {
+        try {
+          this.server.to(player.socketId).emit('opponent_declined', { offerId, by: client.id });
+        } catch (e) {
+          console.warn('[MatchGateway] failed to notify opponent_declined', e);
+        }
+      }
+      try {
+        this.server.to(player.socketId).emit('offer_cancelled', { offerId, reason: 'declined' });
+      } catch (e) {}
+    }
 
-    // On explicit decline, only requeue the non-declining player.
-    const declinerIsA = offer.a.socketId === client.id;
-    const survivor = declinerIsA ? offer.b : offer.a;
-    this.requeueSingleParticipant(offer, survivor);
+    // For 2v2, requeue all 4 players; for 1v1, requeue only the non-declining player
+    if (mode === '2v2') {
+      this.requeueOfferParticipants(offer);
+    } else {
+      const survivor = offer.a.socketId === client.id ? offer.b : offer.a;
+      this.requeueSingleParticipant(offer, survivor);
+    }
 
     this.mm.cancelOffer(offerId);
     return { status: 'declined' };
+  }
+
+  @SubscribeMessage('queue_speak')
+  onQueueSpeak(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
+    const handshakeClientId = String(client.handshake?.query?.clientId || '').trim();
+    const { clientId, text, language, difficulty, mode = '1v1', senderName } = data || {};
+    const bodyClientId = String(clientId || '').trim();
+    if (!handshakeClientId || handshakeClientId !== bodyClientId) {
+      return { status: 'forbidden' };
+    }
+
+    const raw = String(text || '').trim();
+    if (!raw || raw.length > 500) return { status: 'bad_text' };
+
+    const isAll = /^\/all(\s|$)/i.test(raw);
+    const body = isAll ? raw.replace(/^\/all\s*/i, '').trim() : raw;
+    if (!body) return { status: 'empty' };
+
+    const name = String(senderName || client.handshake?.query?.name || 'Player').slice(0, 80);
+    const offers = this.mm.getOffersByClientId(bodyClientId);
+    const offer = offers[0];
+
+    const payload = {
+      clientId: bodyClientId,
+      senderName: name,
+      channel: isAll ? 'all' : 'team',
+      text: body,
+      ts: Date.now(),
+    };
+
+    if (offer) {
+      const offerMode = offer.mode || '1v1';
+      if (offerMode === '1v1') {
+        const other = offer.a?.clientId === bodyClientId ? offer.b : offer.a;
+        const targets = [client.id, other?.socketId].filter(Boolean) as string[];
+        const uniq = [...new Set(targets)];
+        for (const sid of uniq) {
+          try {
+            this.server.to(sid).emit('queue_chat_message', payload);
+          } catch (e) {}
+        }
+      } else {
+        const onTeam1 =
+          offer.a?.clientId === bodyClientId || offer.b?.clientId === bodyClientId;
+        const everyone = [offer.a, offer.b, offer.c, offer.d].filter(Boolean);
+        const recipients = isAll
+          ? everyone
+          : onTeam1
+            ? [offer.a, offer.b]
+            : [offer.c, offer.d];
+        const seen = new Set<string>();
+        for (const p of recipients) {
+          if (!p?.socketId || seen.has(p.socketId)) continue;
+          seen.add(p.socketId);
+          try {
+            this.server.to(p.socketId).emit('queue_chat_message', payload);
+          } catch (e) {}
+        }
+      }
+      return { status: 'ok' };
+    }
+
+    const settingsKey = `lang:${language || 'ALL'}::diff:${difficulty || 'ALL'}::mode:${mode || '1v1'}`;
+    const room = this.queueRoomName(settingsKey);
+    if (!client.rooms.has(room)) {
+      return { status: 'not_in_queue' };
+    }
+
+    const lobbyPayload = {
+      ...payload,
+      channel: isAll ? 'all' : 'team',
+    };
+    try {
+      this.server.to(room).emit('queue_chat_message', lobbyPayload);
+    } catch (e) {}
+    return { status: 'ok' };
   }
 }

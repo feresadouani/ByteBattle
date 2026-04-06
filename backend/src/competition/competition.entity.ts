@@ -30,8 +30,10 @@ export interface TestCase {
 
 export interface PlayerScore {
     userId: string;
-    score: number; // Final score (automated or weighted average)
+    score: number; // Final score (automated or weighted average); in BATTLE = test accuracy %
     submittedAt?: Date;
+    /** BATTLE: AI evaluation — true if solution passes all test cases logic */
+    isCorrect?: boolean;
     solution?: string;
     feedback?: string;
     aiScore?: number;
@@ -58,6 +60,9 @@ export class Competition {
 
     @Column()
     participants: string[]; // Array of user IDs
+
+    @Column({ type: 'json', nullable: true })
+    teams?: Record<string, string[]>; // Map of teamName -> array of userIds
 
     @Column({ default: 2 })
     maxParticipants: number; // 0 = no limit

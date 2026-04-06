@@ -66,6 +66,17 @@
   gap: 10px;
 }
 
+.review-form-stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.review-form-stack .review-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .review-input {
   flex: 1;
   min-width: 0;

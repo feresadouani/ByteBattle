@@ -34,7 +34,12 @@ import { AssistantModule } from './assistant/assistant.module';
 import { AssistantConversation } from './assistant/assistant-conversation.entity';
 import { ProjectReviewModule } from './project-review/project-review.module';
 import { ProjectReview } from './project-review/project-review.entity';
+import { HackathonModule } from './hackathon/hackathon.module';
+import { Hackathon } from './hackathon/hackathon.entity';
 import { AdminModule } from './admin/admin.module';
+import { SoloStageModule } from './solo-stage/solo-stage.module';
+import { SoloStage } from './solo-stage/solo-stage.entity';
+import { SoloStageProgress } from './solo-stage/solo-stage-progress.entity';
 
 @Module({
   imports: [
@@ -69,6 +74,9 @@ import { AdminModule } from './admin/admin.module';
         QuizResult,
         AssistantConversation,
         ProjectReview,
+        SoloStage,
+        SoloStageProgress,
+        Hackathon,
       ],
       synchronize: true,
       logging: true,
@@ -86,7 +94,9 @@ import { AdminModule } from './admin/admin.module';
     QuizModule,
     AssistantModule,
     ProjectReviewModule,
+    HackathonModule,
     AdminModule,
+    SoloStageModule,
   ],
   controllers: [AppController],
   providers: [

@@ -74,4 +74,18 @@ export class ProjectReview {
 
   @Column()
   updatedAt: string;
+
+  /** Set when submission is for a hackathon (GitHub depot pendant la fenêtre finale). */
+  @Column({ nullable: true })
+  hackathonId?: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  participantCount?: number | null;
+
+  /** INDIVIDUAL | GROUP */
+  @Column({ nullable: true })
+  submissionType?: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  groupMemberCount?: number | null;
 }

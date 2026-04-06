@@ -98,6 +98,10 @@
 
 .main_menu .dropdown .dropdown-menu .dropdown-divider {
   border-top-color: #4a4a5e;
+  /* Bootstrap default .5rem top/bottom — tighter so la barre colle au texte */
+  margin: 2px 0;
+  height: 0;
+  opacity: 1;
 }
 
 .main_menu .dropdown .dropdown-menu .icon {

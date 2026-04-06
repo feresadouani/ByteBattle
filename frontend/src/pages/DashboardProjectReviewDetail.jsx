@@ -256,6 +256,32 @@ export default function DashboardProjectReviewDetail() {
                       <div className="fw-semibold mb-1">Updated</div>
                       <div>{fmt(review.updatedAt)}</div>
                     </div>
+                    {(review.hackathonTitle ||
+                      review.participantCount != null ||
+                      review.submissionType) ? (
+                      <div className="col-12">
+                        <div className="alert alert-info mb-0 py-2">
+                          {review.hackathonTitle && (
+                            <>
+                              <strong>Hackathon :</strong> {review.hackathonTitle}
+                            </>
+                          )}
+                          {!review.hackathonTitle &&
+                            (review.participantCount != null || review.submissionType) && (
+                              <strong>Soumission hackathon</strong>
+                            )}
+                          {review.participantCount != null && (
+                            <> · Participants : {review.participantCount}</>
+                          )}
+                          {review.submissionType && (
+                            <> · {review.submissionType === 'GROUP' ? 'Groupe' : 'Individuel'}</>
+                          )}
+                          {review.submissionType === 'GROUP' && review.groupMemberCount != null && (
+                            <> · Taille groupe : {review.groupMemberCount}</>
+                          )}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 )}
               </div>
