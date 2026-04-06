@@ -663,9 +663,9 @@ export class AuthService {
             const testCode = 'TEST123';
             const testName = 'Test User';
 
-            console.log(`[TEST] Starting email test...`);
-            console.log(`[TEST] EMAIL_USER: ${process.env.EMAIL_USER}`);
-            console.log(`[TEST] EMAIL_PASSWORD: ${process.env.EMAIL_PASSWORD ? '***HIDDEN***' : 'NOT SET'}`);
+            console.log(`[TEST] Starting email test (Resend API)...`);
+            console.log(`[TEST] RESEND_API_KEY: ${process.env.RESEND_API_KEY ? '***HIDDEN***' : 'NOT SET'}`);
+            console.log(`[TEST] EMAIL_FROM: ${process.env.EMAIL_FROM || '(default onboarding@resend.dev)'}`);
 
             await this.emailService.sendVerificationCode(testEmail, testCode, testName);
 
@@ -673,7 +673,7 @@ export class AuthService {
             return res.status(200).send({
                 message: 'Test email sent successfully. Check your email or spam folder.',
                 details: {
-                    emailUser: process.env.EMAIL_USER,
+                    emailFrom: process.env.EMAIL_FROM || 'League of Code <onboarding@resend.dev>',
                     testEmail: testEmail,
                     timestamp: new Date(),
                 },
@@ -684,8 +684,8 @@ export class AuthService {
                 message: 'Email test failed.',
                 error: error.message || error,
                 emailConfig: {
-                    emailUser: process.env.EMAIL_USER || 'NOT SET',
-                    emailPassword: process.env.EMAIL_PASSWORD ? '***HIDDEN***' : 'NOT SET',
+                    resendApiKey: process.env.RESEND_API_KEY ? '***HIDDEN***' : 'NOT SET',
+                    emailFrom: process.env.EMAIL_FROM || 'NOT SET (using default)',
                 },
             });
         }
