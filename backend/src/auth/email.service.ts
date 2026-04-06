@@ -4,30 +4,35 @@ import * as nodemailer from 'nodemailer';
 @Injectable()
 export class EmailService {
     private transporter: nodemailer.Transporter;
+    private readonly mailFrom: string;
     private logger = new Logger('EmailService');
 
     constructor() {
-        // Configure email service
-        const emailUser = process.env.EMAIL_USER || 'loc.organization@gmail.com';
-        const emailPassword = process.env.EMAIL_PASSWORD || '';
+        const apiKey = process.env.RESEND_API_KEY?.trim() || '';
+        // Adresse d’expéditeur vérifiée dans Resend (domaine ou onboarding@resend.dev en test).
+        this.mailFrom =
+            process.env.EMAIL_FROM?.trim() || 'League of Code <onboarding@resend.dev>';
 
-        this.logger.log(`Initializing Email Service with user: ${emailUser}`);
+        this.logger.log(`Initializing Email Service (Resend SMTP), from: ${this.mailFrom}`);
 
-        // Host explicite + family: 4 — sur Render (et beaucoup de clouds) l’IPv6 sortante est
-        // indisponible ; sans ça Node peut résoudre smtp.gmail.com en AAAA → ENETUNREACH.
+        if (!apiKey) {
+            this.logger.warn('RESEND_API_KEY is not set; outgoing mail will fail until it is configured.');
+        }
+
+        // https://resend.com/docs/send-with-smtp — user SMTP = "resend", password = clé API.
+        // family: 4 évite ENETUNREACH IPv6 sur certains hébergeurs (ex. Render).
         this.transporter = nodemailer.createTransport({
-            host: 'smtp.gmail.com',
+            host: 'smtp.resend.com',
             port: 465,
             secure: true,
             family: 4,
             auth: {
-                user: emailUser,
-                pass: emailPassword,
+                user: 'resend',
+                pass: apiKey,
             },
         });
 
-        // Verify connection
-        this.transporter.verify((error, success) => {
+        this.transporter.verify((error) => {
             if (error) {
                 this.logger.error('SMTP connection error:', error.message);
             } else {
@@ -38,7 +43,7 @@ export class EmailService {
 
     async sendVerificationCode(email: string, code: string, userName: string): Promise<void> {
         const mailOptions = {
-            from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
+            from: this.mailFrom,
             to: email,
             subject: '🔐 Verification Code for Password Change - League of Code',
             html: this.getPasswordChangeEmailTemplate(code, userName),
@@ -56,7 +61,7 @@ export class EmailService {
 
     async sendRegistrationOtp(email: string, code: string, userName: string): Promise<void> {
         const mailOptions = {
-            from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
+            from: this.mailFrom,
             to: email,
             subject: '✅ Confirm Your League of Code Account',
             html: this.getRegistrationEmailTemplate(code, userName),
@@ -74,7 +79,7 @@ export class EmailService {
 
     async sendTwoFactorEnableCode(email: string, code: string, userName: string): Promise<void> {
       const mailOptions = {
-        from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
+        from: this.mailFrom,
         to: email,
         subject: '🔒 Confirm 2FA Activation - League of Code',
         html: this.getTwoFactorEmailTemplate(code, userName, 'enable'),
@@ -92,7 +97,7 @@ export class EmailService {
 
     async sendTwoFactorLoginCode(email: string, code: string, userName: string): Promise<void> {
       const mailOptions = {
-        from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
+        from: this.mailFrom,
         to: email,
         subject: '🔐 Your 2FA Login Code - League of Code',
         html: this.getTwoFactorEmailTemplate(code, userName, 'login'),
@@ -110,7 +115,7 @@ export class EmailService {
 
     async sendTwoFactorDisableCode(email: string, code: string, userName: string): Promise<void> {
       const mailOptions = {
-        from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
+        from: this.mailFrom,
         to: email,
         subject: '🧯 Confirm 2FA Disable - League of Code',
         html: this.getTwoFactorEmailTemplate(code, userName, 'disable'),
