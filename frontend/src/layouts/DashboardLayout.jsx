@@ -1,7 +1,14 @@
 import { useEffect, useState, useRef } from "react";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import DashboardFooter from "../components/DashboardFooter";
+import {
+  applyDashboardQuickSearch,
+  clearDashboardQuickSearch,
+  scrollToFirstDashboardSearchHit,
+} from "../utils/dashboardQuickSearch";
 import "./Dashboard.css";
+import "./DashboardSidebarResponsive.css";
 
 const BACKOFFICE = "/backoffice";
 
@@ -9,10 +16,40 @@ export default function DashboardLayout() {
   const [scriptsLoaded, setScriptsLoaded] = useState(false);
   const [assetsReady, setAssetsReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const isMobileViewport = () =>
+    typeof window !== "undefined" && window.innerWidth < 992;
+
   const [isFullscreen, setIsFullscreen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading, logout } = useAuth();
+  const lastIsMobileRef = useRef(null);
+  const [quickSearch, setQuickSearch] = useState("");
+  const quickSearchDebounceRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (quickSearchDebounceRef.current) {
+        clearTimeout(quickSearchDebounceRef.current);
+      }
+      clearDashboardQuickSearch();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (quickSearchDebounceRef.current) {
+      clearTimeout(quickSearchDebounceRef.current);
+    }
+    quickSearchDebounceRef.current = setTimeout(() => {
+      applyDashboardQuickSearch(quickSearch);
+      quickSearchDebounceRef.current = null;
+    }, 220);
+    return () => {
+      if (quickSearchDebounceRef.current) {
+        clearTimeout(quickSearchDebounceRef.current);
+      }
+    };
+  }, [quickSearch, location.pathname]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -78,7 +115,49 @@ export default function DashboardLayout() {
     if (typeof window === "undefined") return;
     const isSmall = window.innerWidth < 992;
     setSidebarOpen(!isSmall);
+    lastIsMobileRef.current = isSmall;
   }, []);
+
+  // Keep sidebar behavior stable: update only when crossing breakpoint
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => {
+      const isMobile = window.innerWidth < 992;
+      const wasMobile = lastIsMobileRef.current;
+      if (wasMobile === null) {
+        lastIsMobileRef.current = isMobile;
+        return;
+      }
+
+      if (wasMobile && !isMobile) {
+        // Mobile -> desktop: show sidebar by default
+        setSidebarOpen(true);
+      } else if (!wasMobile && isMobile) {
+        // Desktop -> mobile: close sidebar by default
+        setSidebarOpen(false);
+      }
+
+      lastIsMobileRef.current = isMobile;
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // On mobile, close sidebar after route change to avoid stuck overlay
+  useEffect(() => {
+    if (!isMobileViewport()) return;
+    setSidebarOpen(false);
+  }, [location.pathname]);
+
+  // ESC closes sidebar on mobile
+  useEffect(() => {
+    if (!sidebarOpen || !isMobileViewport()) return;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen]);
 
   // Load config + backoffice CSS in parallel
   useEffect(() => {
@@ -172,7 +251,7 @@ export default function DashboardLayout() {
       {/* Topbar */}
       <header className="app-topbar" role="banner">
         <div className="container-fluid topbar-menu d-flex justify-content-between align-items-center flex-wrap">
-          <div className="d-flex align-items-center gap-2">
+          <div className="d-flex align-items-center gap-2 dashboard-topbar-start">
             <div className="logo-topbar">
               <Link to="/" className="logo-light">
                 <span className="logo-lg">
@@ -217,9 +296,13 @@ export default function DashboardLayout() {
             </div>
 
             <button
-              className="sidenav-toggle-button btn btn-primary btn-icon"
+              className="dashboard-sidenav-toggle btn btn-primary btn-icon"
               type="button"
-              onClick={() => setSidebarOpen((open) => !open)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setSidebarOpen((open) => !open);
+              }}
               aria-label="Toggle sidebar"
               aria-expanded={sidebarOpen}
               aria-controls="dashboard-sidenav"
@@ -227,27 +310,31 @@ export default function DashboardLayout() {
               <i className="ti ti-menu-4" />
             </button>
 
-            <button
-              className="topnav-toggle-button px-2 d-none d-lg-flex"
-              type="button"
-              data-bs-toggle="collapse"
-              data-bs-target="#topnav-menu"
-              aria-label="Toggle top navigation menu"
-            >
-              <i className="ti ti-menu-4" aria-hidden="true" />
-            </button>
-
             <div
               id="search-box-rounded"
-              className="app-search d-none d-xl-flex"
+              className="app-search d-none d-lg-flex"
+              role="search"
             >
               <input
                 type="search"
                 className="form-control rounded-pill topbar-search"
                 name="search"
-                placeholder="Quick Search..."
+                placeholder="Quick Search…"
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    scrollToFirstDashboardSearchHit();
+                  }
+                  if (e.key === "Escape") {
+                    setQuickSearch("");
+                  }
+                }}
+                aria-label="Search the menu and page content"
+                autoComplete="off"
               />
-              <i className="ti ti-search app-search-icon text-muted" />
+              <i className="ti ti-search app-search-icon text-muted" aria-hidden />
             </div>
           </div>
 
@@ -286,88 +373,6 @@ export default function DashboardLayout() {
                     <i className="ti ti-moon align-middle me-1 fs-16" />
                     <span className="align-middle">Dark</span>
                   </label>
-                </div>
-              </div>
-            </div>
-
-            <div
-              id="apps-dropdown-grid"
-              className="topbar-item d-none d-xl-flex"
-            >
-              <div className="dropdown">
-                <button
-                  className="topbar-link dropdown-toggle drop-arrow-none"
-                  data-bs-toggle="dropdown"
-                  type="button"
-                  data-bs-auto-close="outside"
-                  aria-haspopup="false"
-                  aria-expanded="false"
-                >
-                  <i className="ti ti-apps topbar-link-icon" />
-                </button>
-                <div className="dropdown-menu dropdown-menu-lg p-2 dropdown-menu-end">
-                  <div className="row align-items-center g-1">
-                    <div className="col-4">
-                      <a
-                        href="#!"
-                        className="dropdown-item border border-dashed rounded text-center py-2"
-                      >
-                        <span className="avatar-sm d-block mx-auto mb-1">
-                          <span className="avatar-title text-bg-light rounded-circle">
-                            <i className="ti ti-shopping-cart fs-18" />
-                          </span>
-                        </span>
-                        <span className="align-middle fw-medium d-block">
-                          Ecommerce
-                        </span>
-                      </a>
-                    </div>
-                    <div className="col-4">
-                      <a
-                        href="#!"
-                        className="dropdown-item border border-dashed rounded text-center py-2"
-                      >
-                        <span className="avatar-sm d-block mx-auto mb-1">
-                          <span className="avatar-title text-bg-light rounded-circle">
-                            <i className="ti ti-message fs-18" />
-                          </span>
-                        </span>
-                        <span className="align-middle fw-medium d-block">
-                          Chat
-                        </span>
-                      </a>
-                    </div>
-                    <div className="col-4">
-                      <Link
-                        to="/dashboard"
-                        className="dropdown-item border border-dashed rounded text-center py-2"
-                      >
-                        <span className="avatar-sm d-block mx-auto mb-1">
-                          <span className="avatar-title text-bg-light rounded-circle">
-                            <i className="ti ti-dashboard fs-18" />
-                          </span>
-                        </span>
-                        <span className="align-middle fw-medium d-block">
-                          Dashboard
-                        </span>
-                      </Link>
-                    </div>
-                    <div className="col-4">
-                      <a
-                        href="#!"
-                        className="dropdown-item border border-dashed rounded text-center py-2"
-                      >
-                        <span className="avatar-sm d-block mx-auto mb-1">
-                          <span className="avatar-title text-bg-light rounded-circle">
-                            <i className="ti ti-calendar fs-18" />
-                          </span>
-                        </span>
-                        <span className="align-middle fw-medium d-block">
-                          Calendar
-                        </span>
-                      </a>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -506,6 +511,15 @@ export default function DashboardLayout() {
           </div>
         </div>
       </header>
+
+      {sidebarOpen && (
+        <button
+          type="button"
+          className="dashboard-sidebar-backdrop d-lg-none"
+          aria-label="Close sidebar overlay"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
       {/* Sidebar */}
       <nav
@@ -703,7 +717,7 @@ export default function DashboardLayout() {
                   <span className="menu-icon">
                     <i className="ti ti-list-numbers" />
                   </span>
-                  <span className="menu-text">Niveaux parcours</span>
+                  <span className="menu-text">Path levels</span>
                 </Link>
               </li>
               <li className="side-nav-title mt-2">Site</li>
@@ -712,7 +726,7 @@ export default function DashboardLayout() {
                   <span className="menu-icon">
                     <i className="ti ti-home" />
                   </span>
-                  <span className="menu-text">Back to Home</span>
+                  <span className="menu-text">Back to site</span>
                 </Link>
               </li>
             </ul>
@@ -728,6 +742,8 @@ export default function DashboardLayout() {
       >
         <Outlet />
       </main>
+
+      <DashboardFooter />
 
       {/* Theme Settings Offcanvas */}
       <div

@@ -200,7 +200,7 @@ export class AuthService {
     async register(registerDto: RegisterDto, res: Response) {
         const existing = await this.userService.findByEmail(registerDto.email);
         if (existing) {
-            throw new ConflictException('Un compte existe déjà avec cet email.');
+            throw new ConflictException('An account with this email already exists.');
         }
         const hashedPassword = await bcrypt.hash(registerDto.password, 10);
         const user = await this.userService.create({
@@ -212,7 +212,7 @@ export class AuthService {
             role: UserRole.USER,
         });
         await this.issueJwtCookie(user, res);
-        res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
+        res.status(201).send({ message: 'Registration successful!', userId: String(user._id) });
     }
 
     /**
@@ -224,7 +224,7 @@ export class AuthService {
 
             const existing = await this.userService.findByEmail(dto.email);
             if (existing) {
-                return res.status(409).send({ message: 'Un compte existe déjà avec cet email.' });
+                return res.status(409).send({ message: 'An account with this email already exists.' });
             }
 
             // We use a temporary userId placeholder based on email to store the OTP
@@ -240,11 +240,11 @@ export class AuthService {
             );
 
             this.logger.log(`[REGISTER OTP] OTP sent to ${dto.email}`);
-            return res.status(200).send({ message: 'Code de vérification envoyé à votre adresse email.' });
+            return res.status(200).send({ message: 'Verification code sent to your email address.' });
         } catch (error) {
             this.logger.error(`[REGISTER OTP] Error: ${error.message}`, error.stack);
             return res.status(500).send({
-                message: 'Erreur lors de l\'envoi du code. Veuillez réessayer.',
+                message: 'Error sending the code. Please try again.',
                 error: error.message,
             });
         }
@@ -260,14 +260,14 @@ export class AuthService {
             // Check again if account was created in the meantime
             const existing = await this.userService.findByEmail(dto.email);
             if (existing) {
-                return res.status(409).send({ message: 'Un compte existe déjà avec cet email.' });
+                return res.status(409).send({ message: 'An account with this email already exists.' });
             }
 
             const tempId = Buffer.from(dto.email).toString('base64');
 
             const isValid = await this.passwordResetService.verifyCode(tempId, dto.email, dto.otp);
             if (!isValid) {
-                return res.status(400).send({ message: 'Code de vérification invalide ou expiré.' });
+                return res.status(400).send({ message: 'Invalid or expired verification code.' });
             }
 
             // OTP valid — create the account
@@ -284,17 +284,17 @@ export class AuthService {
             await this.issueJwtCookie(user, res);
 
             this.logger.log(`[REGISTER VERIFY] Account created for ${dto.email}`);
-            return res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
+            return res.status(201).send({ message: 'Registration successful!', userId: String(user._id) });
         } catch (error) {
             this.logger.error(`[REGISTER VERIFY] Error: ${error.message}`, error.stack);
             if (error.name === 'NotFoundException' || error.status === 404) {
-                return res.status(400).send({ message: 'Code de vérification invalide ou expiré. Veuillez demander un nouveau code.' });
+                return res.status(400).send({ message: 'Invalid or expired verification code. Please request a new code.' });
             }
             if (error.name === 'BadRequestException' || error.status === 400) {
                 return res.status(400).send({ message: error.message });
             }
             return res.status(500).send({
-                message: 'Erreur lors de la création du compte. Veuillez réessayer.',
+                message: 'Error creating the account. Please try again.',
                 error: error.message,
             });
         }
@@ -472,7 +472,7 @@ export class AuthService {
 
     async logout(res: Response) {
         res.clearCookie('access_token', this.accessTokenCookieOptions());
-        res.status(200).send({ message: 'Déconnexion réussie' });
+        res.status(200).send({ message: 'Logged out successfully' });
     }
 
     /**

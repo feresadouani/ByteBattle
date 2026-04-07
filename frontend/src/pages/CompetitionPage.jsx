@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -123,19 +123,20 @@ export default function CompetitionPage() {
       <Header />
       <main id="main-content">
         <section
-          className="breadcrumb_part"
+          className="breadcrumb_part loc-page-hero"
           aria-labelledby="competition-heading"
         >
           <div className="container">
             <div className="row justify-content-center">
-              <div className="col-lg-6">
+              <div className="col-lg-8">
                 <div className="breadcrumb_iner">
                   <h1 id="competition-heading" className="h2">
                     1v1 Coding Battles
                   </h1>
                   <nav className="breadcrumb_iner_item" aria-label="Breadcrumb">
                     <p>
-                      Home <span aria-hidden="true">//</span> Competitions
+                      <Link to="/">Home</Link> <span aria-hidden="true">//</span>{" "}
+                      Competitions
                     </p>
                   </nav>
                 </div>

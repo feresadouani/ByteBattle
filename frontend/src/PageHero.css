@@ -1,0 +1,170 @@
+/**
+ * Hero sombre partagé (fil d’Ariane + titre) — Hackathons, Solo, Compétitions, Queue, Support, etc.
+ */
+.loc-page-hero {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  padding: 2.65rem 0 2.35rem;
+  background: linear-gradient(168deg, #07070e 0%, #101018 42%, #0b0a12 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.loc-page-hero::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(ellipse 50% 40% at 15% 25%, rgba(160, 55, 45, 0.12), transparent 55%),
+    radial-gradient(ellipse 45% 50% at 92% 15%, rgba(88, 48, 120, 0.14), transparent 50%),
+    radial-gradient(ellipse 35% 45% at 75% 85%, rgba(0, 207, 213, 0.08), transparent 50%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.03) 0%, transparent 0.5%);
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    14px 14px;
+  animation: loc-hero-atmosphere 22s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.loc-page-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(0, 207, 213, 0.5) 22%,
+    rgba(198, 1, 154, 0.4) 78%,
+    transparent
+  );
+  z-index: 2;
+  opacity: 0.95;
+}
+
+.loc-page-hero .container {
+  position: relative;
+  z-index: 1;
+}
+
+.loc-page-hero .breadcrumb_iner {
+  height: auto !important;
+  min-height: 0 !important;
+  display: block !important;
+  width: 100%;
+}
+
+.loc-page-hero .breadcrumb_iner .breadcrumb_iner_item {
+  display: block !important;
+  vertical-align: unset !important;
+}
+
+.loc-page-hero .breadcrumb_iner h1,
+.loc-page-hero .breadcrumb_iner h2 {
+  font-size: clamp(1.55rem, 3.8vw, 2.65rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+  color: #f7f8fc;
+  margin-bottom: 0.75rem;
+  text-transform: none;
+  max-width: 52rem;
+  text-shadow:
+    0 2px 20px rgba(0, 0, 0, 0.5),
+    0 0 40px rgba(0, 207, 213, 0.08);
+  animation: loc-hero-title-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.loc-page-hero .breadcrumb_iner_item {
+  animation: loc-hero-crumb-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.loc-page-hero .breadcrumb_iner_item p {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin: 0;
+  color: rgba(218, 220, 235, 0.88);
+  max-width: 52rem;
+}
+
+.loc-page-hero .breadcrumb_iner_item a {
+  color: #6ec9ff;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    text-shadow 0.2s ease;
+}
+
+.loc-page-hero .breadcrumb_iner_item a:hover {
+  color: #b4e4ff;
+  border-bottom-color: rgba(110, 201, 255, 0.45);
+  text-shadow: 0 0 20px rgba(110, 201, 255, 0.35);
+}
+
+.loc-page-hero .breadcrumb_iner_item p > span {
+  color: rgba(255, 255, 255, 0.32);
+  margin: 0 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+@keyframes loc-hero-atmosphere {
+  0% {
+    transform: scale(1) translate(0, 0);
+    opacity: 0.92;
+  }
+  100% {
+    transform: scale(1.06) translate(-1.5%, 1%);
+    opacity: 1;
+  }
+}
+
+@keyframes loc-hero-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes loc-hero-crumb-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loc-page-hero::before {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .loc-page-hero .breadcrumb_iner h1,
+  .loc-page-hero .breadcrumb_iner h2,
+  .loc-page-hero .breadcrumb_iner_item {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}

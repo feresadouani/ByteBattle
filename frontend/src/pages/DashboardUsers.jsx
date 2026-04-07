@@ -343,11 +343,11 @@ export default function DashboardUsers() {
                     }}
                     aria-label="Rows per page"
                   >
-                    <option value={5}>5 lignes</option>
-                    <option value={10}>10 lignes</option>
-                    <option value={15}>15 lignes</option>
-                    <option value={20}>20 lignes</option>
-                    <option value={50}>50 lignes</option>
+                    <option value={5}>5 rows</option>
+                    <option value={10}>10 rows</option>
+                    <option value={15}>15 rows</option>
+                    <option value={20}>20 rows</option>
+                    <option value={50}>50 rows</option>
                   </select>
                 </div>
               </div>
@@ -713,7 +713,7 @@ export default function DashboardUsers() {
                         role="status"
                         aria-hidden="true"
                       />
-                      Enregistrement...
+                      Saving...
                     </>
                   ) : (
                     "Save"
@@ -725,21 +725,6 @@ export default function DashboardUsers() {
         </div>
       )}
 
-      <footer className="footer">
-        <div className="container-fluid">
-          <div className="row">
-            <div className="col-md-6 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard ·{" "}
-              <span className="fw-semibold">Users</span>
-            </div>
-            <div className="col-md-6">
-              <div className="text-md-end d-none d-md-block">
-                <Link to="/">Back to site</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

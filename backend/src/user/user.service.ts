@@ -25,78 +25,78 @@ export class UserService {
     try {
       const users = await this.userRepository.find();
       if (users.length === 0) {
-        throw new NotFoundException("Aucun utilisateur trouvé")
+        throw new NotFoundException('No users found');
       }
       return users
     }
     catch (error) {
       console.error(error);
-      throw new InternalServerErrorException("Erreur");
+      throw new InternalServerErrorException('Error');
     }
   }
   async updatePassword(id: string, newPassword: string) {
     try {
       const user = await this.findById(id);
       if (!user) {
-        throw new NotFoundException("Utilisateur non trouvé");
+        throw new NotFoundException('User not found');
       }
       const hashedPassword = await bcrypt.hash(newPassword, 10);
       user.password = hashedPassword;
       await this.userRepository.save(user);
-      return { message: "Mot de passe mis à jour avec succès" };
+      return { message: 'Password updated successfully' };
     } catch (error) {
-      throw new InternalServerErrorException("Erreur lors de la mise à jour du mot de passe");
+      throw new InternalServerErrorException('Error updating password');
     }
   }
   async disableUser(id: string) {
     try {
       const user = await this.findById(id);
       if (!user) {
-        throw new NotFoundException("Utilisateur non trouvé");
+        throw new NotFoundException('User not found');
       }
       user.active = false;
       await this.userRepository.save(user);
-      return { message: "Utilisateur désactivé avec succès" };
+      return { message: 'User disabled successfully' };
     } catch (error) {
-      throw new InternalServerErrorException("Erreur lors de la désactivation de l'utilisateur");
+      throw new InternalServerErrorException('Error disabling user');
     }
   }
   async enableUser(id: string) {
     try {
       const user = await this.findById(id);
       if (!user) {
-        throw new NotFoundException("Utilisateur non trouvé");
+        throw new NotFoundException('User not found');
       }
       user.active = true;
       await this.userRepository.save(user);
-      return { message: "Utilisateur activé avec succès" };
+      return { message: 'User enabled successfully' };
     } catch (error) {
-      throw new InternalServerErrorException("Erreur lors de l'activation de l'utilisateur");
+      throw new InternalServerErrorException('Error enabling user');
     }
   }
   async deleteUser(id: string) {
     try {
       const user = await this.findById(id);
       if (!user) {
-        throw new NotFoundException("Utilisateur non trouvé");
+        throw new NotFoundException('User not found');
       }
       await this.userRepository.delete({ _id: new ObjectId(id) } as any);
-      return { message: "Utilisateur supprimé avec succès" };
+      return { message: 'User deleted successfully' };
     } catch (error) {
-      throw new InternalServerErrorException("Erreur lors de la suppression de l'utilisateur");
+      throw new InternalServerErrorException('Error deleting user');
     }
   }
   async updateProfile(id: string, profile: Partial<User>) {
     try {
       const user = await this.findById(id);
       if (!user) {
-        throw new NotFoundException("Utilisateur non trouvé");
+        throw new NotFoundException('User not found');
       }
       Object.assign(user, profile);
       await this.userRepository.save(user);
-      return { message: "Profil mis à jour avec succès" };
+      return { message: 'Profile updated successfully' };
     } catch (error) {
-      throw new InternalServerErrorException("Erreur lors de la mise à jour du profil");
+      throw new InternalServerErrorException('Error updating profile');
     }
   }
 
@@ -104,7 +104,7 @@ export class UserService {
     try {
       const user = await this.findById(id);
       if (!user) {
-        throw new NotFoundException("Utilisateur non trouvé");
+        throw new NotFoundException('User not found');
       }
 
       // Handle file upload if provided
@@ -128,7 +128,7 @@ export class UserService {
           profile.profilePicture = `/public/img/${filename}`;
         } catch (fileError) {
           console.error('File upload error:', fileError);
-          throw new InternalServerErrorException("Erreur lors du téléchargement de l'image");
+          throw new InternalServerErrorException('Error uploading image');
         }
       }
 
@@ -137,7 +137,7 @@ export class UserService {
       const updatedUser = await this.userRepository.save(user);
 
       return {
-        message: "Profil mis à jour avec succès",
+        message: 'Profile updated successfully',
         user: updatedUser,
       };
     } catch (error) {
@@ -145,7 +145,7 @@ export class UserService {
       if (error instanceof NotFoundException || error instanceof InternalServerErrorException) {
         throw error;
       }
-      throw new InternalServerErrorException("Erreur lors de la mise à jour du profil");
+      throw new InternalServerErrorException('Error updating profile');
     }
   }
 

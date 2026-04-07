@@ -1,0 +1,122 @@
+/**
+ * Sidebar admin — mode responsive (≤992px), device toolbar, touch.
+ * Le thème Paces peut appliquer transform / z-index au .sidenav-menu : le panneau
+ * reste alors sous le backdrop (grisé) sans être visible. Ces règles forcent
+ * l’empilement et la géométrie quand React ajoute .sidebar-open sur .wrapper.
+ */
+
+@media (max-width: 991.98px) {
+  /* Backdrop : sous le panneau latéral, au-dessus du contenu principal */
+  html[data-dashboard="true"] .dashboard-sidebar-backdrop {
+    z-index: 11040 !important;
+  }
+
+  /* Panneau latéral ouvert : au-dessus du backdrop, visible, non décalé hors écran */
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    bottom: auto !important;
+
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    width: min(260px, 90vw) !important;
+    min-width: min(260px, 90vw) !important;
+    max-width: min(260px, 90vw) !important;
+    height: 100vh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-transform: translate3d(0, 0, 0) !important;
+    transform: translate3d(0, 0, 0) !important;
+
+    z-index: 11060 !important;
+    pointer-events: auto !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+
+    box-sizing: border-box !important;
+    box-shadow: 4px 0 28px rgba(0, 0, 0, 0.35) !important;
+
+    /* Fond demandé pour le drawer téléphone (#1f1f2e) */
+    background: #1f1f2e !important;
+    clip-path: none !important;
+    filter: none !important;
+
+    /* Nouveau contexte d’empilement pour le contenu du nav */
+    isolation: isolate;
+  }
+
+  /* Texte / liens lisibles sur fond #1f1f2e */
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .side-nav-link,
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .side-nav-link .menu-text {
+    color: rgba(255, 255, 255, 0.92) !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .side-nav-item.active > .side-nav-link,
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .side-nav-item.active > .side-nav-link .menu-text {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .side-nav-title {
+    color: rgba(255, 255, 255, 0.48) !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .menu-icon,
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .side-nav-link i {
+    color: rgba(255, 255, 255, 0.72) !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .sidenav-user {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: rgba(255, 255, 255, 0.9) !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .sidenav-user-name {
+    color: rgba(255, 255, 255, 0.95) !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .button-close-offcanvas {
+    color: rgba(255, 255, 255, 0.88) !important;
+  }
+
+  /* Logo : une seule fois sur mobile → masquer le bloc logo du drawer (reste dans la topbar) */
+  html[data-dashboard="true"] .sidenav-menu > a.logo {
+    display: none !important;
+  }
+
+  /* Topbar : au-dessus du panneau pour garder logo / toggle / cloche utilisables */
+  html[data-dashboard="true"] .app-topbar {
+    position: relative !important;
+    z-index: 11070 !important;
+  }
+
+  /* Toggle menu : reste cliquable au-dessus du backdrop quand la sidebar est fermée */
+  html[data-dashboard="true"] .wrapper.sidebar-closed .dashboard-sidenav-toggle {
+    z-index: 11080 !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .dashboard-sidenav-toggle {
+    z-index: 11080 !important;
+  }
+
+  /* Fermeture du drawer dans le nav */
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu .button-close-offcanvas {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* Logo : une seule fois sur desktop → masquer le logo de la navbar (reste dans la sidebar) */
+@media (min-width: 992px) {
+  html[data-dashboard="true"] .dashboard-topbar-start .logo-topbar {
+    display: none !important;
+  }
+}

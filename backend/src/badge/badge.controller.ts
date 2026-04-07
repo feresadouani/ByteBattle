@@ -112,7 +112,7 @@ export class BadgeController {
   @Get('me')
   async getMyBadges(@Req() req: Request & { user?: { sub?: string } }, @Res() res: Response) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     const badges = await this.badgeService.getBadgesForUser(sub);
     return res.status(200).json(badges);
   }

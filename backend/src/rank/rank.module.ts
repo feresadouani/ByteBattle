@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { Rank } from './rank.entity';
 import { RankService } from './rank.service';
 import { RankController } from './rank.controller';
+import { RankReorderController } from './rank-reorder.controller';
 
 @Module({
     imports: [
@@ -13,7 +14,7 @@ import { RankController } from './rank.controller';
         }),
         TypeOrmModule.forFeature([Rank]),
     ],
-    controllers: [RankController],
+    controllers: [RankController, RankReorderController],
     providers: [RankService],
     exports: [RankService],
 })
