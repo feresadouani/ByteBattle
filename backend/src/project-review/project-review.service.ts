@@ -136,19 +136,19 @@ export class ProjectReviewService {
       if (kind === HackathonParticipationKind.INDIVIDUAL_ONLY) {
         if (dto.submissionType === HackathonSubmissionType.GROUP) {
           throw new BadRequestException(
-            "Ce hackathon n'accepte que des participations individuelles.",
+            'This hackathon only accepts individual participation.',
           );
         }
       }
       if (kind === HackathonParticipationKind.GROUP_ONLY) {
         if (dto.submissionType !== HackathonSubmissionType.GROUP) {
           throw new BadRequestException(
-            'Ce hackathon exige une participation en groupe.',
+            'This hackathon requires group participation.',
           );
         }
         if (!ruleGmc || dto.groupMemberCount !== ruleGmc) {
           throw new BadRequestException(
-            `L'effectif du groupe doit être exactement ${ruleGmc ?? '?'} personne(s).`,
+            `Group size must be exactly ${ruleGmc ?? '?'} people.`,
           );
         }
       }
@@ -159,7 +159,7 @@ export class ProjectReviewService {
         dto.groupMemberCount !== ruleGmc
       ) {
         throw new BadRequestException(
-          `Pour une soumission en groupe, l'effectif doit être de ${ruleGmc} membre(s).`,
+          `For a group submission, group size must be ${ruleGmc} member(s).`,
         );
       }
 
@@ -171,7 +171,7 @@ export class ProjectReviewService {
       });
       if (dup) {
         throw new BadRequestException(
-          'Vous avez déjà soumis un dépôt pour ce hackathon.',
+          'You have already submitted a repository for this hackathon.',
         );
       }
 

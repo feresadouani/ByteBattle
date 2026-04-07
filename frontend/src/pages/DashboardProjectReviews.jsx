@@ -10,7 +10,7 @@ const API = API_BASE_URL;
 const fmt = (iso) => {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleString();
+    return new Date(iso).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
   } catch {
     return iso;
   }
@@ -221,20 +221,6 @@ export default function DashboardProjectReviews() {
         </div>
       </div>
 
-      <footer className="footer">
-        <div className="container-fluid">
-          <div className="row">
-            <div className="col-md-6 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Project Reviews</span>
-            </div>
-            <div className="col-md-6">
-              <div className="text-md-end d-none d-md-block">
-                <Link to="/">Back to site</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
