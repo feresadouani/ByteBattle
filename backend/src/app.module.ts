@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { buildTypeOrmMongoConfig } from './config/database.config';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 import { AppController } from './app.controller';
@@ -53,12 +54,8 @@ import { SoloStageProgress } from './solo-stage/solo-stage-progress.entity';
         },
       },
     }),
-    TypeOrmModule.forRoot({
-      type: 'mongodb',
-      host: 'localhost',
-      port: 27017,
-      database: 'LeagueOfCodes',
-      entities: [
+    TypeOrmModule.forRoot(
+      buildTypeOrmMongoConfig([
         User,
         Competition,
         Challenge,
@@ -77,10 +74,8 @@ import { SoloStageProgress } from './solo-stage/solo-stage-progress.entity';
         SoloStage,
         SoloStageProgress,
         Hackathon,
-      ],
-      synchronize: true,
-      logging: true,
-    }),
+      ]),
+    ),
     AuthModule,
     UserModule,
     CompetitionModule,
