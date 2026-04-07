@@ -27,6 +27,14 @@
     margin-bottom: 0;
     padding-bottom: 0;
     border-bottom: none;
+    transition: all 0.2s ease;
+    padding: 12px;
+    margin: -20px -20px 0 -20px;
+    border-radius: 12px 12px 0 0;
+}
+
+.history-card-header.clickable:hover {
+    background: rgba(255, 255, 255, 0.05);
 }
 
 .competition-header-left {

@@ -17,6 +17,15 @@ export default function HistoryPage() {
     const [competitions, setCompetitions] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [languages, setLanguages] = useState([]);
+
+    // Competition filters
+    const [compResultFilter, setCompResultFilter] = useState('all'); // all, win, loss
+    const [compLanguageFilter, setCompLanguageFilter] = useState('');
+    const [compDifficultyFilter, setCompDifficultyFilter] = useState('all');
+
+    // Quiz filters
+    const [quizLanguageFilter, setQuizLanguageFilter] = useState('');
 
     // Fetch quiz results
     const fetchQuizResults = async () => {
@@ -67,14 +76,78 @@ export default function HistoryPage() {
         }
     };
 
+    // Fetch languages
+    const fetchLanguages = async () => {
+        try {
+            const { data } = await axios.get(`${API}/languages`, {
+                withCredentials: true,
+            });
+            setLanguages(Array.isArray(data) ? data : []);
+        } catch (err) {
+            console.error('Failed to load languages');
+        }
+    };
+
     // Fetch data when tab changes
     useEffect(() => {
+        fetchLanguages(); // Always fetch languages
         if (activeTab === 'quizzes') {
             fetchQuizResults();
         } else {
             fetchCompetitions();
         }
     }, [activeTab]);
+
+    // Filter competitions based on filters
+    const getFilteredCompetitions = () => {
+        return competitions.filter((comp) => {
+            // Result filter
+            if (compResultFilter !== 'all') {
+                const resultText = !comp.winnerId ? 'draw' : comp.winnerId === user?._id ? 'win' : 'loss';
+                if (resultText !== compResultFilter) return false;
+            }
+
+            // Language filter
+            if (compLanguageFilter && comp.language !== compLanguageFilter) return false;
+
+            // Difficulty filter
+            if (compDifficultyFilter !== 'all' && comp.difficulty?.toUpperCase() !== compDifficultyFilter) return false;
+
+            return true;
+        });
+    };
+
+    // Filter quizzes based on language
+    const getFilteredQuizzes = () => {
+        return quizResults.filter((quiz) => {
+            if (quizLanguageFilter && quiz.quiz?.language !== quizLanguageFilter) return false;
+            return true;
+        });
+    };
+
+    // Get unique languages from competitions and quizzes
+    const getAvailableLanguages = () => {
+        const langs = new Set();
+        
+        competitions.forEach(comp => {
+            if (comp.language) langs.add(comp.language);
+        });
+        
+        quizResults.forEach(quiz => {
+            if (quiz.quiz?.language) langs.add(quiz.quiz.language);
+        });
+
+        return Array.from(langs).sort();
+    };
+
+    // Get unique difficulties from competitions
+    const getAvailableDifficulties = () => {
+        const diffs = new Set();
+        competitions.forEach(comp => {
+            if (comp.difficulty) diffs.add(comp.difficulty.toUpperCase());
+        });
+        return Array.from(diffs).sort();
+    };
 
     const formatEmptyMessage = () => {
         return activeTab === 'quizzes' 
@@ -106,7 +179,99 @@ export default function HistoryPage() {
                             </button>
                         </div>
 
-                        {/* Content */}
+                        {/* Filters */}
+                        <div className="history-filters">
+                            {activeTab === 'competitions' ? (
+                                <>
+                                    {/* Win/Loss Filter */}
+                                    <div className="filter-group">
+                                        <label>Result</label>
+                                        <select
+                                            value={compResultFilter}
+                                            onChange={(e) => setCompResultFilter(e.target.value)}
+                                        >
+                                            <option value="all">All Results</option>
+                                            <option value="win">Wins</option>
+                                            <option value="loss">Losses</option>
+                                        </select>
+                                    </div>
+
+                                    {/* Language Filter */}
+                                    <div className="filter-group">
+                                        <label>Language</label>
+                                        <select
+                                            value={compLanguageFilter}
+                                            onChange={(e) => setCompLanguageFilter(e.target.value)}
+                                        >
+                                            <option value="">All Languages</option>
+                                            {getAvailableLanguages().map((lang) => (
+                                                <option key={lang} value={lang}>
+                                                    {lang}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Difficulty Filter */}
+                                    <div className="filter-group">
+                                        <label>Difficulty</label>
+                                        <select
+                                            value={compDifficultyFilter}
+                                            onChange={(e) => setCompDifficultyFilter(e.target.value)}
+                                        >
+                                            <option value="all">All Difficulties</option>
+                                            {getAvailableDifficulties().map((diff) => (
+                                                <option key={diff} value={diff}>
+                                                    {diff}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Clear Filters Button */}
+                                    {(compResultFilter !== 'all' || compLanguageFilter || compDifficultyFilter !== 'all') && (
+                                        <button
+                                            className="clear-filters-btn"
+                                            onClick={() => {
+                                                setCompResultFilter('all');
+                                                setCompLanguageFilter('');
+                                                setCompDifficultyFilter('all');
+                                            }}
+                                        >
+                                            Clear Filters
+                                        </button>
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    {/* Quiz Language Filter */}
+                                    <div className="filter-group">
+                                        <label>Language</label>
+                                        <select
+                                            value={quizLanguageFilter}
+                                            onChange={(e) => setQuizLanguageFilter(e.target.value)}
+                                        >
+                                            <option value="">All Languages</option>
+                                            {getAvailableLanguages().map((lang) => (
+                                                <option key={lang} value={lang}>
+                                                    {lang}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Clear Filters Button */}
+                                    {quizLanguageFilter && (
+                                        <button
+                                            className="clear-filters-btn"
+                                            onClick={() => setQuizLanguageFilter('')}
+                                        >
+                                            Clear Filters
+                                        </button>
+                                    )}
+                                </>
+                            )}
+                        </div>
                         <div className="history-content">
                             {loading ? (
                                 <div className="history-loading">
@@ -122,13 +287,13 @@ export default function HistoryPage() {
                                 <>
                                     {activeTab === 'quizzes' ? (
                                         <div className="history-list">
-                                            {quizResults.length === 0 ? (
+                                            {getFilteredQuizzes().length === 0 ? (
                                                 <div className="empty-state">
                                                     <span className="empty-icon">📝</span>
                                                     <p>{formatEmptyMessage()}</p>
                                                 </div>
                                             ) : (
-                                                quizResults.map((result) => (
+                                                getFilteredQuizzes().map((result) => (
                                                     <QuizHistoryCard 
                                                         key={result._id} 
                                                         result={result} 
@@ -138,13 +303,13 @@ export default function HistoryPage() {
                                         </div>
                                     ) : (
                                         <div className="history-list">
-                                            {competitions.length === 0 ? (
+                                            {getFilteredCompetitions().length === 0 ? (
                                                 <div className="empty-state">
                                                     <span className="empty-icon">🏆</span>
                                                     <p>{formatEmptyMessage()}</p>
                                                 </div>
                                             ) : (
-                                                competitions.map((competition) => (
+                                                getFilteredCompetitions().map((competition) => (
                                                     <CompetitionHistoryCard 
                                                         key={competition._id} 
                                                         competition={competition}

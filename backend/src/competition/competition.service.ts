@@ -8,6 +8,7 @@ import {
     Difficulty,
     GradingType,
     PlayerScore,
+    RankResult,
 } from './competition.entity';
 import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
@@ -17,6 +18,9 @@ import { CodeRunnerService } from '../code-runner/code-runner.service';
 import { User } from '../user/User.entity';
 import { Game } from '../matchmaking/game.entity';
 import { BadgeService, BADGE_KEYS } from '../badge/badge.service';
+import { RankService } from '../rank/rank.service';
+import { UserService } from '../user/user.service';
+import { Language } from '../language/language.entity';
 
 type ParticipantDisplayEntry = { firstname: string; lastname: string; email: string };
 
@@ -29,9 +33,13 @@ export class CompetitionService {
         private userRepository: Repository<User>,
         @InjectRepository(Game)
         private gameRepository: Repository<Game>,
+        @InjectRepository(Language)
+        private languageRepository: Repository<Language>,
         private aiService: AiService,
         private codeRunner: CodeRunnerService,
         private badgeService: BadgeService,
+        private rankService: RankService,
+        private userService: UserService,
     ) { }
 
     /** Stable string id for Mongo / JWT user ids */
@@ -425,6 +433,14 @@ export class CompetitionService {
                     await this.awardXP(competition.winnerId, 100);
                     await this.awardFirstCompetitionWinBadge(competition.winnerId);
                     await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
+
+                    // Update ranks for 1v1 BATTLE mode
+                    if (competition.mode === CompetitionMode.BATTLE && competition.scores.length === 2) {
+                        const loser = competition.scores.find((s) => s.userId !== competition.winnerId);
+                        if (loser) {
+                            await this.updateRanksAfterCompetition(competition, competition.winnerId, loser.userId);
+                        }
+                    }
                 }
             }
         }
@@ -485,6 +501,14 @@ export class CompetitionService {
                 await this.awardXP(competition.winnerId, 250); // Hackathons give more XP
                 await this.awardFirstCompetitionWinBadge(competition.winnerId);
                 await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
+
+                // Update ranks for 1v1 Hackathon mode
+                if (competition.scores.length === 2) {
+                    const loser = competition.scores.find((s) => s.userId !== competition.winnerId);
+                    if (loser) {
+                        await this.updateRanksAfterCompetition(competition, competition.winnerId, loser.userId);
+                    }
+                }
             }
         }
 
@@ -534,8 +558,182 @@ export class CompetitionService {
                 await this.userRepository.save(user);
             }
         } catch (err) {
-            console.error('[CompetitionService] Failed to award XP:', err.message);
+            console.error('[CompetitionService] Failed to award XP:', (err as any).message);
         }
+    }
+
+    /**
+     * Update user ranks after competition
+     * Rules:
+     * 1. First time: assign lowest rank with 0 points
+     * 2. Winner gains +25, loser loses -15
+     * 3. Rank UP: if points >= rank_points, move to next rank, keep remaining
+     * 4. Rank DOWN: if points < 0, move to previous rank, set points = 75
+     * 5. Lowest rank: points cannot go below 0
+     * 
+     * Also tracks rank changes and stores them in competition.rankResults
+     */
+    private async updateRanksAfterCompetition(
+        competition: Competition,
+        winnerId: string,
+        loserId: string,
+    ) {
+        try {
+            const languageName = competition.language || 'javascript';
+            const winner = await this.userRepository.findOne({ where: { _id: new ObjectId(winnerId) } as any });
+            const loser = await this.userRepository.findOne({ where: { _id: new ObjectId(loserId) } as any });
+
+            if (!winner || !loser) return;
+
+            // Find the language document to get the correct ID
+            const languageDoc = await this.languageRepository.findOne({
+                where: { name: languageName } as any,
+            });
+
+            if (!languageDoc) return; // Language not found
+
+            const languageId = languageDoc._id.toString();
+
+            // Get all ranks sorted by order
+            const allRanks = await this.rankService.findAll();
+            const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+            const lowestRank = sortedRanks[0];
+
+            if (!lowestRank) return; // No ranks defined
+
+            // Update winner and loser ranks, collecting results
+            const winnerResult = await this.updateUserRankPoints(winner, languageId, languageName, lowestRank, sortedRanks, 25); // +25
+            const loserResult = await this.updateUserRankPoints(loser, languageId, languageName, lowestRank, sortedRanks, -15); // -15
+
+            await this.userRepository.save(winner);
+            await this.userRepository.save(loser);
+
+            // Store rank results in competition
+            if (!competition.rankResults) {
+                competition.rankResults = [];
+            }
+            if (winnerResult) competition.rankResults.push(winnerResult);
+            if (loserResult) competition.rankResults.push(loserResult);
+
+            await this.competitionRepository.save(competition);
+        } catch (err) {
+            console.error('[CompetitionService] Failed to update ranks:', (err as any).message);
+        }
+    }
+
+    /**
+     * Update a user's rank points for a specific language
+     * Returns RankResult object for displaying rank changes to the user
+     */
+    private async updateUserRankPoints(
+        user: User,
+        languageId: string,
+        languageName: string,
+        lowestRank: any,
+        allRanks: any[],
+        pointsChange: number,
+    ): Promise<RankResult | null> {
+        if (!user.ranks) {
+            user.ranks = [];
+        }
+
+        // Find or create user rank for this language (by languageId, not name)
+        let userRank = user.ranks.find((r) => r.languageId === languageId);
+
+        const previousRank = userRank ? { rankName: userRank.rankName, current_points: userRank.current_points || 0 } : null;
+
+        if (!userRank) {
+            // First time playing this language: assign lowest rank with 0 points
+            userRank = {
+                languageId, // Use the actual language ID from database
+                languageName, // Use the correct language name
+                rankId: lowestRank._id.toString(),
+                rankName: lowestRank.name_rank,
+                rank_order: lowestRank.rank_order,
+                rank_points: lowestRank.rank_points,
+                current_points: 0,
+            };
+            user.ranks.push(userRank);
+        }
+
+        // Ensure current_points exists and is a number (handle legacy entries without current_points)
+        if (typeof userRank.current_points !== 'number' || isNaN(userRank.current_points)) {
+            userRank.current_points = 0;
+        }
+
+        // Update points
+        let newPoints = userRank.current_points + pointsChange;
+        let currentRankOrder = userRank.rank_order;
+        let currentRank = allRanks.find((r) => r.rank_order === currentRankOrder);
+
+        if (!currentRank) return null;
+
+        let rankChanged: 'up' | 'down' | 'none' = 'none';
+
+        // RANK UP: if points >= rank's rank_points
+        while (newPoints >= currentRank.rank_points && currentRankOrder < allRanks[allRanks.length - 1].rank_order) {
+            const nextRank = allRanks.find((r) => r.rank_order === currentRankOrder + 1);
+            if (!nextRank) break; // No higher rank exists
+
+            // Keep remaining points
+            newPoints = newPoints - currentRank.rank_points;
+            currentRankOrder = nextRank.rank_order;
+            currentRank = nextRank;
+            rankChanged = 'up';
+        }
+
+        // RANK DOWN: if points < 0
+        while (newPoints < 0 && currentRankOrder > 1) {
+            const prevRank = allRanks.find((r) => r.rank_order === currentRankOrder - 1);
+            if (!prevRank) break; // No lower rank exists
+
+            currentRankOrder = prevRank.rank_order;
+            currentRank = prevRank;
+            newPoints = 75; // Set points after demotion
+            rankChanged = 'down';
+        }
+
+        // Lowest rank rule: cannot go below 0
+        if (currentRankOrder === 1 && newPoints < 0) {
+            newPoints = 0;
+        }
+
+        // Update user rank
+        userRank.rankId = currentRank._id.toString();
+        userRank.rankName = currentRank.name_rank;
+        userRank.rank_order = currentRank.rank_order;
+        userRank.rank_points = currentRank.rank_points;
+        userRank.current_points = newPoints;
+
+        // Create rank result for UI display
+        const isWinner = pointsChange > 0;
+        let message = '';
+        if (isWinner) {
+            if (rankChanged === 'up') {
+                message = `🎉 Ranked Up to ${currentRank.name_rank}! (+25 points)`;
+            } else {
+                message = `+25 points`;
+            }
+        } else {
+            if (rankChanged === 'down') {
+                message = `⬇️ Ranked Down to ${currentRank.name_rank} (-15 points)`;
+            } else {
+                message = `-15 points`;
+            }
+        }
+
+        return {
+            userId: user._id.toString(),
+            language: languageName,
+            pointsChange,
+            previousRank: previousRank || { rankName: lowestRank.name_rank, current_points: 0 },
+            newRank: {
+                rankName: currentRank.name_rank,
+                current_points: newPoints,
+            },
+            rankChanged,
+            message,
+        };
     }
 
 
@@ -626,7 +824,7 @@ export class CompetitionService {
     /**
      * Give up on a competition
      */
-    async giveUp(competitionId: string, userId: string): Promise<Competition> {
+    async giveUp(competitionId: string, userId: string, isCheat?: boolean, cheatReason?: string): Promise<Competition> {
         const competition = await this.getCompetition(competitionId);
 
         if (!competition.participants.includes(userId)) {
@@ -642,13 +840,28 @@ export class CompetitionService {
         competition.winnerId = otherParticipantId;
         competition.status = CompetitionStatus.FINISHED;
         competition.endedAt = new Date();
-        competition.aiVerdict = `🏳️ <@${userId}> has laid down their sword. The arena clears, and <@${otherParticipantId}> stands victorious by forfeit. Honor remains, but the battle is over.`;
+        competition.forfeitBy = userId;
+        competition.forfeitReason = cheatReason;
+        competition.isCheatForfeit = isCheat || false;
 
-        // Award XP to the winner
-        if (otherParticipantId) {
-            await this.awardXP(otherParticipantId, 100);
-            await this.awardFirstCompetitionWinBadge(otherParticipantId);
-            await this.badgeService.evaluateAndAwardSmartBadges(otherParticipantId, 'competition_win');
+        if (isCheat) {
+            // Cheating case: penalize cheater, no reward for opponent
+            competition.aiVerdict = `⚠️ <@${userId}> has violated fair play rules. The arena darkens, and the match is invalidated. No victor, only consequences.`;
+            
+            // Apply rank penalty to cheater only
+            await this.updateCheaterRanks(userId, competition.language);
+            
+            // No XP or badge awarded to opponent
+        } else {
+            // Normal forfeit: opponent gets XP and badge
+            competition.aiVerdict = `🏳️ <@${userId}> has laid down their sword. The arena clears, and <@${otherParticipantId}> stands victorious by forfeit. Honor remains, but the battle is over.`;
+            
+            // Award XP to the winner
+            if (otherParticipantId) {
+                await this.awardXP(otherParticipantId, 100);
+                await this.awardFirstCompetitionWinBadge(otherParticipantId);
+                await this.badgeService.evaluateAndAwardSmartBadges(otherParticipantId, 'competition_win');
+            }
         }
 
         if (competition.matchId) {
@@ -659,11 +872,12 @@ export class CompetitionService {
                     if (match) {
                         match.result = {
                             competitionId: String(competition._id),
-                            winnerId: competition.winnerId ?? null,
+                            winnerId: isCheat ? null : (competition.winnerId ?? null),
                             aiVerdict: competition.aiVerdict ?? null,
                             scores: competition.scores ?? [],
                             endedAt: competition.endedAt,
                             forfeitBy: userId,
+                            isCheatForfeit: isCheat || false,
                         };
                         await this.gameRepository.save(match as any);
                     }
@@ -675,6 +889,40 @@ export class CompetitionService {
 
         const saved = await this.competitionRepository.save(competition);
         return this.enrichCompetitionForClient(saved);
+    }
+
+    /**
+     * Penalize a cheater with rank point deduction (-25) without rewarding opponent
+     * Used when a player is detected cheating during a competition
+     */
+    private async updateCheaterRanks(
+        cheaterUserId: string,
+        languageName: string,
+    ): Promise<void> {
+        try {
+            const cheater = await this.userRepository.findOne({ where: { _id: new ObjectId(cheaterUserId) } as any });
+            if (!cheater) return;
+
+            // Find the language document
+            const languageDoc = await this.languageRepository.findOne({
+                where: { name: languageName } as any,
+            });
+            if (!languageDoc) return;
+
+            const languageId = languageDoc._id.toString();
+
+            // Get all ranks sorted by order
+            const allRanks = await this.rankService.findAll();
+            const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+            const lowestRank = sortedRanks[0];
+            if (!lowestRank) return;
+
+            // Update cheater ranks with -25 penalty (same as losing)
+            await this.updateUserRankPoints(cheater, languageId, languageName, lowestRank, sortedRanks, -25);
+            await this.userRepository.save(cheater);
+        } catch (err) {
+            console.error('[CompetitionService] Failed to update cheater ranks:', (err as any).message);
+        }
     }
 
     /**

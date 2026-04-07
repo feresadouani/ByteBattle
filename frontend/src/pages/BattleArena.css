@@ -532,3 +532,108 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* Rank Result Display */
+.battle-rank-result {
+  animation: rankResultAppear 0.6s ease-out;
+}
+
+@keyframes rankResultAppear {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.battle-rank-result .badge {
+  display: inline-block;
+  transition: all 0.4s ease;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.battle-rank-result .badge:first-of-type {
+  animation: slideInLeft 0.5s ease-out 0.1s both;
+}
+
+.battle-rank-result .badge:last-of-type {
+  animation: slideInRight 0.5s ease-out 0.2s both;
+}
+
+@keyframes slideInLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  0% {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.battle-rank-result h3 {
+  animation: fadeInScale 0.5s ease-out;
+}
+
+@keyframes fadeInScale {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-rank-result,
+  .battle-rank-result .badge,
+  .battle-rank-result h3 {
+    animation: none;
+  }
+}
+
+/* Cheat rank penalty display */
+.cheat-rank-penalty {
+  animation: penaltyShakeIn 0.6s ease-out;
+}
+
+@keyframes penaltyShakeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scaleX(0.98);
+  }
+  50% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cheat-rank-penalty {
+    animation: none;
+  }
+}

@@ -213,6 +213,7 @@ export class UserService {
       rankName: rank.name_rank,
       rank_order: rank.rank_order || 0,
       rank_points: rankPoints !== undefined ? rankPoints : undefined,
+      current_points: 0, // First time playing, start with 0 points
     };
 
     user.ranks.push(userRank);
