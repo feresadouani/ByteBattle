@@ -17,10 +17,14 @@
   font-family: 'Poppins', sans-serif;
 }
 
-/* Au scroll : même tonalité que le body (fond sombre) */
+/* Au scroll : tonalité alignée au thème (cyan / violet) */
 .menu_fixed {
-  background-color: #1a1a1a !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  background-color: var(--loc-header-scrolled, rgba(26, 26, 26, 0.96)) !important;
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(0, 207, 213, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   /* ensure the sticky header stays above content */
   position: -webkit-sticky;
   position: sticky;
@@ -78,10 +82,12 @@
 
 /* WCAG: replace red dropdown with dark theme (white on red fails contrast) */
 .main_menu .dropdown .dropdown-menu {
-  background-color: #252532 !important;
-  border: 1px solid #4a4a5e;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  background-color: var(--loc-dropdown-bg, #252532) !important;
+  border: 1px solid var(--loc-dropdown-border, #4a4a5e);
+  border-radius: var(--loc-radius-sm, 8px);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(0, 207, 213, 0.06);
 }
 
 .main_menu .dropdown .dropdown-menu .dropdown-item,
@@ -92,12 +98,12 @@
 
 .main_menu .dropdown .dropdown-menu .dropdown-item:hover,
 .main_menu .dropdown .dropdown-menu .dropdown-item:focus {
-  background-color: #36364a !important;
+  background-color: var(--loc-dropdown-hover, #36364a) !important;
   color: #ffffff !important;
 }
 
 .main_menu .dropdown .dropdown-menu .dropdown-divider {
-  border-top-color: #4a4a5e;
+  border-top-color: var(--loc-dropdown-border, #4a4a5e);
   /* Bootstrap default .5rem top/bottom — tighter so la barre colle au texte */
   margin: 2px 0;
   height: 0;
@@ -109,6 +115,6 @@
 }
 
 .main_menu .dropdown .dropdown-menu .dropdown-item:focus-visible {
-  outline: 2px solid #6c63ff;
+  outline: 2px solid var(--loc-cyan, #00cfd5);
   outline-offset: -2px;
 }

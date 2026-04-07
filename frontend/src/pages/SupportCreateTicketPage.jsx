@@ -46,15 +46,18 @@ export default function SupportCreateTicketPage() {
     <div className="body_bg">
       <Header />
 
-      <section className="breadcrumb_part">
+      <section className="breadcrumb_part loc-page-hero">
         <div className="container">
           <div className="row justify-content-center">
-            <div className="col-lg-6">
+            <div className="col-lg-8">
               <div className="breadcrumb_iner">
                 <h2>Create Ticket</h2>
-                <div className="breadcrumb_iner_item">
-                  <p>Home <span>//</span> Support <span>//</span> Create</p>
-                </div>
+                <nav className="breadcrumb_iner_item" aria-label="Breadcrumb">
+                  <p>
+                    <Link to="/">Home</Link> <span aria-hidden="true">//</span>{' '}
+                    <Link to="/support">Support</Link> <span aria-hidden="true">//</span> Create
+                  </p>
+                </nav>
               </div>
             </div>
           </div>
