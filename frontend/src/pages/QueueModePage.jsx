@@ -254,8 +254,15 @@ export default function QueueModePage() {
     // ── Socket setup ──────────────────────────────────────────────
     useEffect(() => {
         try {
+            const rawUserId = user?.id ?? user?._id;
             const socket = io(`${API_BASE_URL}/match`, {
-                query: { clientId, userId: user?.id, name: user?.firstname || user?.email },
+                query: {
+                    clientId,
+                    ...(rawUserId != null && rawUserId !== ''
+                        ? { userId: String(rawUserId) }
+                        : {}),
+                    name: user?.firstname || user?.email || '',
+                },
             });
             socketRef.current = socket;
 
@@ -379,7 +386,7 @@ export default function QueueModePage() {
             try { socket.disconnect(); } catch (e) { }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [clientId, user?.id, user?.email]);
+    }, [clientId, user?.id, user?._id, user?.email]);
 
     // ── BroadcastChannel setup ────────────────────────────────────
     useEffect(() => {
