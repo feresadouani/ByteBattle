@@ -333,7 +333,6 @@
 }
 
 .leaderboard-row {
-  opacity: 0;
   animation: leaderboardRowIn 460ms ease forwards;
   border-bottom: 1px solid rgba(66, 100, 168, 0.35);
   transition: transform 180ms ease, background-color 180ms ease;
@@ -454,6 +453,27 @@
   color: var(--lb-accent);
   font-size: 0.8rem;
   font-weight: 700;
+}
+
+.leaderboard-language-tag {
+  display: inline-block;
+  background: rgba(79, 209, 255, 0.15);
+  border: 1px solid rgba(79, 209, 255, 0.35);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: #4fd1ff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.leaderboard-rank-pill.is-best .leaderboard-language-tag {
+  background: rgba(255, 213, 106, 0.15);
+  border-color: rgba(255, 213, 106, 0.35);
+  color: var(--lb-accent);
 }
 
 .leaderboard-unranked {
