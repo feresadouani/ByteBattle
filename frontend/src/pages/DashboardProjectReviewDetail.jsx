@@ -10,7 +10,7 @@ const API = API_BASE_URL;
 const fmt = (iso) => {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleString();
+    return new Date(iso).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
   } catch {
     return iso;
   }
@@ -263,21 +263,21 @@ export default function DashboardProjectReviewDetail() {
                         <div className="alert alert-info mb-0 py-2">
                           {review.hackathonTitle && (
                             <>
-                              <strong>Hackathon :</strong> {review.hackathonTitle}
+                              <strong>Hackathon:</strong> {review.hackathonTitle}
                             </>
                           )}
                           {!review.hackathonTitle &&
                             (review.participantCount != null || review.submissionType) && (
-                              <strong>Soumission hackathon</strong>
+                              <strong>Hackathon submission</strong>
                             )}
                           {review.participantCount != null && (
-                            <> · Participants : {review.participantCount}</>
+                            <> · Participants: {review.participantCount}</>
                           )}
                           {review.submissionType && (
-                            <> · {review.submissionType === 'GROUP' ? 'Groupe' : 'Individuel'}</>
+                            <> · {review.submissionType === 'GROUP' ? 'Group' : 'Individual'}</>
                           )}
                           {review.submissionType === 'GROUP' && review.groupMemberCount != null && (
-                            <> · Taille groupe : {review.groupMemberCount}</>
+                            <> · Group size: {review.groupMemberCount}</>
                           )}
                         </div>
                       </div>

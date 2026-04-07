@@ -7,21 +7,6 @@
   overflow: hidden;
 }
 
-/* Réduire l’espacement entre breadcrumb, titre et dropdown */
-.solo-section .breadcrumb_part {
-  padding-bottom: 0.5rem;
-}
-.solo-section .breadcrumb_part .breadcrumb_iner {
-  min-height: 0;
-  padding: 1rem 0;
-  display: block;
-}
-.solo-section .breadcrumb_part .breadcrumb_iner_item {
-  display: block;
-}
-.solo-section .breadcrumb_part h2 {
-  margin-bottom: 0.25rem;
-}
 .solo-section .solo-section-content {
   padding-top: 1rem;
   padding-bottom: 2rem;

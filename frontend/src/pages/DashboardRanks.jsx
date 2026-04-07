@@ -19,6 +19,9 @@ export default function DashboardRanks() {
   const [rankForm, setRankForm] = useState({ name_rank: '', rank_order: '', rank_points: '' });
   const [submitError, setSubmitError] = useState(null);
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [reorderSaving, setReorderSaving] = useState(false);
+  const [draggingId, setDraggingId] = useState(null);
+  const [dropTargetId, setDropTargetId] = useState(null);
 
   const fetchRanks = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -46,15 +49,70 @@ export default function DashboardRanks() {
     return () => clearTimeout(t);
   }, [loading]);
 
-  const filteredRanks = useMemo(() => {
+  const orderedRanks = useMemo(() => {
     const q = search.toLowerCase().trim();
-    if (!q) return ranks;
-    return ranks.filter((r) => (r.name_rank || '').toLowerCase().includes(q));
+    const list = !q
+      ? ranks
+      : ranks.filter((r) => (r.name_rank || '').toLowerCase().includes(q));
+    return [...list].sort((a, b) => {
+      const ao = Number(a.rank_order) || 0;
+      const bo = Number(b.rank_order) || 0;
+      if (ao !== bo) return ao - bo;
+      return String(a.name_rank || '').localeCompare(String(b.name_rank || ''));
+    });
   }, [ranks, search]);
 
-  const totalPages = Math.ceil(filteredRanks.length / rowsPerPage) || 1;
+  const canReorder = !search.trim();
+
+  const nextRankOrderPreview = useMemo(() => {
+    if (!ranks.length) return 1;
+    return Math.max(...ranks.map((r) => Number(r.rank_order) || 0)) + 1;
+  }, [ranks]);
+
+  const totalPages = canReorder ? 1 : Math.ceil(orderedRanks.length / rowsPerPage) || 1;
   const start = (currentPage - 1) * rowsPerPage;
-  const paginatedRanks = filteredRanks.slice(start, start + rowsPerPage);
+  const paginatedRanks = canReorder
+    ? orderedRanks
+    : orderedRanks.slice(start, start + rowsPerPage);
+
+  const rankRowId = (r) => String(r._id ?? r.id);
+
+  const handleReorderRanks = useCallback(
+    async (draggedId, targetId) => {
+      if (search.trim()) return;
+      const fromStr = String(draggedId);
+      const toStr = String(targetId);
+      if (fromStr === toStr) return;
+
+      const list = [...orderedRanks];
+      const from = list.findIndex((r) => rankRowId(r) === fromStr);
+      const to = list.findIndex((r) => rankRowId(r) === toStr);
+      if (from < 0 || to < 0) return;
+
+      const next = [...list];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+
+      const orderedIds = next.map((r) => rankRowId(r));
+      const unchanged =
+        orderedIds.length === list.length &&
+        orderedIds.every((id, i) => id === rankRowId(list[i]));
+      if (unchanged) return;
+
+      setReorderSaving(true);
+      setError(null);
+      try {
+        await axios.post(`${API}/ranks/reorder`, { orderedIds }, { withCredentials: true });
+        await fetchRanks(false);
+      } catch (err) {
+        setError(err.response?.data?.message || 'Failed to reorder ranks');
+        await fetchRanks(false);
+      } finally {
+        setReorderSaving(false);
+      }
+    },
+    [orderedRanks, search, fetchRanks],
+  );
 
   const openAddModal = useCallback(() => {
     setShowAddModal(true);
@@ -86,10 +144,11 @@ export default function DashboardRanks() {
     setSubmitError(null);
 
     try {
+      const points = Number(rankForm.rank_points);
       const payload = {
-        ...rankForm,
-        rank_order: Number(rankForm.rank_order),
-        rank_points: Number(rankForm.rank_points),
+        name_rank: String(rankForm.name_rank ?? '').trim(),
+        rank_order: nextRankOrderPreview,
+        rank_points: points,
       };
       await axios.post(`${API}/ranks`, payload, { withCredentials: true });
       setShowAddModal(false);
@@ -109,10 +168,12 @@ export default function DashboardRanks() {
     setSubmitError(null);
 
     try {
+      const roRaw = rankForm.rank_order;
+      const rpRaw = rankForm.rank_points;
       const payload = {
-        ...rankForm,
-        rank_order: rankForm.rank_order ? Number(rankForm.rank_order) : undefined,
-        rank_points: rankForm.rank_points ? Number(rankForm.rank_points) : undefined,
+        name_rank: String(rankForm.name_rank ?? '').trim(),
+        rank_order: roRaw !== '' && roRaw != null ? Number(roRaw) : undefined,
+        rank_points: rpRaw !== '' && rpRaw != null ? Number(rpRaw) : undefined,
       };
       await axios.put(`${API}/ranks/${editingRank._id}`, payload, { withCredentials: true });
       setEditingRank(null);
@@ -193,7 +254,18 @@ export default function DashboardRanks() {
                       setCurrentPage(1);
                     }}
                   />
+                  <small className="text-muted d-block mt-1">
+                    {canReorder
+                      ? 'Drag the grip icon to change rank order. Order is saved automatically.'
+                      : 'Clear the search box to reorder ranks by dragging.'}
+                  </small>
                 </div>
+
+                {reorderSaving && (
+                  <div className="alert alert-info py-2 mb-3" role="status">
+                    Updating rank order…
+                  </div>
+                )}
 
                 {loading ? (
                   <div className="text-center py-5">
@@ -211,6 +283,9 @@ export default function DashboardRanks() {
                       <table className="table table-hover table-centered table-nowrap mb-0">
                         <thead className="table-light">
                           <tr>
+                            {canReorder ? (
+                              <th className="dashboard-ranks-col-drag" scope="col" aria-label="Reorder" />
+                            ) : null}
                             <th>Rank Name</th>
                             <th>Rank Order</th>
                             <th>Points</th>
@@ -219,8 +294,55 @@ export default function DashboardRanks() {
                           </tr>
                         </thead>
                         <tbody>
-                          {paginatedRanks.map((rank) => (
-                            <tr key={rank._id}>
+                          {paginatedRanks.map((rank) => {
+                            const rid = rankRowId(rank);
+                            const rowDragActive = canReorder && !reorderSaving;
+                            return (
+                            <tr
+                              key={rid}
+                              className={[
+                                draggingId === rid ? 'dashboard-ranks-row--dragging' : '',
+                                dropTargetId === rid ? 'dashboard-ranks-row--droptarget' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              draggable={rowDragActive}
+                              onDragStart={(e) => {
+                                if (!rowDragActive) return;
+                                setDraggingId(rid);
+                                e.dataTransfer.setData('text/plain', rid);
+                                e.dataTransfer.effectAllowed = 'move';
+                              }}
+                              onDragEnd={() => {
+                                setDraggingId(null);
+                                setDropTargetId(null);
+                              }}
+                              onDragOver={(e) => {
+                                if (!rowDragActive) return;
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = 'move';
+                                if (draggingId && draggingId !== rid) setDropTargetId(rid);
+                              }}
+                              onDragLeave={(e) => {
+                                if (e.currentTarget.contains(e.relatedTarget)) return;
+                                setDropTargetId((cur) => (cur === rid ? null : cur));
+                              }}
+                              onDrop={(e) => {
+                                if (!rowDragActive) return;
+                                e.preventDefault();
+                                const fromId = e.dataTransfer.getData('text/plain');
+                                setDropTargetId(null);
+                                setDraggingId(null);
+                                if (fromId) handleReorderRanks(fromId, rid);
+                              }}
+                            >
+                              {canReorder ? (
+                                <td className="dashboard-ranks-col-drag text-muted">
+                                  <span className="dashboard-ranks-drag-handle" title="Drag to reorder">
+                                    <i className="ti ti-grip-vertical" aria-hidden />
+                                  </span>
+                                </td>
+                              ) : null}
                               <td>
                                 <h6 className="m-0">{rank.name_rank}</h6>
                               </td>
@@ -238,14 +360,18 @@ export default function DashboardRanks() {
                               <td>
                                 <div className="d-flex gap-2">
                                   <button
+                                    type="button"
                                     className="btn btn-warning btn-sm"
+                                    draggable={false}
                                     onClick={() => openEditModal(rank)}
                                     title="Edit"
                                   >
                                     <i className="ti ti-pencil" />
                                   </button>
                                   <button
+                                    type="button"
                                     className="btn btn-danger btn-sm"
+                                    draggable={false}
                                     onClick={() => handleDeleteRank(rank._id)}
                                     title="Delete"
                                   >
@@ -254,7 +380,8 @@ export default function DashboardRanks() {
                                 </div>
                               </td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -333,21 +460,9 @@ export default function DashboardRanks() {
                     disabled={submitLoading}
                   />
                 </div>
-                <div className="mb-3">
-                  <label htmlFor="rankOrder" className="form-label">
-                    Rank Order
-                  </label>
-                  <input
-                    type="number"
-                    id="rankOrder"
-                    className="form-control"
-                    value={rankForm.rank_order}
-                    onChange={(e) => setRankForm({ ...rankForm, rank_order: Number(e.target.value) })}
-                    required
-                    disabled={submitLoading}
-                    min="0"
-                  />
-                </div>
+                <p className="text-muted small mb-3">
+                  Rank order is set automatically (next: <strong>{nextRankOrderPreview}</strong>).
+                </p>
                 <div className="mb-3">
                   <label htmlFor="rankPoints" className="form-label">
                     Points

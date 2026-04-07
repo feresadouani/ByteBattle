@@ -11,7 +11,7 @@ const API = API_BASE_URL;
 const fmt = (iso) => {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleString();
+    return new Date(iso).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
   } catch {
     return iso;
   }
@@ -245,15 +245,6 @@ export default function DashboardSupport() {
         </div>
       </div>
 
-      <footer className="footer">
-        <div className="container-fluid">
-          <div className="row">
-            <div className="col-12 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Support</span>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

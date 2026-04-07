@@ -53,9 +53,9 @@ export class AuthController {
   @Get('me')
   async me(@Req() req: Request & { user?: { sub?: string } }, @Res() res: Response) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     const profile = await this.authService.getProfile(sub);
-    if (!profile) return res.status(404).send({ message: 'Utilisateur non trouvé' });
+    if (!profile) return res.status(404).send({ message: 'User not found' });
     return res.json(profile);
   }
 
@@ -72,7 +72,7 @@ export class AuthController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     return this.authService.initiateTwoFactorEnable(sub, dto, res);
   }
 
@@ -83,7 +83,7 @@ export class AuthController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     return this.authService.confirmTwoFactorEnable(sub, dto, res);
   }
 
@@ -93,7 +93,7 @@ export class AuthController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     return this.authService.initiateTwoFactorDisable(sub, res);
   }
 
@@ -104,7 +104,7 @@ export class AuthController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     return this.authService.confirmTwoFactorDisable(sub, dto, res);
   }
 
@@ -114,7 +114,7 @@ export class AuthController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     return this.authService.downloadTwoFactorBackupCodes(sub, res);
   }
 

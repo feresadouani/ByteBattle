@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -745,15 +745,19 @@ export default function QueueModePage() {
                 <Header />
 
                 {/* Breadcrumb */}
-                <section className="breadcrumb_part">
+                <section className="breadcrumb_part loc-page-hero">
                     <div className="container">
                         <div className="row justify-content-center">
-                            <div className="col-lg-6">
+                            <div className="col-lg-8">
                                 <div className="breadcrumb_iner">
                                     <h2>Queue</h2>
-                                    <div className="breadcrumb_iner_item">
-                                        <p>Home <span>//</span> Mode <span>//</span> Queue</p>
-                                    </div>
+                                    <nav className="breadcrumb_iner_item" aria-label="Breadcrumb">
+                                        <p>
+                                            <Link to="/">Home</Link>{' '}
+                                            <span aria-hidden="true">//</span> Mode{' '}
+                                            <span aria-hidden="true">//</span> Queue
+                                        </p>
+                                    </nav>
                                 </div>
                             </div>
                         </div>

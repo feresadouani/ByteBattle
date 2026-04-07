@@ -101,35 +101,32 @@
     color: #2c3e50;
 }
 
+/* Native selects: min-height + line-height so option text isn’t clipped (Chrome / Edge) */
 .quiz-setup-card select.form-control {
-    padding-right: 44px;
-}
-
-/* Extra specificity for the quiz language dropdown (prevents global template styles from washing it out) */
-#language-select {
+    padding: 12px 44px 12px 16px;
+    min-height: 48px;
+    height: auto;
+    line-height: 1.45;
+    box-sizing: border-box;
     background-color: #ffffff !important;
     color: #2c3e50 !important;
     -webkit-text-fill-color: #2c3e50 !important;
     opacity: 1;
-    min-height: 44px;
-    line-height: 1.2;
+    vertical-align: middle;
 }
 
-#language-select:disabled {
+.quiz-setup-card select.form-control:disabled {
     background-color: #ecf0f1 !important;
     color: #2c3e50 !important;
     -webkit-text-fill-color: #2c3e50 !important;
     opacity: 1;
 }
 
-#language-select option {
-    background-color: #ffffff;
-    color: #2c3e50;
-}
-
 .quiz-setup-card select.form-control option {
     background-color: #ffffff;
     color: #2c3e50;
+    padding: 0.35rem 0.5rem;
+    line-height: 1.45;
 }
 
 .form-control:hover {
@@ -212,6 +209,26 @@
     background: #bdc3c7;
     cursor: not-allowed;
     opacity: 0.7;
+}
+
+.loading-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.loading-spinner {
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: white;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
 }
 
 /* ==================== Quiz In Progress ==================== */
@@ -359,6 +376,11 @@
     background: #e8f4f8;
     border-color: #667eea;
     font-weight: 600;
+    transform: scale(1.01);
+}
+
+.option-button:active:not(:disabled) {
+    transform: scale(0.98);
 }
 
 .option-button:disabled {
@@ -366,17 +388,127 @@
     cursor: not-allowed;
 }
 
+.option-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 8px;
+}
+
 .option-label {
     display: inline-block;
     min-width: 24px;
     font-weight: 700;
     color: #667eea;
-    margin-right: 12px;
+    font-size: 16px;
+}
+
+.option-key-hint {
+    font-size: 10px;
+    background: #e0e6ed;
+    color: #7f8c8d;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.option-button.selected .option-key-hint {
+    background: #667eea;
+    color: white;
 }
 
 .option-text {
     flex: 1;
     line-height: 1.5;
+    display: block;
+    width: 100%;
+}
+
+/* Modal Styling */
+.quiz-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    backdrop-filter: blur(4px);
+    animation: fadeIn 0.2s ease-out;
+}
+
+.quiz-modal {
+    background: white;
+    padding: 30px;
+    border-radius: 16px;
+    max-width: 400px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    animation: scaleIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes scaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.quiz-modal h3 {
+    font-size: 24px;
+    color: #2c3e50;
+    margin-bottom: 15px;
+}
+
+.quiz-modal p {
+    color: #7f8c8d;
+    line-height: 1.6;
+    margin-bottom: 25px;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.btn-modal-cancel,
+.btn-modal-submit {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-modal-cancel {
+    background: #ecf0f1;
+    color: #2c3e50;
+}
+
+.btn-modal-cancel:hover {
+    background: #bdc3c7;
+}
+
+.btn-modal-submit {
+    background: #e74c3c;
+    color: white;
+}
+
+.btn-modal-submit:hover {
+    background: #c0392b;
+    transform: translateY(-2px);
 }
 
 /* Navigation buttons */
@@ -827,6 +959,43 @@
 
 .btn-home:hover {
     background: #bdc3c7;
+}
+
+/* Confetti Celebration */
+.confetti-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 999;
+    overflow: hidden;
+}
+
+.confetti {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #f2d74e;
+    top: -10px;
+    border-radius: 2px;
+}
+
+.confetti.piece-0 { background: #f2d74e; left: 10%; animation: drop 3s infinite; }
+.confetti.piece-1 { background: #95c3de; left: 20%; animation: drop 2s infinite; }
+.confetti.piece-2 { background: #ff9a91; left: 30%; animation: drop 4s infinite; }
+.confetti.piece-3 { background: #f2d74e; left: 40%; animation: drop 3s infinite; }
+.confetti.piece-4 { background: #95c3de; left: 50%; animation: drop 2s infinite; }
+.confetti.piece-5 { background: #ff9a91; left: 60%; animation: drop 4s infinite; }
+.confetti.piece-6 { background: #f2d74e; left: 70%; animation: drop 3s infinite; }
+.confetti.piece-7 { background: #95c3de; left: 80%; animation: drop 2s infinite; }
+.confetti.piece-8 { background: #ff9a91; left: 90%; animation: drop 4s infinite; }
+.confetti.piece-9 { background: #f2d74e; left: 95%; animation: drop 3s infinite; }
+
+@keyframes drop {
+    0% { transform: translateY(0) rotate(0); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
 }
 
 /* ==================== Responsive Design ==================== */

@@ -1,15 +1,23 @@
-import { IsString, IsOptional, IsNumber } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsString, IsOptional, IsNumber, Min } from 'class-validator';
 
 export class UpdateRankDto {
     @IsString()
     @IsOptional()
+    @Transform(({ value }) =>
+        value === undefined || value === null ? value : typeof value === 'string' ? value.trim() : value,
+    )
     name_rank?: string;
 
-    @IsNumber()
     @IsOptional()
+    @Transform(({ value }) => (value === '' || value === null || value === undefined ? undefined : value))
+    @IsNumber()
+    @Min(0)
     rank_order?: number;
 
-    @IsNumber()
     @IsOptional()
+    @Transform(({ value }) => (value === '' || value === null || value === undefined ? undefined : value))
+    @IsNumber()
+    @Min(0)
     rank_points?: number;
 }

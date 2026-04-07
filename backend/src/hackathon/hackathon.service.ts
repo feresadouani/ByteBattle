@@ -63,7 +63,7 @@ export class HackathonService {
       return {
         canSubmit: false,
         reason:
-          'La soumission du dépôt GitHub ouvre 1 heure avant la fin du hackathon.',
+          'GitHub repository submission opens 1 hour before the hackathon ends.',
         opensAt,
         closesAt,
       };
@@ -71,7 +71,7 @@ export class HackathonService {
     if (now >= ends) {
       return {
         canSubmit: false,
-        reason: 'Ce hackathon est terminé.',
+        reason: 'This hackathon has ended.',
         closesAt,
       };
     }
@@ -85,11 +85,11 @@ export class HackathonService {
     }
   }
 
-  /** La date de début ne doit pas être antérieure au moment présent (serveur). */
+  /** Start date must not be before the current server time. */
   private assertStartNotInPast(startsAt: Date): void {
     if (startsAt.getTime() < Date.now()) {
       throw new BadRequestException(
-        'La date de début du hackathon ne peut pas être dans le passé.',
+        'Hackathon start date cannot be in the past.',
       );
     }
   }
@@ -105,7 +105,7 @@ export class HackathonService {
       const n = groupMemberCount;
       if (n == null || n < 2 || n > 50) {
         throw new BadRequestException(
-          'Pour un hackathon en groupe uniquement, indiquez le nombre de membres (entre 2 et 50).',
+          'For group-only hackathons, set the number of group members (between 2 and 50).',
         );
       }
       return { kind, groupMemberCount: n };
@@ -113,7 +113,7 @@ export class HackathonService {
     if (groupMemberCount != null) {
       if (groupMemberCount < 2 || groupMemberCount > 50) {
         throw new BadRequestException(
-          'Le nombre de membres du groupe doit être entre 2 et 50.',
+          'Group member count must be between 2 and 50.',
         );
       }
       return { kind, groupMemberCount };
