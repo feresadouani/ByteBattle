@@ -1,5 +1,9 @@
 .assistant-chat-card {
-  background: linear-gradient(180deg, rgba(16, 18, 38, 0.94), rgba(12, 14, 30, 0.96));
+  background: linear-gradient(
+    180deg,
+    rgba(16, 18, 38, 0.94),
+    rgba(12, 14, 30, 0.96)
+  );
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
@@ -168,7 +172,11 @@
 
 .assistant-convo-item.is-active {
   border-color: rgba(255, 96, 96, 0.45);
-  background: linear-gradient(135deg, rgba(255, 64, 64, 0.18), rgba(255, 64, 120, 0.14));
+  background: linear-gradient(
+    135deg,
+    rgba(255, 64, 64, 0.18),
+    rgba(255, 64, 120, 0.14)
+  );
 }
 
 .assistant-convo-title {
@@ -224,8 +232,16 @@
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background:
-    radial-gradient(circle at top right, rgba(255, 87, 87, 0.08), transparent 35%),
-    radial-gradient(circle at 20% 90%, rgba(64, 196, 255, 0.1), transparent 28%),
+    radial-gradient(
+      circle at top right,
+      rgba(255, 87, 87, 0.08),
+      transparent 35%
+    ),
+    radial-gradient(
+      circle at 20% 90%,
+      rgba(64, 196, 255, 0.1),
+      transparent 28%
+    ),
     rgba(0, 0, 0, 0.2);
 }
 
@@ -281,12 +297,20 @@
 }
 
 .assistant-bubble.mine {
-  background: linear-gradient(135deg, rgba(255, 64, 64, 0.2), rgba(255, 70, 120, 0.2));
+  background: linear-gradient(
+    135deg,
+    rgba(255, 64, 64, 0.2),
+    rgba(255, 70, 120, 0.2)
+  );
   border-color: rgba(255, 96, 96, 0.32);
 }
 
 .assistant-bubble.theirs {
-  background: linear-gradient(135deg, rgba(64, 196, 255, 0.17), rgba(93, 135, 255, 0.14));
+  background: linear-gradient(
+    135deg,
+    rgba(64, 196, 255, 0.17),
+    rgba(93, 135, 255, 0.14)
+  );
   border-color: rgba(96, 168, 255, 0.26);
 }
 
@@ -362,14 +386,18 @@
   border: 1px solid rgba(104, 176, 255, 0.25);
   color: #d9ecff;
   font-size: 0.88em;
-  font-family: 'Consolas', 'Courier New', monospace;
+  font-family: "Consolas", "Courier New", monospace;
 }
 
 .assistant-bubble-content pre {
   margin: 0.45rem 0;
   padding: 0.72rem;
   border-radius: 0.55rem;
-  background: linear-gradient(180deg, rgba(7, 12, 28, 0.98), rgba(8, 14, 34, 0.98));
+  background: linear-gradient(
+    180deg,
+    rgba(7, 12, 28, 0.98),
+    rgba(8, 14, 34, 0.98)
+  );
   border: 1px solid rgba(104, 176, 255, 0.28);
   color: #e8f4ff;
   overflow-x: auto;
@@ -489,7 +517,11 @@
   width: min(430px, 96vw);
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: linear-gradient(180deg, rgba(17, 20, 42, 0.98), rgba(10, 12, 30, 0.98));
+  background: linear-gradient(
+    180deg,
+    rgba(17, 20, 42, 0.98),
+    rgba(10, 12, 30, 0.98)
+  );
   box-shadow: 0 16px 45px rgba(0, 0, 0, 0.42);
   padding: 16px;
 }
@@ -532,7 +564,11 @@
 
 .assistant-modal-btn.primary {
   border-color: rgba(255, 96, 96, 0.48);
-  background: linear-gradient(135deg, rgba(255, 64, 64, 0.78), rgba(226, 42, 140, 0.82));
+  background: linear-gradient(
+    135deg,
+    rgba(255, 64, 64, 0.78),
+    rgba(226, 42, 140, 0.82)
+  );
   color: #ffffff;
 }
 

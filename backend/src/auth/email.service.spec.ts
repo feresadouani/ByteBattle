@@ -1,9 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EmailService } from './email.service';
 
+const mockSend = jest.fn();
+
+jest.mock('resend', () => ({
+  Resend: jest.fn().mockImplementation(() => ({
+    emails: { send: mockSend },
+  })),
+}));
+
 describe('EmailService', () => {
   let service: EmailService;
   const originalEnv = process.env;
+
+  const prevResend = process.env.RESEND_API_KEY;
+  const prevFrom = process.env.EMAIL_FROM;
 
   beforeEach(async () => {
     jest.resetModules();
@@ -30,7 +41,7 @@ describe('EmailService', () => {
   });
 
   describe('sendVerificationCode', () => {
-    it('should send verification email', async () => {
+    it('should send verification email via Resend', async () => {
       const email = 'test@example.com';
       const code = 'ABC123';
       const userName = 'John Doe';
