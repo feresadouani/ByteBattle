@@ -62,6 +62,17 @@ export class AuthService {
         return Array.from(codes);
     }
 
+    /** Cross-origin SPA (frontend ≠ backend) needs SameSite=None + Secure in production. */
+    private accessTokenCookieOptions(): import('express').CookieOptions {
+        const isProduction = process.env.NODE_ENV === 'production';
+        return {
+            httpOnly: true,
+            secure: isProduction,
+            sameSite: isProduction ? 'none' : 'lax',
+            path: '/',
+        };
+    }
+
     private async issueJwtCookie(user: User, res: Response) {
         const payload = { sub: String(user._id), email: user.email, role: user.role };
         const secret = process.env.JWT_SECRET;
@@ -70,12 +81,7 @@ export class AuthService {
             signOptions.expiresIn = parseExpiresIn(process.env.JWT_EXPIRESIN);
         }
         const access_token = await this.jwtService.signAsync(payload, signOptions);
-        const isProduction = process.env.NODE_ENV === 'production';
-        res.cookie('access_token', access_token, {
-            httpOnly: true,
-            secure: isProduction,
-            sameSite: isProduction ? 'strict' : 'lax',
-        });
+        res.cookie('access_token', access_token, this.accessTokenCookieOptions());
     }
 
     async validateUser(email: string, password: string): Promise<{ status: boolean, payload?: User, message?: string } | null> {
@@ -465,7 +471,7 @@ export class AuthService {
     }
 
     async logout(res: Response) {
-        res.clearCookie('access_token');
+        res.clearCookie('access_token', this.accessTokenCookieOptions());
         res.status(200).send({ message: 'Déconnexion réussie' });
     }
 
@@ -663,7 +669,7 @@ export class AuthService {
             const testCode = 'TEST123';
             const testName = 'Test User';
 
-            console.log(`[TEST] Starting email test (Resend API)...`);
+            console.log(`[TEST] Starting email test (Resend SMTP)...`);
             console.log(`[TEST] RESEND_API_KEY: ${process.env.RESEND_API_KEY ? '***HIDDEN***' : 'NOT SET'}`);
             console.log(`[TEST] EMAIL_FROM: ${process.env.EMAIL_FROM || '(default onboarding@resend.dev)'}`);
 

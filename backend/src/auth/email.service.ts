@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
+import { Resend } from 'resend';
 
 @Injectable()
 export class EmailService {
@@ -18,6 +19,7 @@ export class EmailService {
             this.logger.warn('RESEND_API_KEY is not set; outgoing mail will fail until it is configured.');
             this.resend = null;
         } else {
+            // API HTTPS (port 443) — évite les blocages / timeouts SMTP sur Render.
             this.resend = new Resend(apiKey);
         }
     }
@@ -74,48 +76,48 @@ export class EmailService {
     }
 
     async sendTwoFactorEnableCode(email: string, code: string, userName: string): Promise<void> {
-      try {
-        this.logger.log(`Sending 2FA enable confirmation email to ${email}`);
-        await this.sendHtml(
-          email,
-          '🔒 Confirm 2FA Activation - League of Code',
-          this.getTwoFactorEmailTemplate(code, userName, 'enable'),
-        );
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        this.logger.error(`Error sending 2FA enable email to ${email}: ${err.message}`, err.stack);
-        throw new Error('Failed to send 2FA enable email');
-      }
+        try {
+            this.logger.log(`Sending 2FA enable confirmation email to ${email}`);
+            await this.sendHtml(
+                email,
+                '🔒 Confirm 2FA Activation - League of Code',
+                this.getTwoFactorEmailTemplate(code, userName, 'enable'),
+            );
+        } catch (error) {
+            const err = error instanceof Error ? error : new Error(String(error));
+            this.logger.error(`Error sending 2FA enable email to ${email}: ${err.message}`, err.stack);
+            throw new Error('Failed to send 2FA enable email');
+        }
     }
 
     async sendTwoFactorLoginCode(email: string, code: string, userName: string): Promise<void> {
-      try {
-        this.logger.log(`Sending 2FA login code email to ${email}`);
-        await this.sendHtml(
-          email,
-          '🔐 Your 2FA Login Code - League of Code',
-          this.getTwoFactorEmailTemplate(code, userName, 'login'),
-        );
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        this.logger.error(`Error sending 2FA login email to ${email}: ${err.message}`, err.stack);
-        throw new Error('Failed to send 2FA login email');
-      }
+        try {
+            this.logger.log(`Sending 2FA login code email to ${email}`);
+            await this.sendHtml(
+                email,
+                '🔐 Your 2FA Login Code - League of Code',
+                this.getTwoFactorEmailTemplate(code, userName, 'login'),
+            );
+        } catch (error) {
+            const err = error instanceof Error ? error : new Error(String(error));
+            this.logger.error(`Error sending 2FA login email to ${email}: ${err.message}`, err.stack);
+            throw new Error('Failed to send 2FA login email');
+        }
     }
 
     async sendTwoFactorDisableCode(email: string, code: string, userName: string): Promise<void> {
-      try {
-        this.logger.log(`Sending 2FA disable confirmation email to ${email}`);
-        await this.sendHtml(
-          email,
-          '🧯 Confirm 2FA Disable - League of Code',
-          this.getTwoFactorEmailTemplate(code, userName, 'disable'),
-        );
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        this.logger.error(`Error sending 2FA disable email to ${email}: ${err.message}`, err.stack);
-        throw new Error('Failed to send 2FA disable email');
-      }
+        try {
+            this.logger.log(`Sending 2FA disable confirmation email to ${email}`);
+            await this.sendHtml(
+                email,
+                '🧯 Confirm 2FA Disable - League of Code',
+                this.getTwoFactorEmailTemplate(code, userName, 'disable'),
+            );
+        } catch (error) {
+            const err = error instanceof Error ? error : new Error(String(error));
+            this.logger.error(`Error sending 2FA disable email to ${email}: ${err.message}`, err.stack);
+            throw new Error('Failed to send 2FA disable email');
+        }
     }
 
     private getRegistrationEmailTemplate(code: string, userName: string): string {
