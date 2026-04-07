@@ -185,7 +185,7 @@ export default function DashboardLanguages() {
               <div className="col">
                 <div className="card">
                   <div className="card-body p-3">
-                    <h5 className="text-muted fs-13 text-uppercase mb-2">Total langages</h5>
+                    <h5 className="text-muted fs-13 text-uppercase mb-2">Total languages</h5>
                     <div className="d-flex align-items-center gap-2">
                       <span className="avatar-sm">
                         <span className="avatar-title bg-primary-subtle text-primary rounded-circle fs-22">
@@ -245,7 +245,7 @@ export default function DashboardLanguages() {
 
             <div className="card">
               <div className="card-header border-light justify-content-between">
-                <h4 className="card-title">Liste des langages</h4>
+                <h4 className="card-title">Language list</h4>
                 <div className="d-flex align-items-center gap-2">
                   <div className="app-search">
                     <input
@@ -268,17 +268,17 @@ export default function DashboardLanguages() {
                       setCurrentPage(1);
                     }}
                   >
-                    <option value={5}>5 lignes</option>
-                    <option value={10}>10 lignes</option>
-                    <option value={15}>15 lignes</option>
-                    <option value={20}>20 lignes</option>
-                    <option value={50}>50 lignes</option>
+                    <option value={5}>5 rows</option>
+                    <option value={10}>10 rows</option>
+                    <option value={15}>15 rows</option>
+                    <option value={20}>20 rows</option>
+                    <option value={50}>50 rows</option>
                   </select>
                 </div>
               </div>
               <div className="bg-light bg-opacity-25 p-2 text-center border-bottom border-dashed">
                 <p className="m-0">
-                  <b>{activeCount}</b> langage{activeCount > 1 ? 's' : ''} actif{activeCount > 1 ? 's' : ''} sur <span className="fw-medium">{languages.length}</span>
+                  <b>{activeCount}</b> active language{activeCount !== 1 ? 's' : ''} out of <span className="fw-medium">{languages.length}</span>
                 </p>
               </div>
               <div className="table-responsive">
@@ -300,7 +300,7 @@ export default function DashboardLanguages() {
                         <th>Name</th>
                         <th>Display name</th>
                         <th>Version</th>
-                        <th>Statut</th>
+                        <th>Status</th>
                         <th>Created</th>
                         <th style={{ width: 120 }}>Actions</th>
                       </tr>
@@ -334,7 +334,7 @@ export default function DashboardLanguages() {
                               </h5>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Statut</span>
+                              <span className="text-muted fs-12">Status</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 {language.isActive !== false ? (
                                   <span className="badge badge-soft-success">
@@ -351,7 +351,7 @@ export default function DashboardLanguages() {
                               <span className="text-muted fs-12">Created</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 {language.createdAt
-                                  ? new Date(language.createdAt).toLocaleDateString('fr-FR', {
+                                  ? new Date(language.createdAt).toLocaleDateString('en-US', {
                                       year: 'numeric',
                                       month: 'short',
                                       day: 'numeric',
@@ -399,7 +399,7 @@ export default function DashboardLanguages() {
                   <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div className="text-muted">
                       Showing <span className="fw-semibold">{start + 1}</span> to{' '}
-                      <span className="fw-semibold">{Math.min(start + rowsPerPage, filteredLanguages.length)}</span> sur{' '}
+                      <span className="fw-semibold">{Math.min(start + rowsPerPage, filteredLanguages.length)}</span> of{' '}
                       <span className="fw-semibold">{filteredLanguages.length}</span> entries
                     </div>
                     <nav>
@@ -466,7 +466,7 @@ export default function DashboardLanguages() {
           <div className="user-form-modal" onClick={(e) => e.stopPropagation()}>
             <div className="user-form-modal__header">
               <h5 className="user-form-modal__title">Add language</h5>
-              <button type="button" className="user-form-modal__close" onClick={closeAddModal} aria-label="Fermer">
+              <button type="button" className="user-form-modal__close" onClick={closeAddModal} aria-label="Close">
                 <i className="ti ti-x" />
               </button>
             </div>
@@ -493,7 +493,7 @@ export default function DashboardLanguages() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ex: Java, PHP, Python (optionnel)"
+                  placeholder="e.g. Java, PHP, Python (optional)"
                   value={languageForm.displayName}
                   onChange={(e) => setLanguageForm((f) => ({ ...f, displayName: e.target.value }))}
                 />
@@ -503,7 +503,7 @@ export default function DashboardLanguages() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ex: 17, 8.1, 3.11 (optionnel)"
+                  placeholder="e.g. 17, 8.1, 3.11 (optional)"
                   value={languageForm.version}
                   onChange={(e) => setLanguageForm((f) => ({ ...f, version: e.target.value }))}
                 />
@@ -530,7 +530,7 @@ export default function DashboardLanguages() {
                   {submitLoading ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-                      Ajout...
+                      Adding...
                     </>
                   ) : (
                     'Add'
@@ -548,7 +548,7 @@ export default function DashboardLanguages() {
           <div className="user-form-modal" onClick={(e) => e.stopPropagation()}>
             <div className="user-form-modal__header">
               <h5 className="user-form-modal__title">Edit language</h5>
-              <button type="button" className="user-form-modal__close" onClick={closeEditModal} aria-label="Fermer">
+              <button type="button" className="user-form-modal__close" onClick={closeEditModal} aria-label="Close">
                 <i className="ti ti-x" />
               </button>
             </div>
@@ -575,7 +575,7 @@ export default function DashboardLanguages() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ex: Java, PHP, Python (optionnel)"
+                  placeholder="e.g. Java, PHP, Python (optional)"
                   value={languageForm.displayName}
                   onChange={(e) => setLanguageForm((f) => ({ ...f, displayName: e.target.value }))}
                 />
@@ -585,7 +585,7 @@ export default function DashboardLanguages() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ex: 17, 8.1, 3.11 (optionnel)"
+                  placeholder="e.g. 17, 8.1, 3.11 (optional)"
                   value={languageForm.version}
                   onChange={(e) => setLanguageForm((f) => ({ ...f, version: e.target.value }))}
                 />
@@ -612,7 +612,7 @@ export default function DashboardLanguages() {
                   {submitLoading ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-                      Enregistrement...
+                      Saving...
                     </>
                   ) : (
                     'Save'
@@ -624,20 +624,6 @@ export default function DashboardLanguages() {
         </div>
       )}
 
-      <footer className="footer">
-        <div className="container-fluid">
-          <div className="row">
-            <div className="col-md-6 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Languages</span>
-            </div>
-            <div className="col-md-6">
-              <div className="text-md-end d-none d-md-block">
-                <Link to="/">Back to site</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

@@ -6,16 +6,16 @@ export class SendRegistrationOtpDto {
     email: string;
 
     @IsString()
-    @IsNotEmpty({ message: 'Le prénom est requis' })
+    @IsNotEmpty({ message: 'First name is required' })
     firstname: string;
 
     @IsString()
-    @IsNotEmpty({ message: 'Le nom est requis' })
+    @IsNotEmpty({ message: 'Last name is required' })
     lastname: string;
 
     @IsString()
     @IsNotEmpty()
-    @MinLength(6, { message: 'Le mot de passe doit contenir au moins 6 caractères' })
+    @MinLength(6, { message: 'Password must be at least 6 characters' })
     @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{6,}$/, {
         message: 'Password must contain at least one uppercase letter, one lowercase letter, one number and one special character',
     })

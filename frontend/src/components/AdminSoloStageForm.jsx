@@ -97,7 +97,10 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
   return (
     <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.7)' }} role="dialog" aria-modal="true">
       <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div className="modal-content" style={{ backgroundColor: '#1a1a2e', color: 'white' }}>
+        <div
+          className="modal-content dashboard-admin-modal"
+          style={{ backgroundColor: '#1a1a2e', color: '#fff' }}
+        >
           <div className="modal-header" style={{ borderBottom: '1px solid #4a4a6e' }}>
             <h5 className="modal-title">Create Solo Stage</h5>
             <button type="button" className="close text-white" onClick={onClose} aria-label="Close dialog">

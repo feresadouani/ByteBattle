@@ -14,7 +14,7 @@ export class AssistantController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
 
     const conversations = await this.assistantService.listConversations(String(sub));
     return res.json({ conversations });
@@ -26,7 +26,7 @@ export class AssistantController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
 
     const convo = await this.assistantService.createConversation(String(sub));
     return res.status(201).json({
@@ -49,7 +49,7 @@ export class AssistantController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
 
     const conversation = await this.assistantService.updateConversation(
       String(sub),
@@ -66,7 +66,7 @@ export class AssistantController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
 
     await this.assistantService.deleteConversation(String(sub), conversationId);
     return res.status(204).send();
@@ -79,7 +79,7 @@ export class AssistantController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
     const convo = await this.assistantService.getConversation(String(sub), conversationId);
     return res.json({
       conversationId: String(convo._id),
@@ -95,7 +95,7 @@ export class AssistantController {
     @Res() res: Response,
   ) {
     const sub = req.user?.sub;
-    if (!sub) return res.status(401).send({ message: 'Non authentifié' });
+    if (!sub) return res.status(401).send({ message: 'Not authenticated' });
 
     const result = await this.assistantService.sendMessage(String(sub), dto.content, dto.conversationId);
     return res.json(result);
