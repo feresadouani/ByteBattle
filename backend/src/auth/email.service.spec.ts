@@ -1,10 +1,26 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EmailService } from './email.service';
 
+const mockSend = jest.fn();
+
+jest.mock('resend', () => ({
+  Resend: jest.fn().mockImplementation(() => ({
+    emails: { send: mockSend },
+  })),
+}));
+
 describe('EmailService', () => {
   let service: EmailService;
 
+  const prevResend = process.env.RESEND_API_KEY;
+  const prevFrom = process.env.EMAIL_FROM;
+
   beforeEach(async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    process.env.EMAIL_FROM = 'League of Code <onboarding@resend.dev>';
+    mockSend.mockReset();
+    mockSend.mockResolvedValue({ data: { id: 'email-id-1' }, error: null });
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [EmailService],
     }).compile();
@@ -12,99 +28,90 @@ describe('EmailService', () => {
     service = module.get<EmailService>(EmailService);
   });
 
+  afterAll(() => {
+    process.env.RESEND_API_KEY = prevResend;
+    process.env.EMAIL_FROM = prevFrom;
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
 
   describe('sendVerificationCode', () => {
-    it('should send verification email', async () => {
+    it('should send verification email via Resend', async () => {
       const email = 'test@example.com';
       const code = 'ABC123';
       const userName = 'John Doe';
 
-      // Mock the transporter
-      service['transporter'].sendMail = jest.fn().mockResolvedValue({
-        messageId: '<mock-id@example.com>',
-      });
-
       await service.sendVerificationCode(email, code, userName);
 
-      expect(service['transporter'].sendMail).toHaveBeenCalledWith(
+      expect(mockSend).toHaveBeenCalledWith(
         expect.objectContaining({
-          to: email,
-          from: expect.stringContaining('gmail.com'),
+          to: [email],
+          from: 'League of Code <onboarding@resend.dev>',
           subject: expect.stringContaining('Verification Code'),
           html: expect.stringContaining(code),
-        })
+        }),
       );
     });
 
     it('should throw error if email sending fails', async () => {
-      service['transporter'].sendMail = jest
-        .fn()
-        .mockRejectedValue(new Error('SMTP Error'));
+      mockSend.mockResolvedValue({
+        data: null,
+        error: { message: 'Resend API error', name: 'validation_error' },
+      });
 
-      await expect(
-        service.sendVerificationCode('test@example.com', 'ABC123', 'John')
-      ).rejects.toThrow('Failed to send verification email');
+      await expect(service.sendVerificationCode('test@example.com', 'ABC123', 'John')).rejects.toThrow(
+        'Failed to send verification email',
+      );
     });
 
     it('should include warning message in email', async () => {
-      service['transporter'].sendMail = jest.fn().mockResolvedValue({});
-
       await service.sendVerificationCode('test@example.com', 'ABC123', 'John');
 
-      const callArgs = service['transporter'].sendMail.mock.calls[0][0];
-      expect(callArgs.html).toContain('did not request');
-      expect(callArgs.html).toContain('contact our support');
+      const payload = mockSend.mock.calls[0][0];
+      expect(payload.html).toContain('did not request');
+      expect(payload.html).toContain('contact our support');
     });
 
     it('should include security notice about code confidentiality', async () => {
-      service['transporter'].sendMail = jest.fn().mockResolvedValue({});
-
       await service.sendVerificationCode('test@example.com', 'ABC123', 'John');
 
-      const callArgs = service['transporter'].sendMail.mock.calls[0][0];
-      expect(callArgs.html).toContain('Never share this verification code');
-      expect(callArgs.html).toContain('confidential');
-      expect(callArgs.html).toContain('10 minutes');
+      const payload = mockSend.mock.calls[0][0];
+      expect(payload.html).toContain('Never share this verification code');
+      expect(payload.html).toContain('confidential');
+      expect(payload.html).toContain('10 minutes');
     });
 
-    it('should use correct sender email', async () => {
-      service['transporter'].sendMail = jest.fn().mockResolvedValue({});
-
+    it('should use configured sender (Resend from)', async () => {
       await service.sendVerificationCode('test@example.com', 'ABC123', 'John');
 
-      const callArgs = service['transporter'].sendMail.mock.calls[0][0];
-      expect(callArgs.from).toMatch(/gmail\.com/);
+      const payload = mockSend.mock.calls[0][0];
+      expect(payload.from).toContain('League of Code');
+      expect(payload.from).toContain('onboarding@resend.dev');
     });
   });
 
   describe('email template', () => {
     it('should generate valid HTML template', async () => {
-      service['transporter'].sendMail = jest.fn().mockResolvedValue({});
-
       await service.sendVerificationCode('test@example.com', 'ABC123', 'John Doe');
 
-      const callArgs = service['transporter'].sendMail.mock.calls[0][0];
-      const html = callArgs.html;
+      const payload = mockSend.mock.calls[0][0];
+      const html = payload.html;
 
-      // Verify critical sections are present
       expect(html).toContain('<!DOCTYPE html>');
-      expect(html).toContain('<html>');
+      expect(html).toContain('<html');
       expect(html).toContain('</html>');
       expect(html).toContain('ABC123');
       expect(html).toContain('John Doe');
     });
 
     it('should include expiration information', async () => {
-      service['transporter'].sendMail = jest.fn().mockResolvedValue({});
-
       await service.sendVerificationCode('test@example.com', 'ABC123', 'John');
 
-      const callArgs = service['transporter'].sendMail.mock.calls[0][0];
-      expect(callArgs.html).toContain('10 minutes');
-      expect(callArgs.html).toContain('expire');
+      const payload = mockSend.mock.calls[0][0];
+      expect(payload.html).toContain('10 minutes');
+      expect(payload.html).toContain('expire');
     });
   });
 });

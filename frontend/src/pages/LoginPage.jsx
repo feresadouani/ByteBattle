@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config/api';
 import './AuthGame.css';
 import logo from '../assets/img/logo.png';
 
@@ -18,6 +19,8 @@ const PARTICLES = [
   { symbol: '::', left: '45%', duration: '20s', delay: '6s', size: 13 },
   { symbol: '??', left: '92%', duration: '15s', delay: '4s', size: 12 },
 ];
+
+const API = API_BASE_URL;
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -78,7 +81,7 @@ export default function LoginPage() {
 
     try {
       const { data } = await axios.post(
-        'http://localhost:3000/auth/login',
+        `${API}/auth/login`,
         { email: emailValue, password: e.target.password.value },
         { withCredentials: true }
       );
@@ -95,7 +98,7 @@ export default function LoginPage() {
       }
 
       await refetch();
-      const { data: me } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      const { data: me } = await axios.get(`${API}/auth/me`, { withCredentials: true });
       if (me?.role === 'ADMIN') navigate('/dashboard');
       else navigate('/');
     } catch (err) {
@@ -180,12 +183,12 @@ export default function LoginPage() {
     setTwoFaLoading(true);
     try {
       await axios.post(
-        'http://localhost:3000/auth/2fa/login/verify',
+        `${API}/auth/2fa/login/verify`,
         { userId: twoFaUserId, code },
         { withCredentials: true },
       );
       await refetch();
-      const { data } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      const { data } = await axios.get(`${API}/auth/me`, { withCredentials: true });
       if (data?.role === 'ADMIN') navigate('/dashboard');
       else navigate('/');
     } catch (err) {
@@ -248,7 +251,7 @@ export default function LoginPage() {
     }
     setFpLoading(true);
     try {
-      const { data } = await axios.post('http://localhost:3000/auth/password-change/initiate', {
+      const { data } = await axios.post(`${API}/auth/password-change/initiate`, {
         email: fpEmail,
       });
       setFpUserId(data.userId);
@@ -308,7 +311,7 @@ export default function LoginPage() {
     if (code.length < 6) { setFpError('Please enter the full 6-character code.'); return; }
     setFpLoading(true);
     try {
-      await axios.post('http://localhost:3000/auth/password-change/verify-code', {
+      await axios.post(`${API}/auth/password-change/verify-code`, {
         userId: fpUserId,
         email: fpEmail,
         verificationCode: code,
@@ -327,7 +330,7 @@ export default function LoginPage() {
     if (resendCooldown > 0) return;
     setFpError(''); setFpLoading(true);
     try {
-      const { data } = await axios.post('http://localhost:3000/auth/password-change/initiate', {
+      const { data } = await axios.post(`${API}/auth/password-change/initiate`, {
         email: fpEmail,
       });
       setFpUserId(data.userId);
@@ -357,7 +360,7 @@ export default function LoginPage() {
     }
     setFpLoading(true);
     try {
-      await axios.post('http://localhost:3000/auth/password-change/change-password', {
+      await axios.post(`${API}/auth/password-change/change-password`, {
         userId: fpUserId,
         email: fpEmail,
         newPassword: fpNewPassword,

@@ -1,122 +1,119 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 @Injectable()
 export class EmailService {
-    private transporter: nodemailer.Transporter;
+    private readonly resend: Resend | null;
+    private readonly mailFrom: string;
     private logger = new Logger('EmailService');
 
     constructor() {
-        // Configure email service
-        const emailUser = process.env.EMAIL_USER || 'loc.organization@gmail.com';
-        const emailPassword = process.env.EMAIL_PASSWORD || '';
+        const apiKey = process.env.RESEND_API_KEY?.trim() || '';
+        this.mailFrom =
+            process.env.EMAIL_FROM?.trim() || 'League of Code <onboarding@resend.dev>';
 
-        this.logger.log(`Initializing Email Service with user: ${emailUser}`);
+        this.logger.log(`Initializing Email Service (Resend API), from: ${this.mailFrom}`);
 
-        this.transporter = nodemailer.createTransport({
-            service: 'gmail',
-            auth: {
-                user: emailUser,
-                pass: emailPassword,
-            },
+        if (!apiKey) {
+            this.logger.warn('RESEND_API_KEY is not set; outgoing mail will fail until it is configured.');
+            this.resend = null;
+        } else {
+            this.resend = new Resend(apiKey);
+        }
+    }
+
+    private async sendHtml(to: string, subject: string, html: string): Promise<void> {
+        if (!this.resend) {
+            throw new Error('RESEND_API_KEY is not configured');
+        }
+
+        const result = await this.resend.emails.send({
+            from: this.mailFrom,
+            to: [to],
+            subject,
+            html,
         });
 
-        // Verify connection
-        this.transporter.verify((error, success) => {
-            if (error) {
-                this.logger.error('SMTP connection error:', error.message);
-            } else {
-                this.logger.log('SMTP connection successful');
-            }
-        });
+        if (result.error) {
+            const msg = result.error.message;
+            this.logger.error(`Resend API error for ${to}: ${msg} (${result.error.name})`);
+            throw new Error(msg || 'Failed to send email via Resend');
+        }
+
+        this.logger.log(`Email sent to ${to}, id: ${result.data?.id ?? 'n/a'}`);
     }
 
     async sendVerificationCode(email: string, code: string, userName: string): Promise<void> {
-        const mailOptions = {
-            from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
-            to: email,
-            subject: '🔐 Verification Code for Password Change - League of Code',
-            html: this.getPasswordChangeEmailTemplate(code, userName),
-        };
-
         try {
             this.logger.log(`Sending password-change verification email to ${email}`);
-            const result = await this.transporter.sendMail(mailOptions);
-            this.logger.log(`Verification email sent successfully to ${email}. MessageID: ${result.messageId}`);
+            await this.sendHtml(
+                email,
+                '🔐 Verification Code for Password Change - League of Code',
+                this.getPasswordChangeEmailTemplate(code, userName),
+            );
         } catch (error) {
-            this.logger.error(`Error sending email to ${email}: ${error.message}`, error);
+            const err = error instanceof Error ? error : new Error(String(error));
+            this.logger.error(`Error sending email to ${email}: ${err.message}`, err.stack);
             throw new Error('Failed to send verification email');
         }
     }
 
     async sendRegistrationOtp(email: string, code: string, userName: string): Promise<void> {
-        const mailOptions = {
-            from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
-            to: email,
-            subject: '✅ Confirm Your League of Code Account',
-            html: this.getRegistrationEmailTemplate(code, userName),
-        };
-
         try {
             this.logger.log(`Sending registration OTP email to ${email}`);
-            const result = await this.transporter.sendMail(mailOptions);
-            this.logger.log(`Registration OTP email sent successfully to ${email}. MessageID: ${result.messageId}`);
+            await this.sendHtml(
+                email,
+                '✅ Confirm Your League of Code Account',
+                this.getRegistrationEmailTemplate(code, userName),
+            );
         } catch (error) {
-            this.logger.error(`Error sending registration OTP email to ${email}: ${error.message}`, error);
+            const err = error instanceof Error ? error : new Error(String(error));
+            this.logger.error(`Error sending registration OTP email to ${email}: ${err.message}`, err.stack);
             throw new Error('Failed to send registration OTP email');
         }
     }
 
     async sendTwoFactorEnableCode(email: string, code: string, userName: string): Promise<void> {
-      const mailOptions = {
-        from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
-        to: email,
-        subject: '🔒 Confirm 2FA Activation - League of Code',
-        html: this.getTwoFactorEmailTemplate(code, userName, 'enable'),
-      };
-
       try {
         this.logger.log(`Sending 2FA enable confirmation email to ${email}`);
-        const result = await this.transporter.sendMail(mailOptions);
-        this.logger.log(`2FA enable email sent successfully to ${email}. MessageID: ${result.messageId}`);
+        await this.sendHtml(
+          email,
+          '🔒 Confirm 2FA Activation - League of Code',
+          this.getTwoFactorEmailTemplate(code, userName, 'enable'),
+        );
       } catch (error) {
-        this.logger.error(`Error sending 2FA enable email to ${email}: ${error.message}`, error);
+        const err = error instanceof Error ? error : new Error(String(error));
+        this.logger.error(`Error sending 2FA enable email to ${email}: ${err.message}`, err.stack);
         throw new Error('Failed to send 2FA enable email');
       }
     }
 
     async sendTwoFactorLoginCode(email: string, code: string, userName: string): Promise<void> {
-      const mailOptions = {
-        from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
-        to: email,
-        subject: '🔐 Your 2FA Login Code - League of Code',
-        html: this.getTwoFactorEmailTemplate(code, userName, 'login'),
-      };
-
       try {
         this.logger.log(`Sending 2FA login code email to ${email}`);
-        const result = await this.transporter.sendMail(mailOptions);
-        this.logger.log(`2FA login code email sent successfully to ${email}. MessageID: ${result.messageId}`);
+        await this.sendHtml(
+          email,
+          '🔐 Your 2FA Login Code - League of Code',
+          this.getTwoFactorEmailTemplate(code, userName, 'login'),
+        );
       } catch (error) {
-        this.logger.error(`Error sending 2FA login email to ${email}: ${error.message}`, error);
+        const err = error instanceof Error ? error : new Error(String(error));
+        this.logger.error(`Error sending 2FA login email to ${email}: ${err.message}`, err.stack);
         throw new Error('Failed to send 2FA login email');
       }
     }
 
     async sendTwoFactorDisableCode(email: string, code: string, userName: string): Promise<void> {
-      const mailOptions = {
-        from: `"League of Code" <${process.env.EMAIL_USER || 'loc.organization@gmail.com'}>`,
-        to: email,
-        subject: '🧯 Confirm 2FA Disable - League of Code',
-        html: this.getTwoFactorEmailTemplate(code, userName, 'disable'),
-      };
-
       try {
         this.logger.log(`Sending 2FA disable confirmation email to ${email}`);
-        const result = await this.transporter.sendMail(mailOptions);
-        this.logger.log(`2FA disable email sent successfully to ${email}. MessageID: ${result.messageId}`);
+        await this.sendHtml(
+          email,
+          '🧯 Confirm 2FA Disable - League of Code',
+          this.getTwoFactorEmailTemplate(code, userName, 'disable'),
+        );
       } catch (error) {
-        this.logger.error(`Error sending 2FA disable email to ${email}: ${error.message}`, error);
+        const err = error instanceof Error ? error : new Error(String(error));
+        this.logger.error(`Error sending 2FA disable email to ${email}: ${err.message}`, err.stack);
         throw new Error('Failed to send 2FA disable email');
       }
     }

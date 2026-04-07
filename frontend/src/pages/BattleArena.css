@@ -1,5 +1,155 @@
 /* Battle arena – WCAG focus visible and reduced motion */
 
+/* Two columns: equal stretch, consistent gutters on Bootstrap 4 */
+.battle-arena-main-row {
+  align-items: stretch;
+}
+
+.battle-arena-main-row > [class*='col-'] {
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 768px) {
+  .battle-arena-main-row > [class*='col-'] {
+    margin-bottom: 0;
+  }
+}
+
+.battle-problem-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  max-height: min(720px, 85vh);
+}
+
+.battle-problem-card .card-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.battle-solution-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+}
+
+/* Editor region: clip Monaco so it cannot paint over the footer / verdict */
+.battle-editor-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 300px;
+  max-height: min(560px, 62vh);
+  overflow: hidden;
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
+
+/* Monaco needs a minimum block height — height="100%" otherwise collapses */
+.battle-monaco-host {
+  flex: 1 1 auto;
+  min-height: min(340px, 48vh);
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Verdict + meta below editor — always above Monaco stacking */
+.battle-results-footer {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 3;
+  background: #2a2a3e;
+  border-top: 2px solid #4a4a6e;
+  padding: 1rem 1.15rem 1.25rem;
+}
+
+.battle-footer-actions {
+  gap: 0.5rem;
+}
+
+.battle-header-card .battle-status-badge {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 0.5rem 0.65rem;
+  text-align: center;
+}
+
+/* Bootstrap badges on dark footer — keep contrast */
+.battle-ai-verdict__winner-pill.badge-success {
+  color: #0b1219;
+  background-color: #69f0ae;
+}
+
+.battle-ai-verdict__winner-pill.badge-secondary {
+  background-color: #5c5c7a;
+  color: #f0f0f5;
+}
+
+.battle-ai-verdict {
+  background: linear-gradient(135deg, #1a2230 0%, #1e2a38 100%);
+  border-radius: 12px;
+  border-left: 4px solid #00cfd5;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  padding: 1.25rem 1.35rem 1.35rem;
+  margin-bottom: 1rem;
+}
+
+.battle-ai-verdict__title {
+  margin: 0 0 0.85rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #7ee8f9;
+  letter-spacing: 0.02em;
+}
+
+.battle-ai-verdict__text {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: #f0f4fa;
+  font-style: normal;
+}
+
+.battle-ai-verdict__text .battle-verdict-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 0.2rem 0.2rem 0;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-style: normal;
+  border-radius: 6px;
+  background: #00bfd4;
+  color: #0b1219;
+}
+
+.battle-ai-verdict__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(74, 74, 110, 0.6);
+}
+
+.battle-ai-verdict__winner-pill {
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.battle-ai-verdict__xp {
+  margin: 0;
+  font-weight: 700;
+  color: #ffe082;
+}
+
 .battle-action-btn:focus-visible {
   outline: 2px solid #6c63ff;
   outline-offset: 2px;

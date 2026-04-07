@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config/api';
 import './AuthGame.css';
 import logo from '../assets/img/logo.png';
 
@@ -17,6 +18,8 @@ const PARTICLES = [
   { symbol: '::', left: '42%', duration: '23s', delay: '7s', size: 13 },
   { symbol: '??', left: '95%', duration: '16s', delay: '5s', size: 12 },
 ];
+
+const API = API_BASE_URL;
 
 export default function SignUpPage() {
   const navigate = useNavigate();
@@ -72,7 +75,7 @@ export default function SignUpPage() {
     }
     setLoading(true);
     try {
-      await axios.post('http://localhost:3000/auth/register/send-otp', {
+      await axios.post(`${API}/auth/register/send-otp`, {
         email: formData.email,
         firstname: formData.firstname,
         lastname: formData.lastname,
@@ -133,7 +136,7 @@ export default function SignUpPage() {
     setLoading(true);
     try {
       await axios.post(
-        'http://localhost:3000/auth/register/verify-otp',
+        `${API}/auth/register/verify-otp`,
         { email: formData.email, firstname: formData.firstname, lastname: formData.lastname, password: formData.password, otp: code },
         { withCredentials: true }
       );
@@ -150,7 +153,7 @@ export default function SignUpPage() {
     if (resendCooldown > 0) return;
     setError(''); setLoading(true);
     try {
-      await axios.post('http://localhost:3000/auth/register/send-otp', {
+      await axios.post(`${API}/auth/register/send-otp`, {
         email: formData.email, firstname: formData.firstname, lastname: formData.lastname, password: formData.password,
       });
       setOtp(['', '', '', '', '', '']);
