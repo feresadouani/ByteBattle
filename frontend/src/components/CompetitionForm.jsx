@@ -39,8 +39,29 @@ export default function CompetitionForm({ onClose, onSuccess }) {
         testCases: [{ input: '', expectedOutput: '' }],
         maxParticipants: 2,
     });
+    const [languages, setLanguages] = useState([]);
+    const [loadingLanguages, setLoadingLanguages] = useState(true);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        const fetchLanguages = async () => {
+            try {
+                const { data } = await axios.get(`${API}/languages/active`, { withCredentials: true });
+                setLanguages(Array.isArray(data) ? data : []);
+                if (data && data.length > 0) {
+                    // Try to find javascript or default to first
+                    const hasJS = data.find(l => l.name === 'javascript');
+                    setFormData(prev => ({ ...prev, language: hasJS ? 'javascript' : data[0].name }));
+                }
+            } catch (err) {
+                console.error('Failed to load languages:', err);
+            } finally {
+                setLoadingLanguages(false);
+            }
+        };
+        fetchLanguages();
+    }, []);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -240,10 +261,22 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                                     style={formControlStyle}
                                     aria-required="true"
                                 >
-                                    <option value="javascript">JavaScript</option>
-                                    <option value="python">Python</option>
-                                    <option value="java">Java</option>
-                                    <option value="cpp">C++</option>
+                                    {loadingLanguages ? (
+                                        <option value="">Loading languages...</option>
+                                    ) : languages.length > 0 ? (
+                                        languages.map(lang => (
+                                            <option key={lang._id} value={lang.name}>
+                                                {lang.displayName || lang.name}
+                                            </option>
+                                        ))
+                                    ) : (
+                                        <>
+                                            <option value="javascript">JavaScript</option>
+                                            <option value="python">Python</option>
+                                            <option value="java">Java</option>
+                                            <option value="cpp">C++</option>
+                                        </>
+                                    )}
                                 </select>
                             </div>
 

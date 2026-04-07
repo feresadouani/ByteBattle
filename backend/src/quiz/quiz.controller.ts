@@ -9,11 +9,12 @@ export class QuizController {
 
   @Post('generate')
   @Public()
-  async generateQuiz(@Body('language') language: string) {
+  async generateQuiz(@Body() body: { language: string; difficulty?: string; numQuestions?: number }) {
+    const { language, difficulty, numQuestions } = body;
     if (!language) {
       throw new BadRequestException('Language is required');
     }
-    return await this.aiQuizService.generateQuiz(language);
+    return await this.aiQuizService.generateQuiz(language, difficulty || 'medium', numQuestions || 10);
   }
 
   @Get(':id')

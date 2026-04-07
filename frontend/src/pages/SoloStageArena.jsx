@@ -16,6 +16,13 @@ const toMonacoLanguage = (lang) => {
   if (l === 'py' || l === 'python') return 'python';
   if (l === 'js' || l === 'javascript') return 'javascript';
   if (l === 'java') return 'java';
+  if (l === 'php') return 'php';
+  if (l === 'csharp' || l === 'cs' || l === 'c#') return 'csharp';
+  if (l === 'go' || l === 'golang') return 'go';
+  if (l === 'rust' || l === 'rs') return 'rust';
+  if (l === 'html') return 'html';
+  if (l === 'css') return 'css';
+  if (l === 'sql') return 'sql';
   return 'javascript';
 };
 

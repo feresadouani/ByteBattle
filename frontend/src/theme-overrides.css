@@ -1,0 +1,126 @@
+/* League of Codes — couche de design globale (après index.css, avant le template) */
+:root {
+  --loc-font: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --loc-cyan: #00cfd5;
+  --loc-cyan-soft: rgba(0, 207, 213, 0.35);
+  --loc-magenta: #c6019a;
+  --loc-magenta-soft: rgba(198, 1, 154, 0.22);
+  --loc-violet: #6366f1;
+  --loc-bg-deep: #0a0a0f;
+  --loc-header-scrolled: rgba(14, 14, 22, 0.94);
+  --loc-dropdown-bg: #1e1e2e;
+  --loc-dropdown-border: rgba(0, 207, 213, 0.22);
+  --loc-dropdown-hover: rgba(0, 207, 213, 0.14);
+  --loc-link: #6ec9ff;
+  --loc-link-hover: #b8e8ff;
+  --loc-text-muted: rgba(200, 205, 220, 0.88);
+  --loc-radius-sm: 8px;
+  --loc-transition: 0.22s ease;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+html,
+body,
+.body_bg {
+  font-family: var(--loc-font);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--loc-cyan-soft);
+  color: #fff;
+}
+
+/* Fond atmosphérique pour le shell principal */
+.body_bg {
+  background-color: var(--loc-bg-deep) !important;
+  background-image:
+    radial-gradient(ellipse 100% 70% at 50% -15%, rgba(0, 207, 213, 0.09), transparent 52%),
+    radial-gradient(ellipse 65% 45% at 100% 40%, rgba(198, 1, 154, 0.065), transparent 48%),
+    radial-gradient(ellipse 55% 40% at 0% 80%, rgba(99, 102, 241, 0.05), transparent 45%) !important;
+  background-attachment: fixed;
+}
+
+/* Pied de page */
+.footer_part {
+  position: relative;
+  background: linear-gradient(180deg, #0e0e16 0%, #07070c 100%) !important;
+  border-top: 1px solid rgba(0, 207, 213, 0.12);
+}
+
+.footer_part::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(0, 207, 213, 0.45),
+    rgba(198, 1, 154, 0.35),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.footer_part .single_footer_part h4 {
+  color: #f2f2f8;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+}
+
+.footer_part .single_footer_part p,
+.footer_part .about_text,
+.footer_part .contact_line {
+  color: var(--loc-text-muted);
+}
+
+.footer_part .single_footer_part .list-unstyled li a {
+  transition: color var(--loc-transition), transform var(--loc-transition);
+}
+
+.footer_part .single_footer_part .list-unstyled li a:hover {
+  color: var(--loc-link) !important;
+}
+
+.footer_part .social_list a {
+  transition: color var(--loc-transition), transform 0.2s ease;
+}
+
+.footer_part .social_list a:hover {
+  color: var(--loc-cyan) !important;
+  transform: translateY(-2px);
+}
+
+.footer_part .copygight_text,
+.footer_part .copyright_text {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.footer_part .copygight_text p,
+.footer_part .copyright_text p {
+  color: rgba(180, 185, 200, 0.85);
+}
+
+/* Boutons principaux du template — léger halo au focus */
+.body_bg .btn_1:focus-visible,
+.body_bg .btn_2:focus-visible {
+  outline: 2px solid var(--loc-cyan);
+  outline-offset: 3px;
+}
