@@ -13,6 +13,9 @@ describe('EmailService', () => {
   let service: EmailService;
   const originalEnv = process.env;
 
+  const prevResend = process.env.RESEND_API_KEY;
+  const prevFrom = process.env.EMAIL_FROM;
+
   beforeEach(async () => {
     jest.resetModules();
     process.env = {
