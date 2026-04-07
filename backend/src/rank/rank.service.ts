@@ -5,12 +5,14 @@ import { Rank } from './rank.entity';
 import { ObjectId } from 'mongodb';
 import { CreateRankDto } from './dto/create-rank.dto';
 import { UpdateRankDto } from './dto/update-rank.dto';
+import { UserService } from '../user/user.service';
 
 @Injectable()
 export class RankService {
     constructor(
         @InjectRepository(Rank)
         private rankRepository: Repository<Rank>,
+        private userService: UserService,
     ) { }
 
     /**
@@ -105,7 +107,16 @@ export class RankService {
 
         rank.updatedAt = new Date();
 
-        return this.rankRepository.save(rank);
+        const updatedRank = await this.rankRepository.save(rank);
+
+        // Sync updated rank properties across all users who have this rank
+        await this.userService.syncRankPropertiesAcrossUsers(id, {
+            name_rank: updateDto.name_rank,
+            rank_order: updateDto.rank_order,
+            rank_points: updateDto.rank_points,
+        });
+
+        return updatedRank;
     }
 
     /**
@@ -138,6 +149,7 @@ export class RankService {
             }
         }
 
+        // Phase 1: Assign temporary negative ranks
         for (let i = 0; i < orderedIds.length; i++) {
             const rank = byId.get(orderedIds[i])!;
             rank.rank_order = -(i + 1);
@@ -145,11 +157,18 @@ export class RankService {
             await this.rankRepository.save(rank);
         }
 
+        // Phase 2: Assign final positive ranks and sync
         for (let i = 0; i < orderedIds.length; i++) {
-            const rank = byId.get(orderedIds[i])!;
+            const rankId = orderedIds[i];
+            const rank = byId.get(rankId)!;
             rank.rank_order = i + 1;
             rank.updatedAt = new Date();
             await this.rankRepository.save(rank);
+
+            // Sync the rank_order change to all users who have this rank
+            await this.userService.syncRankPropertiesAcrossUsers(rankId, {
+                rank_order: i + 1,
+            });
         }
 
         return this.findAll();
