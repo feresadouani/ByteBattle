@@ -26,6 +26,7 @@ export function buildTypeOrmMongoConfig(
         ? false
         : !isProd;
 
+
   const logging =
     process.env.TYPEORM_LOGGING === 'true' ||
     (!isProd && process.env.TYPEORM_LOGGING !== 'false');
