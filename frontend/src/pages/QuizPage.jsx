@@ -17,11 +17,54 @@ export default function QuizPage() {
     const [quiz, setQuiz] = useState(null);
     const [answers, setAnswers] = useState({});
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-    const [timeLeft, setTimeLeft] = useState(15 * 60);
+    const [timeLeft, setTimeLeft] = useState(null); // will be initialized to quiz.duration * 60
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const startTimeRef = useRef(Date.now());
+    const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
+
+    const handleAnswerSelect = (optionIndex) => {
+        if (!quiz) return;
+        const currentQuestion = quiz.questions[currentQuestionIndex];
+        setAnswers((prev) => ({
+            ...prev,
+            [currentQuestion.id]: optionIndex,
+        }));
+    };
+
+    const handlePreviousQuestion = () => {
+        if (currentQuestionIndex > 0) {
+            setCurrentQuestionIndex((prev) => prev - 1);
+        }
+    };
+
+    const handleNextQuestion = () => {
+        if (quiz && currentQuestionIndex < quiz.questions.length - 1) {
+            setCurrentQuestionIndex((prev) => prev + 1);
+        }
+    };
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (submitting || showConfirmSubmit || !quiz) return;
+
+            // Number keys 1-4 for selecting options
+            if (e.key >= '1' && e.key <= '4') {
+                handleAnswerSelect(parseInt(e.key) - 1);
+            }
+            
+            // Arrow keys for navigation
+            if (e.key === 'ArrowLeft') {
+                handlePreviousQuestion();
+            } else if (e.key === 'ArrowRight') {
+                handleNextQuestion();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [quiz, currentQuestionIndex, submitting, showConfirmSubmit]);
 
     useEffect(() => {
         const fetchQuiz = async () => {
@@ -37,7 +80,7 @@ export default function QuizPage() {
                     setCurrentQuestionIndex(currentIndex);
                     // Calculate remaining time based on when quiz started
                     const elapsed = Math.floor((Date.now() - startTime) / 1000);
-                    const remaining = Math.max(0, (15 * 60) - elapsed);
+                    const remaining = Math.max(0, (data.duration * 60) - elapsed);
                     setTimeLeft(Math.min(savedTime, remaining));
                     startTimeRef.current = startTime;
                 } else {
@@ -46,6 +89,7 @@ export default function QuizPage() {
                         initialAnswers[q.id] = null;
                     });
                     setAnswers(initialAnswers);
+                    setTimeLeft(data.duration * 60);
                     startTimeRef.current = Date.now();
                 }
             } catch (err) {
@@ -87,27 +131,14 @@ export default function QuizPage() {
         }
     }, [answers, currentQuestionIndex, timeLeft, quiz, quizId, submitting]);
 
-    const handleAnswerSelect = (optionIndex) => {
-        const currentQuestion = quiz.questions[currentQuestionIndex];
-        setAnswers({
-            ...answers,
-            [currentQuestion.id]: optionIndex,
-        });
-    };
-
-    const handlePreviousQuestion = () => {
-        if (currentQuestionIndex > 0) {
-            setCurrentQuestionIndex(currentQuestionIndex - 1);
-        }
-    };
-
-    const handleNextQuestion = () => {
-        if (currentQuestionIndex < quiz.questions.length - 1) {
-            setCurrentQuestionIndex(currentQuestionIndex + 1);
-        }
-    };
-
     const handleSubmitQuiz = async () => {
+        const unansweredCount = quiz.questions.length - Object.values(answers).filter(a => a !== null).length;
+        
+        if (unansweredCount > 0 && !showConfirmSubmit) {
+            setShowConfirmSubmit(true);
+            return;
+        }
+
         setSubmitting(true);
         const timeSpent = Math.round((Date.now() - startTimeRef.current) / 1000);
 
@@ -231,14 +262,45 @@ export default function QuizPage() {
                                         onClick={() => handleAnswerSelect(index)}
                                         disabled={submitting}
                                     >
-                                        <span className="option-label">
-                                            {String.fromCharCode(65 + index)}.
-                                        </span>
+                                        <div className="option-header">
+                                            <span className="option-label">
+                                                {String.fromCharCode(65 + index)}
+                                            </span>
+                                            <span className="option-key-hint">{index + 1}</span>
+                                        </div>
                                         <span className="option-text">{option}</span>
                                     </button>
                                 ))}
                             </div>
                         </div>
+
+                        {showConfirmSubmit && (
+                            <div className="quiz-modal-overlay">
+                                <div className="quiz-modal">
+                                    <h3>Unfinished Quiz</h3>
+                                    <p>
+                                        You still have {quiz.questions.length - answeredCount} unanswered questions.
+                                        Are you sure you want to submit?
+                                    </p>
+                                    <div className="modal-actions">
+                                        <button 
+                                            className="btn-modal-cancel" 
+                                            onClick={() => setShowConfirmSubmit(false)}
+                                            disabled={submitting}
+                                        >
+                                            Go Back
+                                        </button>
+                                        <button 
+                                            className="btn-modal-submit" 
+                                            onClick={handleSubmitQuiz}
+                                            disabled={submitting}
+                                        >
+                                            {submitting ? 'Submitting...' : 'Yes, Submit Anyway'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
                         <div className="quiz-navigation">
                             <button

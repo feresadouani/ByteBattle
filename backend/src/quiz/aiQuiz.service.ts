@@ -30,26 +30,26 @@ export class AiQuizService {
     private readonly badgeService: BadgeService,
   ) {}
 
-  async generateQuiz(language: string, difficulty: string = 'medium'): Promise<Quiz> {
+  async generateQuiz(language: string, difficulty: string = 'medium', numQuestions: number = 10): Promise<Quiz> {
     if (!this.gemini) {
       throw new ServiceUnavailableException('AI quiz generation is not configured');
     }
 
     try {
-      const questions = await this.generateQuestionsWithGemini(language, difficulty);
+      const questions = await this.generateQuestionsWithGemini(language, difficulty, numQuestions);
       
       const quiz = new Quiz();
       quiz.language = language;
       quiz.difficulty = difficulty;
       quiz.questions = questions;
-      quiz.duration = 15; // 15 minutes
+      quiz.duration = Math.ceil(numQuestions * 1.5); // 1.5 minutes per question
       quiz.createdAt = new Date();
 
       return await this.quizRepository.save(quiz);
     } catch (err) {
       // Handle Gemini quota/rate limits gracefully.
       if (this.isGeminiRateLimitError(err)) {
-        const cached = await this.findReusableQuiz(language, difficulty);
+        const cached = await this.findReusableQuiz(language, difficulty, numQuestions);
         if (cached) {
           return cached;
         }
@@ -74,7 +74,7 @@ export class AiQuizService {
     }
   }
 
-  private async findReusableQuiz(language: string, difficulty: string = 'medium'): Promise<Quiz | null> {
+  private async findReusableQuiz(language: string, difficulty: string = 'medium', numQuestions: number = 10): Promise<Quiz | null> {
     try {
       const recent = await this.quizRepository.find({
         where: { language, difficulty } as any,
@@ -85,7 +85,7 @@ export class AiQuizService {
       const candidate = Array.isArray(recent) ? recent[0] : null;
       if (!candidate) return null;
       if (!candidate.createdAt) return null;
-      if (!Array.isArray(candidate.questions) || candidate.questions.length !== 10) return null;
+      if (!Array.isArray(candidate.questions) || candidate.questions.length !== numQuestions) return null;
 
       const ageMs = Date.now() - new Date(candidate.createdAt).getTime();
       if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= QUIZ_REUSE_WINDOW_MS) {
@@ -132,8 +132,8 @@ export class AiQuizService {
     return null;
   }
 
-  private async generateQuestionsWithGemini(language: string, difficulty: string = 'medium'): Promise<QuizQuestion[]> {
-    const prompt = `You are an expert programming quiz generator. Generate exactly 10 multiple-choice questions for ${language} programming at ${difficulty} difficulty level.
+  private async generateQuestionsWithGemini(language: string, difficulty: string = 'medium', numQuestions: number = 10): Promise<QuizQuestion[]> {
+    const prompt = `You are an expert programming quiz generator. Generate exactly ${numQuestions} multiple-choice questions for ${language} programming at ${difficulty} difficulty level.
 
 Each question must have:
 - A clear question text
@@ -159,7 +159,7 @@ Reply with ONLY a valid JSON array (no markdown, no code block, no explanation):
 ]
 
 IMPORTANT:
-- Generate EXACTLY 10 questions
+- Generate EXACTLY ${numQuestions} questions
 - correctAnswer must be 0, 1, 2, or 3
 - Return only the JSON array, nothing else
 - Make questions appropriate for ${difficulty} difficulty for someone learning ${language}
@@ -184,7 +184,7 @@ IMPORTANT:
           throw new Error('Invalid response format from Gemini API');
         }
 
-        const normalized = parsed.slice(0, 10).map((q, index) => {
+        const normalized = parsed.slice(0, numQuestions).map((q, index) => {
           const rawOptions = Array.isArray(q.options) ? q.options.map(String) : [];
           const options = [...rawOptions.slice(0, 4)];
           while (options.length < 4) options.push('');
@@ -199,7 +199,7 @@ IMPORTANT:
           };
         });
 
-        if (normalized.length !== 10) {
+        if (normalized.length !== numQuestions) {
           throw new Error('Gemini returned an unexpected number of questions');
         }
 

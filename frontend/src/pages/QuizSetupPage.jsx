@@ -13,8 +13,33 @@ export default function QuizSetupPage() {
     const [languages, setLanguages] = useState([]);
     const [selectedLanguage, setSelectedLanguage] = useState('');
     const [selectedDifficulty, setSelectedDifficulty] = useState('medium');
+    const [numberOfQuestions, setNumberOfQuestions] = useState(10);
     const [loading, setLoading] = useState(false);
+    const [loadingMessage, setLoadingMessage] = useState('');
     const [error, setError] = useState(null);
+
+    const loadingMessages = [
+        "Designing your custom challenge...",
+        "Selecting the perfect questions...",
+        "Crafting tricky options...",
+        "Consulting the AI experts...",
+        "Preparing your coding environment...",
+        "Generating code snippets...",
+        `Finalizing the ${numberOfQuestions}-question set...`
+    ];
+
+    useEffect(() => {
+        let messageInterval;
+        if (loading) {
+            setLoadingMessage(loadingMessages[0]);
+            let index = 1;
+            messageInterval = setInterval(() => {
+                setLoadingMessage(loadingMessages[index % loadingMessages.length]);
+                index++;
+            }, 2500);
+        }
+        return () => clearInterval(messageInterval);
+    }, [loading]);
 
     useEffect(() => {
         const fetchLanguages = async () => {
@@ -47,7 +72,8 @@ export default function QuizSetupPage() {
                 `${API}/quiz/generate`,
                 { 
                     language: selectedLanguage,
-                    difficulty: selectedDifficulty
+                    difficulty: selectedDifficulty,
+                    numQuestions: parseInt(numberOfQuestions)
                 },
                 { withCredentials: true }
             );
@@ -69,7 +95,7 @@ export default function QuizSetupPage() {
                         <div className="quiz-setup-card">
                             <h1 className="quiz-setup-title">AI-Powered Quiz</h1>
                             <p className="quiz-setup-subtitle">
-                                Test your knowledge with 10 AI-generated questions
+                                Test your knowledge with {numberOfQuestions} AI-generated questions
                             </p>
 
                             <div className="quiz-setup-form">
@@ -110,6 +136,23 @@ export default function QuizSetupPage() {
                                     </select>
                                 </div>
 
+                                <div className="form-group" style={{ marginTop: '1rem' }}>
+                                    <label htmlFor="questions-select" className="form-label">
+                                        Number of Questions
+                                    </label>
+                                    <select
+                                        id="questions-select"
+                                        className="form-control"
+                                        value={numberOfQuestions}
+                                        onChange={(e) => setNumberOfQuestions(e.target.value)}
+                                        disabled={loading}
+                                    >
+                                        <option value="10">10 Questions</option>
+                                        <option value="20">20 Questions</option>
+                                        <option value="30">30 Questions</option>
+                                    </select>
+                                </div>
+
                                 {error && (
                                     <div className="alert alert-danger" role="alert">
                                         {error}
@@ -119,8 +162,8 @@ export default function QuizSetupPage() {
                                 <div className="quiz-info-box">
                                     <h3 className="info-title">Quiz Details</h3>
                                     <ul className="info-list">
-                                        <li>📝 <strong>10 Questions</strong> - Multiple choice format</li>
-                                        <li>⏱️ <strong>15 Minutes</strong> - Time limit for completion</li>
+                                        <li>📝 <strong>{numberOfQuestions} Questions</strong> - Multiple choice format</li>
+                                        <li>⏱️ <strong>{Math.ceil(numberOfQuestions * 1.5)} Minutes</strong> - Time limit for completion</li>
                                         <li>📊 <strong>Choose Level</strong> - Easy, Medium, or Hard</li>
                                         <li>🤖 <strong>AI-Generated</strong> - Powered by Google Gemini</li>
                                     </ul>
@@ -131,7 +174,12 @@ export default function QuizSetupPage() {
                                     onClick={handleStartQuiz}
                                     disabled={loading || !selectedLanguage}
                                 >
-                                    {loading ? 'Generating Questions...' : 'Start Quiz'}
+                                    {loading ? (
+                                        <div className="loading-content">
+                                            <span className="loading-spinner"></span>
+                                            {loadingMessage}
+                                        </div>
+                                    ) : 'Start Quiz'}
                                 </button>
                             </div>
                         </div>
