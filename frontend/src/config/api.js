@@ -8,7 +8,10 @@ axios.defaults.withCredentials = true;
  * Pas de slash final pour éviter les // dans les chemins.
  */
 function normalizeBackendUrl(raw) {
-  const base = (raw?.trim() || 'https://nestjs-backend-60sm.onrender.com').replace(/\/+$/, '');
+  const defaultBackend = import.meta.env.DEV
+    ? 'http://localhost:3000'
+    : 'https://nestjs-backend-60sm.onrender.com';
+  const base = (raw?.trim() || defaultBackend).replace(/\/+$/, '');
   return base;
 }
 
