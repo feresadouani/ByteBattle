@@ -1,14 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import Header from '../components/Header';
-import Footer from '../components/Footer';
-import { useAuth } from '../context/AuthContext';
-import { API_BASE_URL } from '../config/api';
-import './ProjectReview.css';
+import { useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import Header from "../components/Header";
+import Footer from "../components/Footer";
+import { useAuth } from "../context/AuthContext";
+import { API_BASE_URL } from "../config/api";
+import "./ProjectReview.css";
 
 const API = API_BASE_URL;
-const ACTIVE_SUBMISSION_KEY = 'projectReviewActiveSubmissionId';
+const ACTIVE_SUBMISSION_KEY = "projectReviewActiveSubmissionId";
+
+function normalizeSubmissionShape(raw) {
+  if (!raw || typeof raw !== "object") return raw;
+  if (raw.result) return raw;
+  if (raw.finalEvaluation) {
+    return {
+      ...raw,
+      result: raw.finalEvaluation,
+    };
+  }
+  return raw;
+}
 
 function ScoreBar({ label, value }) {
   const pct = Math.max(0, Math.min(5, Number(value || 0))) * 20;
@@ -26,38 +38,38 @@ function ScoreBar({ label, value }) {
 export default function ProjectReviewPage() {
   const { user, loading } = useAuth();
   const [searchParams] = useSearchParams();
-  const hackathonIdParam = searchParams.get('hackathon');
+  const hackathonIdParam = searchParams.get("hackathon");
 
   const [hackathon, setHackathon] = useState(null);
-  const [hackathonLoadError, setHackathonLoadError] = useState('');
+  const [hackathonLoadError, setHackathonLoadError] = useState("");
   const [participantCount, setParticipantCount] = useState(1);
-  const [submissionType, setSubmissionType] = useState('INDIVIDUAL');
+  const [submissionType, setSubmissionType] = useState("INDIVIDUAL");
   const [groupMemberCount, setGroupMemberCount] = useState(2);
 
-  const [repoUrl, setRepoUrl] = useState('');
+  const [repoUrl, setRepoUrl] = useState("");
   const [submissionId, setSubmissionId] = useState(null);
   const [submission, setSubmission] = useState(null);
   const [mySubmissions, setMySubmissions] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [selectedReview, setSelectedReview] = useState(null);
 
-  const isFinalized = submission?.status === 'FINALIZED';
+  const isFinalized = submission?.status === "FINALIZED";
   const result = submission?.result || null;
 
   const statusText = useMemo(() => {
-    if (isFinalized) return 'Finalized';
-    if (submission?.status === 'UNDER_REVIEW') return 'Under Review';
-    return 'Ready';
+    if (isFinalized) return "Finalized";
+    if (submission?.status === "UNDER_REVIEW") return "Under Review";
+    return "Ready";
   }, [isFinalized, submission?.status]);
 
   const recentFinalized = useMemo(
-    () => mySubmissions.filter((s) => s?.status === 'FINALIZED').slice(0, 5),
+    () => mySubmissions.filter((s) => s?.status === "FINALIZED").slice(0, 5),
     [mySubmissions],
   );
 
   const formatDate = (iso) => {
-    if (!iso) return '';
+    if (!iso) return "";
     try {
       return new Date(iso).toLocaleString();
     } catch {
@@ -69,34 +81,37 @@ export default function ProjectReviewPage() {
     if (!selectedReview) return;
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === "Escape") {
         setSelectedReview(null);
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedReview]);
 
   useEffect(() => {
     if (!hackathonIdParam) {
       setHackathon(null);
-      setHackathonLoadError('');
+      setHackathonLoadError("");
       return;
     }
 
     let alive = true;
 
     const loadH = async () => {
-      setHackathonLoadError('');
+      setHackathonLoadError("");
       try {
-        const { data } = await axios.get(`${API}/hackathons/${hackathonIdParam}`);
+        const { data } = await axios.get(
+          `${API}/hackathons/${hackathonIdParam}`,
+        );
         if (alive) setHackathon(data);
       } catch (e) {
         if (alive) {
           setHackathon(null);
           setHackathonLoadError(
-            e.response?.data?.message || 'Hackathon not found or not published.',
+            e.response?.data?.message ||
+              "Hackathon not found or not published.",
           );
         }
       }
@@ -114,18 +129,22 @@ export default function ProjectReviewPage() {
   useEffect(() => {
     if (!hackathon?.participationKind) return;
     const k = hackathon.participationKind;
-    if (k === 'GROUP_ONLY') {
-      setSubmissionType('GROUP');
+    if (k === "GROUP_ONLY") {
+      setSubmissionType("GROUP");
       if (hackathon.groupMemberCount != null) {
         const n = hackathon.groupMemberCount;
         setGroupMemberCount(String(n));
         setParticipantCount(n);
       }
-    } else if (k === 'INDIVIDUAL_ONLY') {
-      setSubmissionType('INDIVIDUAL');
+    } else if (k === "INDIVIDUAL_ONLY") {
+      setSubmissionType("INDIVIDUAL");
       setParticipantCount(1);
     }
-  }, [hackathon?.id, hackathon?.participationKind, hackathon?.groupMemberCount]);
+  }, [
+    hackathon?.id,
+    hackathon?.participationKind,
+    hackathon?.groupMemberCount,
+  ]);
 
   useEffect(() => {
     if (loading || !user) return;
@@ -133,18 +152,22 @@ export default function ProjectReviewPage() {
     let active = true;
 
     const restore = async () => {
-      setError('');
+      setError("");
       const storedId = localStorage.getItem(ACTIVE_SUBMISSION_KEY);
       let restoredCurrent = false;
 
       if (storedId) {
         try {
-          const { data } = await axios.get(`${API}/project-reviews/submissions/${storedId}`, {
-            withCredentials: true,
-          });
+          const { data } = await axios.get(
+            `${API}/project-reviews/submissions/${storedId}`,
+            {
+              withCredentials: true,
+            },
+          );
           if (!active) return;
-          setSubmissionId(data.id);
-          setSubmission(data);
+          const normalized = normalizeSubmissionShape(data);
+          setSubmissionId(normalized.id);
+          setSubmission(normalized);
           restoredCurrent = true;
         } catch {
           localStorage.removeItem(ACTIVE_SUBMISSION_KEY);
@@ -152,13 +175,19 @@ export default function ProjectReviewPage() {
       }
 
       try {
-        const { data } = await axios.get(`${API}/project-reviews/submissions/my`, {
-          withCredentials: true,
-        });
+        const { data } = await axios.get(
+          `${API}/project-reviews/submissions/my`,
+          {
+            withCredentials: true,
+          },
+        );
         if (!active) return;
-        setMySubmissions(Array.isArray(data) ? data : []);
-        if (!restoredCurrent && Array.isArray(data) && data.length > 0) {
-          const latest = data[0];
+        const normalizedList = Array.isArray(data)
+          ? data.map((item) => normalizeSubmissionShape(item))
+          : [];
+        setMySubmissions(normalizedList);
+        if (!restoredCurrent && normalizedList.length > 0) {
+          const latest = normalizedList[0];
           setSubmissionId(latest.id);
           setSubmission(latest);
           localStorage.setItem(ACTIVE_SUBMISSION_KEY, latest.id);
@@ -183,26 +212,32 @@ export default function ProjectReviewPage() {
 
     const load = async () => {
       try {
-        const { data } = await axios.get(`${API}/project-reviews/submissions/${submissionId}`, {
-          withCredentials: true,
-        });
+        const { data } = await axios.get(
+          `${API}/project-reviews/submissions/${submissionId}`,
+          {
+            withCredentials: true,
+          },
+        );
         if (!active) return;
-        setSubmission(data);
-        localStorage.setItem(ACTIVE_SUBMISSION_KEY, data.id);
+        const normalized = normalizeSubmissionShape(data);
+        setSubmission(normalized);
+        localStorage.setItem(ACTIVE_SUBMISSION_KEY, normalized.id);
         setMySubmissions((prev) => {
           const existing = Array.isArray(prev) ? prev : [];
-          const next = existing.some((s) => s.id === data.id)
-            ? existing.map((s) => (s.id === data.id ? data : s))
-            : [data, ...existing];
+          const next = existing.some((s) => s.id === normalized.id)
+            ? existing.map((s) => (s.id === normalized.id ? normalized : s))
+            : [normalized, ...existing];
           return next;
         });
 
-        if (data?.status !== 'FINALIZED') {
+        if (normalized?.status !== "FINALIZED") {
           timer = setTimeout(load, 4000);
         }
       } catch (err) {
         if (!active) return;
-        setError(err.response?.data?.message || 'Failed to fetch review status.');
+        setError(
+          err.response?.data?.message || "Failed to fetch review status.",
+        );
       }
     };
 
@@ -215,7 +250,10 @@ export default function ProjectReviewPage() {
   }, [submissionId]);
 
   const hackathonBlocksForm = Boolean(
-    hackathonIdParam && !hackathonLoadError && hackathon && !hackathon.canSubmit,
+    hackathonIdParam &&
+    !hackathonLoadError &&
+    hackathon &&
+    !hackathon.canSubmit,
   );
   const hackathonFormPending = Boolean(
     hackathonIdParam && !hackathonLoadError && !hackathon,
@@ -224,7 +262,7 @@ export default function ProjectReviewPage() {
   const submitRepo = async (e) => {
     e.preventDefault();
     setSubmitting(true);
-    setError('');
+    setError("");
 
     try {
       const payload = { repoUrl: repoUrl.trim() };
@@ -232,7 +270,7 @@ export default function ProjectReviewPage() {
         if (!hackathon?.canSubmit) {
           setError(
             hackathon?.submissionReason ||
-              'La soumission pour ce hackathon n’est pas ouverte.',
+              "La soumission pour ce hackathon n’est pas ouverte.",
           );
           setSubmitting(false);
           return;
@@ -242,15 +280,15 @@ export default function ProjectReviewPage() {
           500,
           Math.max(1, parseInt(String(participantCount), 10) || 1),
         );
-        const pk = hackathon.participationKind || 'EITHER';
+        const pk = hackathon.participationKind || "EITHER";
         let effectiveType = submissionType;
         let effectiveGmc = null;
-        if (pk === 'INDIVIDUAL_ONLY') {
-          effectiveType = 'INDIVIDUAL';
-        } else if (pk === 'GROUP_ONLY') {
-          effectiveType = 'GROUP';
+        if (pk === "INDIVIDUAL_ONLY") {
+          effectiveType = "INDIVIDUAL";
+        } else if (pk === "GROUP_ONLY") {
+          effectiveType = "GROUP";
           effectiveGmc = hackathon.groupMemberCount;
-        } else if (submissionType === 'GROUP') {
+        } else if (submissionType === "GROUP") {
           effectiveGmc =
             hackathon.groupMemberCount != null
               ? hackathon.groupMemberCount
@@ -260,7 +298,7 @@ export default function ProjectReviewPage() {
                 );
         }
         payload.submissionType = effectiveType;
-        if (effectiveType === 'GROUP' && effectiveGmc != null) {
+        if (effectiveType === "GROUP" && effectiveGmc != null) {
           payload.groupMemberCount = effectiveGmc;
         }
       }
@@ -270,14 +308,20 @@ export default function ProjectReviewPage() {
         payload,
         { withCredentials: true },
       );
+      const normalized = normalizeSubmissionShape(data);
 
-      setSubmissionId(data.id);
-      setSubmission(data);
-      localStorage.setItem(ACTIVE_SUBMISSION_KEY, data.id);
-      setMySubmissions((prev) => [data, ...(Array.isArray(prev) ? prev.filter((s) => s.id !== data.id) : [])]);
-      setRepoUrl('');
+      setSubmissionId(normalized.id);
+      setSubmission(normalized);
+      localStorage.setItem(ACTIVE_SUBMISSION_KEY, normalized.id);
+      setMySubmissions((prev) => [
+        normalized,
+        ...(Array.isArray(prev)
+          ? prev.filter((s) => s.id !== normalized.id)
+          : []),
+      ]);
+      setRepoUrl("");
     } catch (err) {
-      setError(err.response?.data?.message || 'Submission failed.');
+      setError(err.response?.data?.message || "Submission failed.");
     } finally {
       setSubmitting(false);
     }
@@ -298,7 +342,8 @@ export default function ProjectReviewPage() {
                 <h2>Project Evaluation</h2>
                 <nav className="breadcrumb_iner_item" aria-label="Breadcrumb">
                   <p>
-                    <Link to="/">Home</Link> <span aria-hidden="true">//</span> Review
+                    <Link to="/">Home</Link> <span aria-hidden="true">//</span>{" "}
+                    Review
                   </p>
                 </nav>
               </div>
@@ -317,42 +362,67 @@ export default function ProjectReviewPage() {
                 <div className="review-top">
                   <div>
                     <h3>Submit your Git repository</h3>
-                    <p>The review stays hidden until human validation is finalized.</p>
+                    <p>
+                      The review stays hidden until human validation is
+                      finalized.
+                    </p>
                   </div>
-                  <span className={`review-status-chip ${isFinalized ? 'is-final' : 'is-pending'}`}>{statusText}</span>
+                  <span
+                    className={`review-status-chip ${isFinalized ? "is-final" : "is-pending"}`}
+                  >
+                    {statusText}
+                  </span>
                 </div>
 
                 {hackathonIdParam ? (
-                  <div className="mb-4 p-3 rounded" style={{ background: 'rgba(0,207,213,0.08)', border: '1px solid #4a4a6e' }}>
+                  <div
+                    className="mb-4 p-3 rounded"
+                    style={{
+                      background: "rgba(0,207,213,0.08)",
+                      border: "1px solid #4a4a6e",
+                    }}
+                  >
                     <h4 className="h6 text-info mb-2">Hackathon Submission</h4>
                     {hackathonLoadError ? (
                       <p className="text-danger mb-0">{hackathonLoadError}</p>
                     ) : !hackathon ? (
-                      <p className="text-white mb-0">Chargement du hackathon…</p>
+                      <p className="text-white mb-0">
+                        Chargement du hackathon…
+                      </p>
                     ) : (
                       <>
                         <p className="text-white mb-2">
                           <strong>{hackathon.title}</strong>
                         </p>
                         <p className="small text-white-50 mb-2">
-                          {hackathon.participationKind === 'INDIVIDUAL_ONLY' && (
-                            <>Participation <strong>individuelle uniquement</strong>.</>
+                          {hackathon.participationKind ===
+                            "INDIVIDUAL_ONLY" && (
+                            <>
+                              Participation{" "}
+                              <strong>individuelle uniquement</strong>.
+                            </>
                           )}
-                          {hackathon.participationKind === 'GROUP_ONLY' &&
+                          {hackathon.participationKind === "GROUP_ONLY" &&
                             hackathon.groupMemberCount != null && (
                               <>
-                                Participation en <strong>groupe uniquement</strong> —{' '}
-                                <strong>{hackathon.groupMemberCount}</strong> membre(s) par équipe.
+                                Participation en{" "}
+                                <strong>groupe uniquement</strong> —{" "}
+                                <strong>{hackathon.groupMemberCount}</strong>{" "}
+                                membre(s) par équipe.
                               </>
                             )}
-                          {hackathon.participationKind === 'EITHER' &&
+                          {hackathon.participationKind === "EITHER" &&
                             (hackathon.groupMemberCount != null ? (
                               <>
-                                Individuel ou groupe — si groupe :{' '}
-                                <strong>{hackathon.groupMemberCount}</strong> member(s) required.
+                                Individuel ou groupe — si groupe :{" "}
+                                <strong>{hackathon.groupMemberCount}</strong>{" "}
+                                member(s) required.
                               </>
                             ) : (
-                              <>Individuel ou groupe (effectif libre entre 2 et 50 si groupe).</>
+                              <>
+                                Individuel ou groupe (effectif libre entre 2 et
+                                50 si groupe).
+                              </>
                             ))}
                           {!hackathon.participationKind && (
                             <>Individuel ou groupe.</>
@@ -360,19 +430,24 @@ export default function ProjectReviewPage() {
                         </p>
                         {hackathon.canSubmit ? (
                           <p className="text-success small mb-0">
-                            Submission window closes on{' '}
+                            Submission window closes on{" "}
                             {hackathon.submissionClosesAt
-                              ? new Date(hackathon.submissionClosesAt).toLocaleString()
-                              : '—'}
+                              ? new Date(
+                                  hackathon.submissionClosesAt,
+                                ).toLocaleString()
+                              : "—"}
                             .
                           </p>
                         ) : (
                           <p className="text-warning small mb-0">
                             {hackathon.submissionReason ||
-                              'Soumission non disponible (hors fenêtre ou hackathon terminé).'}
+                              "Soumission non disponible (hors fenêtre ou hackathon terminé)."}
                           </p>
                         )}
-                        <Link to={`/hackathons/${hackathon.id}`} className="btn btn-sm btn-outline-light mt-2">
+                        <Link
+                          to={`/hackathons/${hackathon.id}`}
+                          className="btn btn-sm btn-outline-light mt-2"
+                        >
                           Fiche hackathon
                         </Link>
                       </>
@@ -380,12 +455,16 @@ export default function ProjectReviewPage() {
                   </div>
                 ) : null}
 
-                <form onSubmit={submitRepo} className="review-form review-form-stack">
+                <form
+                  onSubmit={submitRepo}
+                  className="review-form review-form-stack"
+                >
                   {hackathonIdParam && hackathon?.canSubmit ? (
                     <>
                       <div className="review-field">
                         <label className="text-white small d-block mb-1">
-                          Nombre de participants (personnes impliquées dans le projet)
+                          Nombre de participants (personnes impliquées dans le
+                          projet)
                         </label>
                         <input
                           className="review-input"
@@ -400,12 +479,13 @@ export default function ProjectReviewPage() {
                         />
                       </div>
 
-                      {hackathon.participationKind === 'INDIVIDUAL_ONLY' ? (
+                      {hackathon.participationKind === "INDIVIDUAL_ONLY" ? (
                         <p className="text-muted small mb-0">
-                          Type : <strong className="text-white">individuel</strong> (défini par
-                          l’organisateur).
+                          Type :{" "}
+                          <strong className="text-white">individuel</strong>{" "}
+                          (défini par l’organisateur).
                         </p>
-                      ) : hackathon.participationKind === 'GROUP_ONLY' ? (
+                      ) : hackathon.participationKind === "GROUP_ONLY" ? (
                         <div className="review-field">
                           <label className="text-white small d-block mb-1">
                             Number of members in the group (required)
@@ -414,20 +494,26 @@ export default function ProjectReviewPage() {
                             className="review-input"
                             type="number"
                             readOnly
-                            value={hackathon.groupMemberCount ?? groupMemberCount}
+                            value={
+                              hackathon.groupMemberCount ?? groupMemberCount
+                            }
                           />
                         </div>
                       ) : (
                         <>
                           <div className="review-field">
-                            <span className="text-white small d-block mb-1">Type de participation</span>
+                            <span className="text-white small d-block mb-1">
+                              Type de participation
+                            </span>
                             <div className="d-flex flex-wrap gap-3">
                               <label className="text-white mb-0 d-flex align-items-center gap-2">
                                 <input
                                   type="radio"
                                   name="subType"
-                                  checked={submissionType === 'INDIVIDUAL'}
-                                  onChange={() => setSubmissionType('INDIVIDUAL')}
+                                  checked={submissionType === "INDIVIDUAL"}
+                                  onChange={() =>
+                                    setSubmissionType("INDIVIDUAL")
+                                  }
                                 />
                                 Individuel
                               </label>
@@ -435,11 +521,13 @@ export default function ProjectReviewPage() {
                                 <input
                                   type="radio"
                                   name="subType"
-                                  checked={submissionType === 'GROUP'}
+                                  checked={submissionType === "GROUP"}
                                   onChange={() => {
-                                    setSubmissionType('GROUP');
+                                    setSubmissionType("GROUP");
                                     if (hackathon.groupMemberCount != null) {
-                                      setGroupMemberCount(String(hackathon.groupMemberCount));
+                                      setGroupMemberCount(
+                                        String(hackathon.groupMemberCount),
+                                      );
                                     }
                                   }}
                                 />
@@ -447,13 +535,13 @@ export default function ProjectReviewPage() {
                               </label>
                             </div>
                           </div>
-                          {submissionType === 'GROUP' ? (
+                          {submissionType === "GROUP" ? (
                             <div className="review-field">
                               <label className="text-white small d-block mb-1">
                                 Nombre de personnes dans le groupe
                                 {hackathon.groupMemberCount != null
-                                  ? ' (required by organizer)'
-                                  : ''}
+                                  ? " (required by organizer)"
+                                  : ""}
                               </label>
                               <input
                                 className="review-input"
@@ -466,7 +554,9 @@ export default function ProjectReviewPage() {
                                     ? hackathon.groupMemberCount
                                     : groupMemberCount
                                 }
-                                onChange={(e) => setGroupMemberCount(e.target.value)}
+                                onChange={(e) =>
+                                  setGroupMemberCount(e.target.value)
+                                }
                                 required
                               />
                             </div>
@@ -482,7 +572,12 @@ export default function ProjectReviewPage() {
                     onChange={(e) => setRepoUrl(e.target.value)}
                     placeholder="https://github.com/owner/repository"
                     required
-                    disabled={Boolean(hackathonIdParam && (hackathonBlocksForm || hackathonFormPending || hackathonLoadError))}
+                    disabled={Boolean(
+                      hackathonIdParam &&
+                      (hackathonBlocksForm ||
+                        hackathonFormPending ||
+                        hackathonLoadError),
+                    )}
                   />
                   <button
                     className="btn_1"
@@ -490,22 +585,35 @@ export default function ProjectReviewPage() {
                     disabled={
                       submitting ||
                       !repoUrl.trim() ||
-                      Boolean(hackathonIdParam && (hackathonBlocksForm || hackathonFormPending || hackathonLoadError))
+                      Boolean(
+                        hackathonIdParam &&
+                        (hackathonBlocksForm ||
+                          hackathonFormPending ||
+                          hackathonLoadError),
+                      )
                     }
                   >
-                    {submitting ? 'Submitting...' : 'Submit Repository'}
+                    {submitting ? "Submitting..." : "Submit Repository"}
                   </button>
                 </form>
 
-                {error ? <div className="alert alert-danger mt-3">{error}</div> : null}
+                {error ? (
+                  <div className="alert alert-danger mt-3">{error}</div>
+                ) : null}
 
                 {submission ? (
-                  <div className={`review-panel ${isFinalized ? 'revealed' : ''}`}>
+                  <div
+                    className={`review-panel ${isFinalized ? "revealed" : ""}`}
+                  >
                     {!isFinalized ? (
                       <div className="review-under-review" aria-live="polite">
                         <div className="review-spinner" />
                         <h4>Under Review</h4>
-                        <p>Your repository is currently being reviewed by human admins. Results will appear once they finalize the review.</p>
+                        <p>
+                          Your repository is currently being reviewed by human
+                          admins. Results will appear once they finalize the
+                          review.
+                        </p>
                         <div className="review-shimmer" />
                       </div>
                     ) : (
@@ -514,11 +622,26 @@ export default function ProjectReviewPage() {
                         <p className="review-summary">{result?.summary}</p>
 
                         <div className="review-scores-grid">
-                          <ScoreBar label="Innovation" value={result?.scores?.innovation ?? 0} />
-                          <ScoreBar label="Code Quality" value={result?.scores?.code_quality ?? 0} />
-                          <ScoreBar label="Documentation" value={result?.scores?.documentation ?? 0} />
-                          <ScoreBar label="Functionality" value={result?.scores?.functionality ?? 0} />
-                          <ScoreBar label="Design / UX" value={result?.scores?.design ?? 0} />
+                          <ScoreBar
+                            label="Innovation"
+                            value={result?.scores?.innovation ?? 0}
+                          />
+                          <ScoreBar
+                            label="Code Quality"
+                            value={result?.scores?.code_quality ?? 0}
+                          />
+                          <ScoreBar
+                            label="Documentation"
+                            value={result?.scores?.documentation ?? 0}
+                          />
+                          <ScoreBar
+                            label="Functionality"
+                            value={result?.scores?.functionality ?? 0}
+                          />
+                          <ScoreBar
+                            label="Design / UX"
+                            value={result?.scores?.design ?? 0}
+                          />
                         </div>
 
                         <div className="review-feedback-grid">
@@ -550,7 +673,9 @@ export default function ProjectReviewPage() {
                 <div className="review-history">
                   <h5>Recent Finalized Reviews</h5>
                   {recentFinalized.length === 0 ? (
-                    <p className="review-history-empty">No finalized reviews yet.</p>
+                    <p className="review-history-empty">
+                      No finalized reviews yet.
+                    </p>
                   ) : (
                     <div className="review-history-list">
                       {recentFinalized.map((item) => (
@@ -561,16 +686,32 @@ export default function ProjectReviewPage() {
                           onClick={() => setSelectedReview(item)}
                         >
                           <div className="review-history-head">
-                            <span className="review-history-id">Review #{item.id.slice(-6)}</span>
-                            <span className="review-history-date">{formatDate(item.finalizedAt || item.updatedAt)}</span>
+                            <span className="review-history-id">
+                              Review #{item.id.slice(-6)}
+                            </span>
+                            <span className="review-history-date">
+                              {formatDate(item.finalizedAt || item.updatedAt)}
+                            </span>
                           </div>
                           <p className="review-history-url">{item.repoUrl}</p>
                           <div className="review-history-metrics">
-                            <span>Innovation: {item?.result?.scores?.innovation ?? 0}</span>
-                            <span>Code: {item?.result?.scores?.code_quality ?? 0}</span>
-                            <span>Docs: {item?.result?.scores?.documentation ?? 0}</span>
-                            <span>Functionality: {item?.result?.scores?.functionality ?? 0}</span>
-                            <span>Design: {item?.result?.scores?.design ?? 0}</span>
+                            <span>
+                              Innovation:{" "}
+                              {item?.result?.scores?.innovation ?? 0}
+                            </span>
+                            <span>
+                              Code: {item?.result?.scores?.code_quality ?? 0}
+                            </span>
+                            <span>
+                              Docs: {item?.result?.scores?.documentation ?? 0}
+                            </span>
+                            <span>
+                              Functionality:{" "}
+                              {item?.result?.scores?.functionality ?? 0}
+                            </span>
+                            <span>
+                              Design: {item?.result?.scores?.design ?? 0}
+                            </span>
                           </div>
                         </button>
                       ))}
@@ -584,53 +725,104 @@ export default function ProjectReviewPage() {
       </section>
 
       {selectedReview && (
-        <div className="review-modal-overlay" role="dialog" aria-modal="true" onClick={() => setSelectedReview(null)}>
+        <div
+          className="review-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSelectedReview(null)}
+        >
           <div className="review-modal" onClick={(e) => e.stopPropagation()}>
             <div className="review-modal-head">
               <div>
                 <h4>Review #{selectedReview.id.slice(-6)}</h4>
-                <p>{formatDate(selectedReview.finalizedAt || selectedReview.updatedAt)}</p>
+                <p>
+                  {formatDate(
+                    selectedReview.finalizedAt || selectedReview.updatedAt,
+                  )}
+                </p>
               </div>
-              <button type="button" className="review-modal-close" onClick={() => setSelectedReview(null)} aria-label="Close review details">
+              <button
+                type="button"
+                className="review-modal-close"
+                onClick={() => setSelectedReview(null)}
+                aria-label="Close review details"
+              >
                 ×
               </button>
             </div>
 
             <div className="review-modal-body">
-              <a href={selectedReview.repoUrl} target="_blank" rel="noreferrer" className="review-modal-url">
+              <a
+                href={selectedReview.repoUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="review-modal-url"
+              >
                 {selectedReview.repoUrl}
               </a>
 
-              <p className="review-summary">{selectedReview?.result?.summary || 'No summary provided.'}</p>
+              <p className="review-summary">
+                {selectedReview?.result?.summary || "No summary provided."}
+              </p>
 
               <div className="review-scores-grid">
-                <ScoreBar label="Innovation" value={selectedReview?.result?.scores?.innovation ?? 0} />
-                <ScoreBar label="Code Quality" value={selectedReview?.result?.scores?.code_quality ?? 0} />
-                <ScoreBar label="Documentation" value={selectedReview?.result?.scores?.documentation ?? 0} />
-                <ScoreBar label="Functionality" value={selectedReview?.result?.scores?.functionality ?? 0} />
-                <ScoreBar label="Design / UX" value={selectedReview?.result?.scores?.design ?? 0} />
+                <ScoreBar
+                  label="Innovation"
+                  value={selectedReview?.result?.scores?.innovation ?? 0}
+                />
+                <ScoreBar
+                  label="Code Quality"
+                  value={selectedReview?.result?.scores?.code_quality ?? 0}
+                />
+                <ScoreBar
+                  label="Documentation"
+                  value={selectedReview?.result?.scores?.documentation ?? 0}
+                />
+                <ScoreBar
+                  label="Functionality"
+                  value={selectedReview?.result?.scores?.functionality ?? 0}
+                />
+                <ScoreBar
+                  label="Design / UX"
+                  value={selectedReview?.result?.scores?.design ?? 0}
+                />
               </div>
 
               <div className="review-feedback-grid">
                 <article>
                   <h6>Innovation</h6>
-                  <p>{selectedReview?.result?.feedback?.innovation || 'No feedback provided.'}</p>
+                  <p>
+                    {selectedReview?.result?.feedback?.innovation ||
+                      "No feedback provided."}
+                  </p>
                 </article>
                 <article>
                   <h6>Code Quality</h6>
-                  <p>{selectedReview?.result?.feedback?.code_quality || 'No feedback provided.'}</p>
+                  <p>
+                    {selectedReview?.result?.feedback?.code_quality ||
+                      "No feedback provided."}
+                  </p>
                 </article>
                 <article>
                   <h6>Documentation</h6>
-                  <p>{selectedReview?.result?.feedback?.documentation || 'No feedback provided.'}</p>
+                  <p>
+                    {selectedReview?.result?.feedback?.documentation ||
+                      "No feedback provided."}
+                  </p>
                 </article>
                 <article>
                   <h6>Functionality</h6>
-                  <p>{selectedReview?.result?.feedback?.functionality || 'No feedback provided.'}</p>
+                  <p>
+                    {selectedReview?.result?.feedback?.functionality ||
+                      "No feedback provided."}
+                  </p>
                 </article>
                 <article>
                   <h6>Design / UX</h6>
-                  <p>{selectedReview?.result?.feedback?.design || 'No feedback provided.'}</p>
+                  <p>
+                    {selectedReview?.result?.feedback?.design ||
+                      "No feedback provided."}
+                  </p>
                 </article>
               </div>
             </div>
