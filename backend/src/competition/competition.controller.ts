@@ -147,12 +147,14 @@ export class CompetitionController {
     }
 
     /**
-     * Give up on a competition
+     * Give up on a competition (normal or cheat forfeit)
      */
     @UseGuards(AuthGuard)
     @Post(':id/give-up')
-    async giveUp(@Param('id') id: string, @Request() req) {
-        return this.competitionService.giveUp(id, req.user.sub);
+    async giveUp(@Param('id') id: string, @Body() body: any, @Request() req) {
+        const isCheat = body?.isCheat || false;
+        const cheatReason = body?.reason || undefined;
+        return this.competitionService.giveUp(id, req.user.sub, isCheat, cheatReason);
     }
 
     /**

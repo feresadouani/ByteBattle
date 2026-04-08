@@ -423,18 +423,36 @@ export default function BattleArena() {
             if (!id || competition?.status !== 'IN_PROGRESS' || cheatForfeitInFlight.current || gaveUpRef.current) return;
             gaveUpRef.current = true;
             cheatForfeitInFlight.current = true;
+
+            // Determine if this is a cheat forfeit based on the reason
+            const isCheatReason = [
+                'Copy-paste is not allowed.',
+                'Leaving the battle page is not allowed.',
+            ].some(r => r === reason);
+
             try {
                 const { data } = await axios.post(
                     `${API}/competitions/${id}/give-up`,
-                    {},
+                    {
+                        isCheat: isCheatReason,
+                        reason: reason || 'Fair play violation.',
+                    },
                     { withCredentials: true }
                 );
                 setCompetition(data);
-                setCheatAlert({ reason: reason || 'Fair play violation.' });
+                setCheatAlert({
+                    reason: reason || 'Fair play violation.',
+                    isCheat: isCheatReason,
+                    competition: data,
+                });
             } catch (error) {
                 cheatForfeitInFlight.current = false;
                 setMessage('Error: ' + (error.response?.data?.message || error.message));
-                setCheatAlert({ reason: reason || 'Fair play violation.' });
+                setCheatAlert({
+                    reason: reason || 'Fair play violation.',
+                    isCheat: isCheatReason,
+                    competition: null,
+                });
             }
         },
         [id, competition?.status]
@@ -478,6 +496,18 @@ export default function BattleArena() {
         const opponentId = competition?.participants?.find(p => String(p) !== myUserId);
         const opponentScore = competition?.scores?.find(s => String(s.userId) === String(opponentId));
         return opponentScore?.score || 0;
+    };
+
+    const getMyRankResult = () => {
+        if (!competition?.rankResults) return null;
+        return competition.rankResults.find(r => String(r.userId) === myUserId) || null;
+    };
+
+    const getCheaterRankResult = () => {
+        if (!competition?.isCheatForfeit || !competition?.rankResults) return null;
+        // In a cheat forfeit, only the cheater has a rank result (the one who forfeited)
+        const cheater = competition.rankResults.find(r => String(r.userId) === competition.forfeitBy);
+        return cheater || null;
     };
 
     if (loading) {
@@ -547,15 +577,79 @@ export default function BattleArena() {
                 <div className="cheat-alert-overlay" role="alertdialog" aria-modal="true" aria-labelledby="cheat-alert-title" aria-describedby="cheat-alert-desc">
                     <div className="cheat-alert-card">
                         <div className="cheat-alert-icon" aria-hidden="true">
-                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="10" />
-                                <line x1="12" y1="8" x2="12" y2="12" />
-                                <line x1="12" y1="16" x2="12.01" y2="16" />
-                            </svg>
+                            {cheatAlert.isCheat ? (
+                                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <line x1="12" y1="8" x2="12" y2="12" />
+                                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                                </svg>
+                            ) : (
+                                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <polyline points="23 6 20 3 20 6 17 3 17 6 14 3 14 10 21 10 14 17 21 17 14 24 21 24"></polyline>
+                                </svg>
+                            )}
                         </div>
-                        <h2 id="cheat-alert-title" className="cheat-alert-title">Fair play violation</h2>
+                        <h2 id="cheat-alert-title" className="cheat-alert-title">
+                            {cheatAlert.isCheat ? 'Fair Play Violation' : 'Battle Forfeited'}
+                        </h2>
                         <p id="cheat-alert-desc" className="cheat-alert-message">{cheatAlert.reason}</p>
-                        <p className="cheat-alert-verdict">You lose this battle.</p>
+
+                        {/* Show different messages based on whether user is cheater or opponent */}
+                        {cheatAlert.isCheat && String(competition?.forfeitBy) === myUserId ? (
+                            <>
+                                <p className="cheat-alert-verdict">
+                                    {cheatAlert.competition?.isCheatForfeit
+                                        ? '⚠️ You have been penalized for cheating.'
+                                        : 'You lose this battle.'}
+                                </p>
+                                {cheatAlert.competition?.isCheatForfeit && getCheaterRankResult() && (
+                                    <div className="cheat-rank-penalty p-3" style={{
+                                        backgroundColor: '#3a1a1a',
+                                        border: '2px solid #f44336',
+                                        borderRadius: '8px',
+                                        marginBottom: '16px'
+                                    }}>
+                                        <div className="text-center">
+                                            <h4 className="h6" style={{ color: '#ef5350', marginBottom: '12px' }}>
+                                                Rank Penalty Applied
+                                            </h4>
+                                            <div style={{ fontSize: '0.9rem', color: '#e0e0e0' }}>
+                                                <div style={{ marginBottom: '8px' }}>
+                                                    <strong>Previous Rank:</strong> {getCheaterRankResult().previousRank.rankName}
+                                                    <span style={{ color: '#90caf9', marginLeft: '8px' }}>
+                                                        ({getCheaterRankResult().previousRank.current_points} LP)
+                                                    </span>
+                                                </div>
+                                                <div style={{ marginBottom: '12px' }}>
+                                                    <strong>New Rank:</strong> {getCheaterRankResult().newRank.rankName}
+                                                    <span style={{ color: '#ef5350', marginLeft: '8px' }}>
+                                                        ({getCheaterRankResult().newRank.current_points} LP)
+                                                    </span>
+                                                </div>
+                                                <div style={{
+                                                    fontSize: '1.1rem',
+                                                    fontWeight: 'bold',
+                                                    color: '#ef5350'
+                                                }}>
+                                                    {getCheaterRankResult().pointsChange} LP Penalty
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        ) : cheatAlert.isCheat && String(competition?.forfeitBy) !== myUserId ? (
+                            <p className="cheat-alert-verdict">
+                                ✅ Your opponent was caught cheating. The match has been invalidated and no points were awarded.
+                            </p>
+                        ) : (
+                            <p className="cheat-alert-verdict">
+                                {String(competition?.winnerId) === myUserId
+                                    ? '🎉 Your opponent gave up! You win by forfeit.'
+                                    : 'You gave up. Your opponent wins by forfeit.'}
+                            </p>
+                        )}
+
                         <button
                             type="button"
                             className="cheat-alert-btn"
@@ -759,6 +853,70 @@ export default function BattleArena() {
                                 {getMyFeedback() && (
                                     <div className="alert mb-3 alert-info" style={{ backgroundColor: '#1e2a3a', border: '1px solid #00cfd5', color: '#e0e0e0' }}>
                                         <strong>🤖 AI correction:</strong> {getMyFeedback()}
+                                    </div>
+                                )}
+                                {isFinished && getMyRankResult() && (
+                                    <div className="battle-rank-result mb-3 p-4 rounded" style={{
+                                        backgroundColor: getMyRankResult().rankChanged === 'up' ? '#1a3a1a' : getMyRankResult().rankChanged === 'down' ? '#3a1a1a' : '#1a1a2e',
+                                        border: getMyRankResult().rankChanged === 'up' ? '2px solid #4caf50' : getMyRankResult().rankChanged === 'down' ? '2px solid #f44336' : '2px solid #4a4a6e',
+                                        color: '#e0e0e0'
+                                    }}>
+                                        <div className="text-center mb-3">
+                                            <h3 className="h5 mb-2" style={{
+                                                color: getMyRankResult().rankChanged === 'up' ? '#81c784' : getMyRankResult().rankChanged === 'down' ? '#ef5350' : '#90caf9'
+                                            }}>
+                                                {getMyRankResult().rankChanged === 'up' && 'PROMOTED '}
+                                                {getMyRankResult().rankChanged === 'down' && 'DEMOTED '}
+                                                
+                                                {getMyRankResult().rankChanged === 'up' && ' '}
+                                            </h3>
+                                            <p className="mb-3 small text-muted">{getMyRankResult().language}</p>
+                                        </div>
+
+                                        <div className="row align-items-center">
+                                            <div className="col-6 text-center">
+                                                <div className="small text-muted mb-1">From</div>
+                                                <div className="mb-2">
+                                                    <span className="badge" style={{
+                                                        backgroundColor: '#4a4a6e',
+                                                        padding: '8px 12px',
+                                                        fontSize: '0.95rem'
+                                                    }}>
+                                                        {getMyRankResult().previousRank.rankName}
+                                                    </span>
+                                                </div>
+                                                <div className="small" style={{ color: '#b0bec5' }}>
+                                                    {getMyRankResult().previousRank.current_points} LP
+                                                </div>
+                                            </div>
+
+                                            <div className="col-6 text-center">
+                                                <div className="small text-muted mb-1">To</div>
+                                                <div className="mb-2">
+                                                    <span className="badge" style={{
+                                                        backgroundColor: getMyRankResult().rankChanged === 'up' ? '#2e7d32' : getMyRankResult().rankChanged === 'down' ? '#c62828' : '#1565c0',
+                                                        padding: '8px 12px',
+                                                        fontSize: '0.95rem',
+                                                        fontWeight: 'bold'
+                                                    }}>
+                                                        {getMyRankResult().newRank.rankName}
+                                                    </span>
+                                                </div>
+                                                <div className="small" style={{
+                                                    color: getMyRankResult().rankChanged === 'up' ? '#81c784' : getMyRankResult().rankChanged === 'down' ? '#ef5350' : '#64b5f6'
+                                                }}>
+                                                    {getMyRankResult().newRank.current_points} LP
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="mt-3 pt-3 text-center" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                                            <span className="h6" style={{
+                                                color: getMyRankResult().pointsChange > 0 ? '#81c784' : '#ef5350'
+                                            }}>
+                                                {getMyRankResult().pointsChange > 0 ? '+' : ''}{getMyRankResult().pointsChange} LP
+                                            </span>
+                                        </div>
                                     </div>
                                 )}
                                 {hint && (

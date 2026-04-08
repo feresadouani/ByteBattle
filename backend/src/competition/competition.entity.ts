@@ -43,6 +43,22 @@ export interface PlayerScore {
     criteriaScores?: Record<string, number>; // e.g., { "Creativity": 85, "Code Quality": 90 }
 }
 
+export interface RankResult {
+    userId: string;
+    language: string;
+    pointsChange: number; // +25 for winner, -15 for loser
+    previousRank: {
+        rankName: string;
+        current_points: number;
+    };
+    newRank: {
+        rankName: string;
+        current_points: number;
+    };
+    rankChanged: 'up' | 'down' | 'none'; // 'up', 'down', or 'none'
+    message?: string; // Human-readable message
+}
+
 
 @Entity()
 export class Competition {
@@ -111,6 +127,18 @@ export class Competition {
 
     @Column({ type: 'json', default: [] })
     scores: PlayerScore[];
+
+    @Column({ type: 'json', default: [] })
+    rankResults?: RankResult[]; // Rank changes after competition ends
+
+    @Column({ nullable: true })
+    forfeitBy?: string; // User ID if forfeit happened
+    
+    @Column({ nullable: true })
+    forfeitReason?: string; // Reason for forfeit (e.g., 'copy-paste', 'tab-switch')
+    
+    @Column({ nullable: true })
+    isCheatForfeit?: boolean; // True if forfeit was due to cheating
 
     /** Optional reference to a matchmaking Game (_id as string) when created from the queue flow */
     @Column({ nullable: true })

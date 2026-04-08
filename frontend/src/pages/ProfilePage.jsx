@@ -495,19 +495,10 @@ export default function ProfilePage() {
           <div className="profile-hero-info">
             <div className="profile-hero-name-row">
               <h2 className="profile-hero-name">{displayName}</h2>
-              <span className="profile-role-badge">
-                {user?.role === 'ADMIN' ? '👑 Game Master' : '⚔️ Challenger'}
-              </span>
+              
             </div>
 
-            {mainRank ? (
-              <div className="profile-rank-pill">
-                ★ {mainRank.rankName}
-                <span className="profile-rank-lang">· {mainRank.languageName}</span>
-              </div>
-            ) : (
-              <div className="profile-rank-pill">🔒 No rank yet · Play to unlock</div>
-            )}
+            
 
             <div className="profile-xp-header">
               <span>XP Progress</span>

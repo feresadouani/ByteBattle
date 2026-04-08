@@ -213,6 +213,7 @@ export class UserService {
       rankName: rank.name_rank,
       rank_order: rank.rank_order || 0,
       rank_points: rankPoints !== undefined ? rankPoints : undefined,
+      current_points: 0, // First time playing, start with 0 points
     };
 
     user.ranks.push(userRank);
@@ -287,5 +288,59 @@ export class UserService {
 
     user.ranks = [];
     return this.userRepository.save(user);
+  }
+
+  /**
+   * Synchronize rank properties across all users who have a specific rank.
+   * This is called when a rank is updated to ensure denormalized data stays in sync.
+   * 
+   * @param rankId - The ID of the rank that was updated
+   * @param rankUpdates - The updated rank properties (nameRank, rankOrder, rankPoints)
+   */
+  async syncRankPropertiesAcrossUsers(
+    rankId: string,
+    rankUpdates: {
+      name_rank?: string;
+      rank_order?: number;
+      rank_points?: number;
+    },
+  ): Promise<void> {
+    if (!ObjectId.isValid(rankId)) {
+      throw new BadRequestException('Invalid rank ID');
+    }
+
+    // Build the update object for denormalized fields in UserRank
+    const updateObject: any = {};
+    
+    if (rankUpdates.name_rank !== undefined) {
+      updateObject['ranks.$[elem].rankName'] = rankUpdates.name_rank;
+    }
+    
+    if (rankUpdates.rank_order !== undefined) {
+      updateObject['ranks.$[elem].rank_order'] = rankUpdates.rank_order;
+    }
+    
+    if (rankUpdates.rank_points !== undefined) {
+      updateObject['ranks.$[elem].rank_points'] = rankUpdates.rank_points;
+    }
+
+    // If no updates to apply, return early
+    if (Object.keys(updateObject).length === 0) {
+      return;
+    }
+
+    try {
+      // Use MongoDB bulk update with arrayFilter to update only the ranks that match
+      await this.userRepository.updateMany(
+        { 'ranks.rankId': rankId } as any,
+        { $set: updateObject } as any,
+        {
+          arrayFilters: [{ 'elem.rankId': rankId }],
+        } as any,
+      );
+    } catch (error) {
+      // Log error but don't throw - syncing shouldn't break the rank update
+      console.error(`Failed to sync rank properties for rank ${rankId}:`, error);
+    }
   }
 }
