@@ -1,7 +1,10 @@
 import { useEffect, useState, useRef } from "react";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import axios from "axios";
+import { io } from "socket.io-client";
 import { useAuth } from "../context/AuthContext";
 import DashboardFooter from "../components/DashboardFooter";
+import { API_BASE_URL } from "../config/api";
 import {
   applyDashboardQuickSearch,
   clearDashboardQuickSearch,
@@ -11,6 +14,26 @@ import "./Dashboard.css";
 import "./DashboardSidebarResponsive.css";
 
 const BACKOFFICE = "/backoffice";
+const SUPPORT_LAST_SEEN_KEY = "dashboard_support_last_seen_at";
+const SUPPORT_ACK_IDS_KEY = "dashboard_support_ack_ticket_ids";
+
+function readAckTicketIds() {
+  try {
+    const raw = localStorage.getItem(SUPPORT_ACK_IDS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeAckTicketIds(set) {
+  try {
+    localStorage.setItem(SUPPORT_ACK_IDS_KEY, JSON.stringify([...set]));
+  } catch {
+    // ignore
+  }
+}
 
 export default function DashboardLayout() {
   const [scriptsLoaded, setScriptsLoaded] = useState(false);
@@ -26,6 +49,12 @@ export default function DashboardLayout() {
   const lastIsMobileRef = useRef(null);
   const [quickSearch, setQuickSearch] = useState("");
   const quickSearchDebounceRef = useRef(null);
+
+  const [supportUnreadCount, setSupportUnreadCount] = useState(0);
+  const [supportNotifications, setSupportNotifications] = useState([]);
+  const supportCountedIdsRef = useRef(new Set());
+  const [supportNotifMenuOpen, setSupportNotifMenuOpen] = useState(false);
+  const supportNotifWrapRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -58,6 +87,160 @@ export default function DashboardLayout() {
       navigate("/", { replace: true });
     }
   }, [user, loading, navigate]);
+
+  useEffect(() => {
+    if (loading || !user || user.role !== "ADMIN") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const lastSeenRaw = localStorage.getItem(SUPPORT_LAST_SEEN_KEY);
+        const lastSeen = lastSeenRaw ? new Date(lastSeenRaw).getTime() : 0;
+        const ackSet = readAckTicketIds();
+        const { data } = await axios.get(`${API_BASE_URL}/support/tickets/incoming`, {
+          withCredentials: true,
+        });
+        if (cancelled) return;
+        const tickets = Array.isArray(data) ? data : [];
+        const ids = new Set();
+        let n = 0;
+        for (const t of tickets) {
+          const tid = String(t._id);
+          if (ackSet.has(tid)) continue;
+          const created = new Date(t.createdAt || t.updatedAt || 0).getTime();
+          if (created > lastSeen) {
+            ids.add(tid);
+            n += 1;
+          }
+        }
+        supportCountedIdsRef.current = ids;
+        setSupportUnreadCount(n);
+        const items = tickets
+          .filter((t) => {
+            const tid = String(t._id);
+            if (ackSet.has(tid)) return false;
+            return new Date(t.createdAt || t.updatedAt || 0).getTime() > lastSeen;
+          })
+          .slice(0, 10)
+          .map((t) => ({
+            id: String(t._id),
+            subject: String(t.subject || "Ticket"),
+            from: String(t.createdByName || t.contactEmail || "User"),
+          }));
+        setSupportNotifications(items);
+      } catch {
+        if (!cancelled) {
+          supportCountedIdsRef.current = new Set();
+          setSupportUnreadCount(0);
+          setSupportNotifications([]);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, user]);
+
+  useEffect(() => {
+    if (loading || !user || user.role !== "ADMIN") return;
+    let socket;
+    try {
+      socket = io(`${API_BASE_URL}/support`, {
+        withCredentials: true,
+        transports: ["websocket"],
+      });
+      socket.on("connect", () => {
+        socket.emit("support:join_incoming");
+      });
+      socket.on("support:new_ticket", (payload) => {
+        const id = String(payload?._id || "");
+        if (!id) return;
+        if (readAckTicketIds().has(id)) return;
+        if (supportCountedIdsRef.current.has(id)) return;
+        supportCountedIdsRef.current.add(id);
+        setSupportUnreadCount((c) => c + 1);
+        setSupportNotifications((prev) => {
+          const item = {
+            id,
+            subject: String(payload?.subject || "New ticket"),
+            from: String(payload?.createdByName || payload?.contactEmail || "User"),
+          };
+          const next = [item, ...prev.filter((x) => x.id !== id)];
+          return next.slice(0, 10);
+        });
+      });
+    } catch {
+      return undefined;
+    }
+    return () => {
+      try {
+        socket?.emit("support:leave_incoming");
+        socket?.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+  }, [loading, user]);
+
+  useEffect(() => {
+    if (loading || !user || user.role !== "ADMIN") return;
+    if (location.pathname !== "/dashboard/support") return;
+    localStorage.setItem(SUPPORT_LAST_SEEN_KEY, new Date().toISOString());
+    try {
+      localStorage.removeItem(SUPPORT_ACK_IDS_KEY);
+    } catch {
+      // ignore
+    }
+    supportCountedIdsRef.current = new Set();
+    setSupportUnreadCount(0);
+    setSupportNotifications([]);
+  }, [loading, user, location.pathname]);
+
+  useEffect(() => {
+    setSupportNotifMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!supportNotifMenuOpen) return;
+    const onDocMouseDown = (e) => {
+      const el = supportNotifWrapRef.current;
+      if (!el || el.contains(e.target)) return;
+      setSupportNotifMenuOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setSupportNotifMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [supportNotifMenuOpen]);
+
+  const markSupportNotificationsRead = () => {
+    localStorage.setItem(SUPPORT_LAST_SEEN_KEY, new Date().toISOString());
+    try {
+      localStorage.removeItem(SUPPORT_ACK_IDS_KEY);
+    } catch {
+      // ignore
+    }
+    supportCountedIdsRef.current = new Set();
+    setSupportUnreadCount(0);
+    setSupportNotifications([]);
+    setSupportNotifMenuOpen(false);
+  };
+
+  const dismissSupportNotification = (ticketId) => {
+    const sid = String(ticketId || "");
+    if (!sid || !supportCountedIdsRef.current.has(sid)) return;
+    supportCountedIdsRef.current.delete(sid);
+    const ack = readAckTicketIds();
+    ack.add(sid);
+    writeAckTicketIds(ack);
+    setSupportNotifications((prev) => prev.filter((x) => x.id !== sid));
+    setSupportUnreadCount((c) => Math.max(0, c - 1));
+    setSupportNotifMenuOpen(false);
+  };
 
   if (loading || !user || user.role !== "ADMIN") {
     return (
@@ -377,25 +560,87 @@ export default function DashboardLayout() {
               </div>
             </div>
 
-            <div id="notification-dropdown-people" className="topbar-item">
+            <div
+              id="notification-dropdown-people"
+              className="topbar-item"
+              ref={supportNotifWrapRef}
+            >
               <div className="dropdown">
                 <button
-                  className="topbar-link dropdown-toggle drop-arrow-none"
-                  data-bs-toggle="dropdown"
+                  className="topbar-link drop-arrow-none position-relative"
                   type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={supportNotifMenuOpen}
+                  aria-label={
+                    supportUnreadCount > 0
+                      ? `Notifications, ${supportUnreadCount} new support ticket${
+                          supportUnreadCount === 1 ? "" : "s"
+                        }`
+                      : "Notifications"
+                  }
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSupportNotifMenuOpen((o) => !o);
+                  }}
                 >
-                  <i className="ti ti-bell topbar-link-icon" />
-                  <span className="badge text-bg-danger badge-circle topbar-badge">
-                    5
+                  <i className="ti ti-bell topbar-link-icon" aria-hidden />
+                  <span
+                    className={`badge text-bg-danger badge-circle topbar-badge ${
+                      supportUnreadCount === 0 ? "d-none" : ""
+                    }`}
+                    aria-hidden
+                  >
+                    {supportUnreadCount > 99 ? "99+" : supportUnreadCount}
                   </span>
                 </button>
-                <div className="dropdown-menu dropdown-menu-end p-0 dropdown-menu-lg">
-                  <div className="px-3 py-2 border-bottom">
+                <div
+                  className={`dropdown-menu dropdown-menu-end p-0 dropdown-menu-lg ${
+                    supportNotifMenuOpen ? "show" : ""
+                  }`}
+                >
+                  <div className="px-3 py-2 border-bottom d-flex align-items-center justify-content-between gap-2">
                     <h6 className="m-0 fs-md fw-semibold">Notifications</h6>
+                    {supportUnreadCount > 0 ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-link p-0 text-decoration-none"
+                        onClick={markSupportNotificationsRead}
+                      >
+                        Mark all read
+                      </button>
+                    ) : null}
                   </div>
-                  <a href="#!" className="dropdown-item py-2">
-                    You have 5 new notifications
-                  </a>
+                  {supportUnreadCount === 0 ? (
+                    <div className="dropdown-item py-3 text-muted small">
+                      No new support tickets
+                    </div>
+                  ) : (
+                    <>
+                      <div className="px-3 py-2 small text-muted border-bottom">
+                        {supportUnreadCount} new support ticket
+                        {supportUnreadCount === 1 ? "" : "s"}
+                      </div>
+                      {supportNotifications.map((n) => (
+                        <Link
+                          key={n.id}
+                          to={`/dashboard/support/${n.id}`}
+                          className="dropdown-item py-2"
+                          onClick={() => dismissSupportNotification(n.id)}
+                        >
+                          <div className="fw-semibold text-truncate">{n.subject}</div>
+                          <div className="small text-muted">From {n.from}</div>
+                        </Link>
+                      ))}
+                      <Link
+                        to="/dashboard/support"
+                        className="dropdown-item py-2 border-top text-center fw-semibold"
+                        onClick={markSupportNotificationsRead}
+                      >
+                        View all tickets
+                      </Link>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
