@@ -1,13 +1,12 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 
 /**
- * MongoDB via TypeORM — local dev ou MongoDB Atlas / Render.
- *
- * Variables d'environnement :
- * - MONGODB_URI ou DATABASE_URL : chaîne complète Atlas (mongodb+srv://...)
- * - Sinon : MONGO_HOST, MONGO_PORT, MONGO_DATABASE (localhost par défaut)
- * - TYPEORM_SYNC : true | false (défaut : false en production, true hors production)
- * - TYPEORM_LOGGING : true pour activer les logs SQL côté dev
+ * MongoDB via TypeORM — local dev or MongoDB Atlas / Render.
+ * Environment variables:
+ * - MONGODB_URI or DATABASE_URL: full Atlas string (mongodb+srv://...)
+ * - Otherwise: MONGO_HOST, MONGO_PORT, MONGO_DATABASE (localhost by default)
+ * - TYPEORM_SYNC: true | false (default: false in production, true otherwise)
+ * - TYPEORM_LOGGING: true to enable SQL logs on dev side
  */
 export function buildTypeOrmMongoConfig(
   entities: NonNullable<TypeOrmModuleOptions['entities']>,

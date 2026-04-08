@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import UserActionsMenu from "../components/UserActionsMenu";
+import { useAuth } from "../context/AuthContext";
 import "./DashboardUsers.css";
 
 import { API_BASE_URL } from "../config/api";
@@ -10,6 +11,7 @@ const avatar = (name) =>
   `https://ui-avatars.com/api/?name=${encodeURIComponent(name || "U")}&size=40&background=random`;
 
 export default function DashboardUsers() {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -452,6 +454,7 @@ export default function DashboardUsers() {
                             <td>
                               <UserActionsMenu
                                 userId={u._id}
+                                currentUserId={currentUser?.id || currentUser?._id}
                                 isOpen={openMenuId === u._id}
                                 onToggle={toggleMenu}
                                 onClose={closeMenu}

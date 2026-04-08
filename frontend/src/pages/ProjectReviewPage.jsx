@@ -96,7 +96,7 @@ export default function ProjectReviewPage() {
         if (alive) {
           setHackathon(null);
           setHackathonLoadError(
-            e.response?.data?.message || 'Hackathon introuvable ou non publié.',
+            e.response?.data?.message || 'Hackathon not found or not published.',
           );
         }
       }
@@ -324,7 +324,7 @@ export default function ProjectReviewPage() {
 
                 {hackathonIdParam ? (
                   <div className="mb-4 p-3 rounded" style={{ background: 'rgba(0,207,213,0.08)', border: '1px solid #4a4a6e' }}>
-                    <h4 className="h6 text-info mb-2">Soumission hackathon</h4>
+                    <h4 className="h6 text-info mb-2">Hackathon Submission</h4>
                     {hackathonLoadError ? (
                       <p className="text-danger mb-0">{hackathonLoadError}</p>
                     ) : !hackathon ? (
@@ -349,7 +349,7 @@ export default function ProjectReviewPage() {
                             (hackathon.groupMemberCount != null ? (
                               <>
                                 Individuel ou groupe — si groupe :{' '}
-                                <strong>{hackathon.groupMemberCount}</strong> membre(s) imposé(s).
+                                <strong>{hackathon.groupMemberCount}</strong> member(s) required.
                               </>
                             ) : (
                               <>Individuel ou groupe (effectif libre entre 2 et 50 si groupe).</>
@@ -360,7 +360,7 @@ export default function ProjectReviewPage() {
                         </p>
                         {hackathon.canSubmit ? (
                           <p className="text-success small mb-0">
-                            Fenêtre ouverte jusqu’au{' '}
+                            Submission window closes on{' '}
                             {hackathon.submissionClosesAt
                               ? new Date(hackathon.submissionClosesAt).toLocaleString()
                               : '—'}
@@ -408,7 +408,7 @@ export default function ProjectReviewPage() {
                       ) : hackathon.participationKind === 'GROUP_ONLY' ? (
                         <div className="review-field">
                           <label className="text-white small d-block mb-1">
-                            Nombre de personnes dans le groupe (imposé)
+                            Number of members in the group (required)
                           </label>
                           <input
                             className="review-input"
@@ -452,7 +452,7 @@ export default function ProjectReviewPage() {
                               <label className="text-white small d-block mb-1">
                                 Nombre de personnes dans le groupe
                                 {hackathon.groupMemberCount != null
-                                  ? ' (imposé par l’organisateur)'
+                                  ? ' (required by organizer)'
                                   : ''}
                               </label>
                               <input

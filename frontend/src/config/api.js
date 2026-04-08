@@ -1,11 +1,11 @@
 import axios from 'axios';
 
-/** Cookies de session (JWT) en cross-origin (front ≠ BACKEND_URL). */
+/** Session cookies (JWT) in cross-origin (frontend ≠ BACKEND_URL). */
 axios.defaults.withCredentials = true;
 
 /**
- * URL du backend (lue depuis .env : BACKEND_URL, via vite envPrefix BACKEND_).
- * Pas de slash final pour éviter les // dans les chemins.
+ * Backend URL (read from .env: BACKEND_URL, via vite envPrefix BACKEND_).
+ * No trailing slash to avoid // in paths.
  */
 function normalizeBackendUrl(raw) {
   const base = (raw?.trim() || 'https://nestjs-backend-60sm.onrender.com').replace(/\/+$/, '');

@@ -255,7 +255,7 @@ export default function QueueModePage() {
     useEffect(() => {
         try {
             const socket = io(`${API_BASE_URL}/match`, {
-                query: { clientId, userId: user?.id, name: user?.firstname || user?.email },
+                query: { clientId, userId: user?.id || user?._id || '', name: user?.firstname || user?.email },
             });
             socketRef.current = socket;
 
