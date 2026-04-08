@@ -227,7 +227,13 @@ export default function QueueModePage() {
         try {
             const chatEl = queueChatListRef.current;
             if (!chatEl) return;
-            chatEl.scrollTop = chatEl.scrollHeight;
+
+            const distanceFromBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+            const shouldAutoScroll = distanceFromBottom < 120;
+
+            if (shouldAutoScroll) {
+                chatEl.scrollTop = chatEl.scrollHeight;
+            }
         } catch {
             /* ignore */
         }

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { io } from 'socket.io-client';
 import './DashboardUsers.css';
 
 import { API_BASE_URL } from '../config/api';
@@ -22,9 +23,11 @@ export default function DashboardSupport() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [incomingNotice, setIncomingNotice] = useState(null);
   const [search, setSearch] = useState('');
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const socketRef = useRef(null);
 
   const myId = String(user?._id || '');
 
@@ -51,6 +54,64 @@ export default function DashboardSupport() {
   useEffect(() => {
     fetchTickets(true);
   }, [fetchTickets]);
+
+  useEffect(() => {
+    if (!user) return;
+    if (String(user?.role) !== 'ADMIN') return;
+
+    try {
+      const socket = io(`${API_BASE_URL}/support`, {
+        withCredentials: true,
+        transports: ['websocket'],
+      });
+      socketRef.current = socket;
+
+      socket.on('connect', () => {
+        socket.emit('support:join_incoming');
+      });
+
+      socket.on('connect_error', (err) => {
+        // eslint-disable-next-line no-console
+        console.warn('[SupportSocket] connect_error', err?.message || err);
+      });
+
+      socket.on('disconnect', (reason) => {
+        // eslint-disable-next-line no-console
+        console.warn('[SupportSocket] disconnected', reason);
+      });
+
+      socket.on('support:new_ticket', (payload) => {
+        const id = String(payload?._id || '');
+        if (!id) return;
+
+        setTickets((prev) => {
+          const arr = Array.isArray(prev) ? prev : [];
+          if (arr.some((t) => String(t?._id || '') === id)) return arr;
+          return [payload, ...arr];
+        });
+
+        const subject = String(payload?.subject || 'New ticket');
+        const from = String(payload?.createdByName || payload?.contactEmail || 'User');
+        setIncomingNotice({
+          id,
+          subject,
+          from,
+        });
+      });
+
+      return () => {
+        try {
+          socket.emit('support:leave_incoming');
+        } catch {
+          // ignore
+        }
+        socket.disconnect();
+        socketRef.current = null;
+      };
+    } catch {
+      return undefined;
+    }
+  }, [user]);
 
   useEffect(() => {
     if (loading) return;
@@ -147,6 +208,26 @@ export default function DashboardSupport() {
 
               <div className="card-body">
                 {error && <div className="alert alert-danger">{error}</div>}
+                {incomingNotice && (
+                  <div className="alert alert-info d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div>
+                      <span className="fw-semibold">New ticket</span> from{' '}
+                      <span className="fw-semibold">{incomingNotice.from}</span>: {incomingNotice.subject}
+                    </div>
+                    <div className="d-flex gap-2">
+                      <Link to={`/dashboard/support/${incomingNotice.id}`} className="btn btn-sm btn-primary">
+                        Open
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => setIncomingNotice(null)}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {loading ? (
                   <div className="text-muted">Loading...</div>

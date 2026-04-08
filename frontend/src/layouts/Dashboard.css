@@ -496,11 +496,11 @@ html[data-dashboard="true"][data-bs-theme="dark"] .app-search .form-control::pla
 }
 
 /* Badge notification : ancrer sur le bouton (évite gros rectangle rouge) */
-html[data-dashboard="true"][data-bs-theme="dark"] button.topbar-link {
+html[data-dashboard="true"] button.topbar-link.position-relative {
   position: relative !important;
 }
 
-html[data-dashboard="true"][data-bs-theme="dark"] .topbar-badge {
+html[data-dashboard="true"] .topbar-badge {
   position: absolute !important;
   top: 0 !important;
   right: 0 !important;

@@ -15,6 +15,14 @@ function collectCorsOrigins(): string[] {
     'https://leagueofcode.vercel.app',
     'http://localhost:5173',
   ]);
+
+  if (process.env.NODE_ENV !== 'production') {
+    origins.add('http://localhost:5173');
+    origins.add('http://127.0.0.1:5173');
+    origins.add('http://localhost:3000');
+    origins.add('http://127.0.0.1:3000');
+  }
+
   const single = process.env.FRONTEND_URL?.trim();
   if (single) origins.add(single);
   for (const part of process.env.CORS_ORIGINS?.split(',') ?? []) {

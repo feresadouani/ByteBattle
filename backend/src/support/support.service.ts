@@ -73,6 +73,7 @@ export class SupportService {
 
     const saved = await this.ticketRepo.save(ticket as any);
     this.realtime.emitTicketUpdated(saved);
+    this.realtime.emitNewIncomingTicket(saved);
     return saved;
   }
 

@@ -3,6 +3,7 @@ import type { Server } from 'socket.io';
 import { SupportTicket } from './support-ticket.entity';
 
 const ticketRoom = (ticketId: string) => `support-ticket:${ticketId}`;
+const incomingRoom = 'support-incoming';
 
 function normalizeTicketForWire(ticket: SupportTicket): any {
   const plain: any = { ...(ticket as any) };
@@ -30,5 +31,14 @@ export class SupportRealtimeService {
     // eslint-disable-next-line no-console
     console.log('[SupportRealtime] emit support:ticket_updated', id);
     this.server?.to(ticketRoom(id)).emit('support:ticket_updated', payload);
+  }
+
+  emitNewIncomingTicket(ticket: SupportTicket) {
+    const id = String((ticket as any)?._id ?? '');
+    if (!id) return;
+    const payload = normalizeTicketForWire(ticket);
+    // eslint-disable-next-line no-console
+    console.log('[SupportRealtime] emit support:new_ticket', id);
+    this.server?.to(incomingRoom).emit('support:new_ticket', payload);
   }
 }
