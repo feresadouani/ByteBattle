@@ -466,7 +466,7 @@ export default function ProfilePage() {
         <h1 className="profile-page-title">Player <em>Profile</em></h1>
         <p className="profile-page-sub">Manage your identity and level up your coding journey.</p>
 
-        <nav className="profile-quick-links" aria-label="Navigation rapide">
+        <nav className="profile-quick-links" aria-label="Quick Links">
           <Link to="/hackathons" className="profile-quick-link">
             Hackathons
           </Link>

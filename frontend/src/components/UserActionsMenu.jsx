@@ -6,6 +6,7 @@ const PANEL_WIDTH = 200;
 
 export default function UserActionsMenu({
   userId,
+  currentUserId,
   isOpen,
   onToggle,
   onClose,
@@ -67,6 +68,8 @@ export default function UserActionsMenu({
           type="button"
           className="user-actions-menu__item user-actions-menu__item--danger"
           onClick={onDisable}
+          disabled={currentUserId === userId}
+          title={currentUserId === userId ? "Cannot disable your own account" : "Disable user"}
         >
           <i className="ti ti-user-off" /> Disable
         </button>

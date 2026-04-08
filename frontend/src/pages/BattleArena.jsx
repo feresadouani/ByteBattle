@@ -818,7 +818,7 @@ export default function BattleArena() {
 
                                 {isFinished && competition.aiVerdict && (
                                     <div className="battle-ai-verdict" role="status" aria-live="polite">
-                                        <h3 className="battle-ai-verdict__title">Résultat du combat</h3>
+                                        <h3 className="battle-ai-verdict__title">Battle Result</h3>
                                         <p className="battle-ai-verdict__text">
                                             {competition.aiVerdict.split('<@').map((part, i) => {
                                                 if (i === 0) return <Fragment key={i}>{part}</Fragment>;
@@ -932,7 +932,7 @@ export default function BattleArena() {
 
                                 {!isFinished && (
                                     <div className="mb-3">
-                                        <label className="form-label small text-muted mb-1">Entrée pour le test (optionnel)</label>
+                                        <label className="form-label small text-muted mb-1">Test Input (optional)</label>
                                         <textarea
                                             className="form-control font-monospace small"
                                             rows={2}
@@ -951,7 +951,7 @@ export default function BattleArena() {
                                         {runOutput.stdout && (
                                             <div className="mt-2">
                                                 <span className="text-muted small">Stdout:</span>
-                                                <pre className="mb-0 mt-1 p-2 rounded small" style={{ backgroundColor: '#0d1117', color: '#c9d1d9', overflow: 'auto', maxHeight: '120px' }}>{runOutput.stdout || '(vide)'}</pre>
+                                                <pre className="mb-0 mt-1 p-2 rounded small" style={{ backgroundColor: '#0d1117', color: '#c9d1d9', overflow: 'auto', maxHeight: '120px' }}>{runOutput.stdout || '(empty)'}</pre>
                                             </div>
                                         )}
                                         {runOutput.stderr && (
@@ -961,7 +961,7 @@ export default function BattleArena() {
                                             </div>
                                         )}
                                         <div className="mt-2 small text-muted">
-                                            Code de sortie: {runOutput.exitCode != null ? runOutput.exitCode : '—'} {runOutput.timedOut && '(timeout)'}
+                                            Exit Code: {runOutput.exitCode != null ? runOutput.exitCode : '—'} {runOutput.timedOut && '(timeout)'}
                                         </div>
                                     </div>
                                 )}
@@ -984,9 +984,9 @@ export default function BattleArena() {
                                                     onClick={handleRunCode}
                                                     disabled={runLoading}
                                                     aria-busy={runLoading}
-                                                    aria-label={runLoading ? 'Exécution…' : 'Exécuter le code'}
+                                                    aria-label={runLoading ? 'Running...' : 'Run code'}
                                                 >
-                                                    {runLoading ? 'Exécution…' : 'Exécuter'}
+                                                    {runLoading ? 'Running...' : 'Run'}
                                                 </button>
                                                 <button
                                                     type="button"

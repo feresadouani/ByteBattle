@@ -175,6 +175,71 @@ export default function QuizPage() {
         return `${mins}:${secs.toString().padStart(2, '0')}`;
     };
 
+    // Render question text with separated code blocks
+    const renderQuestionWithCodeBlocks = (text) => {
+        if (!text) return null;
+        
+        // Check for triple-backtick code blocks
+        const codeBlockRegex = /```([\s\S]*?)```/g;
+        if (!codeBlockRegex.test(text)) {
+            return text;
+        }
+
+        const parts = [];
+        let lastIndex = 0;
+        const regex = /```([\s\S]*?)```/g;
+        let match;
+
+        while ((match = regex.exec(text)) !== null) {
+            // Add text before code block
+            if (match.index > lastIndex) {
+                const beforeText = text.substring(lastIndex, match.index).trim();
+                if (beforeText) {
+                    parts.push(
+                        <div key={`text-${lastIndex}`} style={{ marginBottom: '16px' }}>
+                            {beforeText}
+                        </div>
+                    );
+                }
+            }
+
+            // Add code block
+            const codeContent = match[1].trim();
+            parts.push(
+                <pre key={`code-${match.index}`} style={{
+                    background: '#0d1117',
+                    border: '1px solid #30363d',
+                    borderRadius: '6px',
+                    padding: '16px',
+                    color: '#c9d1d9',
+                    fontFamily: '"Monaco", "Courier New", monospace',
+                    fontSize: '13px',
+                    overflowX: 'auto',
+                    lineHeight: '1.6',
+                    margin: '16px 0'
+                }}>
+                    {codeContent}
+                </pre>
+            );
+
+            lastIndex = match.index + match[0].length;
+        }
+
+        // Add remaining text
+        if (lastIndex < text.length) {
+            const afterText = text.substring(lastIndex).trim();
+            if (afterText) {
+                parts.push(
+                    <div key={`text-${lastIndex}`} style={{ marginTop: '16px' }}>
+                        {afterText}
+                    </div>
+                );
+            }
+        }
+
+        return parts;
+    };
+
     const isTimeWarning = timeLeft < 300;
 
     if (loading) {
@@ -246,7 +311,7 @@ export default function QuizPage() {
 
                         <div className="quiz-question-section">
                             <div className="question-content">
-                                <h3 className="question-text">{currentQuestion.question}</h3>
+                                <h3 className="question-text">{renderQuestionWithCodeBlocks(currentQuestion.question)}</h3>
                                 <p className="question-description">
                                     Select the correct answer from the options below.
                                 </p>
@@ -262,12 +327,9 @@ export default function QuizPage() {
                                         onClick={() => handleAnswerSelect(index)}
                                         disabled={submitting}
                                     >
-                                        <div className="option-header">
-                                            <span className="option-label">
-                                                {String.fromCharCode(65 + index)}
-                                            </span>
-                                            <span className="option-key-hint">{index + 1}</span>
-                                        </div>
+                                        <span className="option-label">
+                                            {String.fromCharCode(65 + index)}
+                                        </span>
                                         <span className="option-text">{option}</span>
                                     </button>
                                 ))}
