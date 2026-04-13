@@ -1,0 +1,230 @@
+Project Analysis: Logic Flow and Functionalities
+================================================
+
+This document summarizes the code-level architecture and main functionality of the project in the current workspace.
+
+1. Project Structure
+--------------------
+- backend/: NestJS server with TypeORM, MongoDB, WebSockets, and business logic.
+- frontend/: React + Vite application with routing, authentication state, and API integration.
+- README files exist in root, backend, frontend.
+
+2. Backend Architecture
+-----------------------
+
+2.1 Entry point
+- File: backend/src/main.ts
+- Loads environment variables from .env.
+- Creates the NestJS application using AppModule.
+- Enables cookie parsing, global validation, CORS, and request logging.
+- Listens on port 3000 by default.
+
+2.2 Application wiring
+- File: backend/src/app.module.ts
+- Serves static files from backend/public via /public.
+- Connects to MongoDB using TypeORM and registers entities.
+- Imports feature modules: Auth, User, Competition, Challenge, Language, Matchmaking, Rank, Support, PathLevel, Badge, Quiz, Assistant, ProjectReview, Hackathon, Admin, SoloStage.
+- Installs a global AuthGuard that protects non-public routes.
+
+2.3 Authentication
+- Auth routes are under backend/src/auth/auth.controller.ts.
+- Protected routes require JWT stored in an HTTP-only cookie named access_token.
+- AuthGuard reads the cookie and verifies it with JWT_SECRET.
+- Public routes are marked with @Public() decorator.
+
+2.4 Auth service capabilities
+- File: backend/src/auth/auth.service.ts
+- Validates email/password logins.
+- Issues JWT cookies via issueJwtCookie().
+- Supports 2FA login with email verification codes.
+- Sends registration OTP codes for sign-up.
+- Creates new user accounts after OTP verification.
+- Initiates and verifies password reset flow.
+- Enables/disables 2FA and generates backup codes.
+- Supports a dev-login shortcut for a hardcoded admin user.
+- Uses UserService, EmailService, PasswordResetService, BadgeService.
+
+2.5 User model and profile
+- File: backend/src/user/User.entity.ts
+- User includes standard identity fields plus:
+  - role (ADMIN / USER)
+  - xp and level
+  - ranks per language
+  - profilePicture
+  - twoFactor settings and backup codes
+
+- User service: backend/src/user/user.service.ts
+- CRUD operations: find, create, update, delete, enable/disable.
+- Password update with bcrypt hashing.
+- Profile update supports image upload into public/img.
+- Rank management for user-language ranking state.
+
+2.6 Competition system
+- Controller: backend/src/competition/competition.controller.ts
+- Service: backend/src/competition/competition.service.ts
+
+Routes and flow:
+- Create new competition.
+- Join by code.
+- Get competition details by code or ID.
+- Start competition (host only).
+- Submit solutions.
+- Run user code without submitting.
+- Request hints during live competition.
+- Grade hackathon submissions via admin.
+- Mark ready in lobby.
+- Kick participants from the lobby.
+- Leave before start.
+- Give up mid-competition.
+- Retrieve lobby details.
+- Get current active competition and all user competitions.
+- Admin route to list all competitions.
+- Legacy lobby/join endpoints for backward compatibility.
+
+Competition service features:
+- Validates competition state and permissions.
+- Supports multiple modes: BATTLE and HACKATHON.
+- Uses AI evaluation for code solutions and hackathon project grading.
+- Runs code via CodeRunner service without submitting.
+- Generates AI problems for queue matches.
+- Creates queue-based competitions for direct matchmaking.
+- Award XP, compute level, evaluate badges.
+- Determines winner automatically or via AI verdict.
+- Updates competition status from WAITING to IN_PROGRESS to FINISHED.
+- Saves results and optionally attaches match result details.
+
+2.7 Real-time communication
+- Gateway: backend/src/competition/competition.gateway.ts
+- Namespace: /competition
+- Uses Socket.IO to manage live match rooms.
+- Supports:
+  - join_competition: add client to competition and user rooms.
+  - send_emote: broadcast allowed short emote messages with cooldown.
+  - code_update: broadcast teammate code changes.
+  - battle_chat: handle team/all chat messages.
+- Enforces simple validation and participant membership.
+- Supports team-specific chat when teams are configured.
+
+3. Frontend Architecture
+------------------------
+
+3.1 Entry point
+- File: frontend/src/main.jsx
+- Loads global CSS and app styling.
+- Preloads default avatar image once.
+- Wraps the app in AuthProvider.
+- Renders App component.
+
+3.2 API configuration
+- File: frontend/src/config/api.js
+- Reads BACKEND_URL from Vite environment variables.
+- Defaults to http://localhost:3000.
+- Sets axios defaults to send credentials with requests.
+- Exposes DEFAULT_AVATAR_URL.
+
+3.3 Authentication state
+- File: frontend/src/context/AuthContext.jsx
+- Maintains `user` and `loading` state.
+- On mount, requests GET /auth/me to fetch the current profile.
+- Exposes `logout()` which calls POST /auth/logout.
+- Provides `refetch` to reload user state.
+
+3.4 Route definitions
+- File: frontend/src/App.jsx
+- Uses React Router v7.
+- Defines pages for:
+  - home
+  - login / signup
+  - competition listing
+  - battle arena / solo arena / solo stage
+  - profile
+  - solo/queue modes
+  - leaderboard
+  - challenges path
+  - support pages
+  - project review
+  - hackathons and hackathon detail
+  - assistant chat
+  - admin dashboard sections
+  - quiz flow and results
+  - history
+- Lazy loads many page components with Suspense fallback.
+
+3.5 Active competition protection
+- File: frontend/src/components/ActiveCompetitionGuard.jsx
+- Checks if user has an active competition via GET /competitions/my/active.
+- If there is an active match, stores its ID in sessionStorage.
+- Redirects user back to `/battle/:id` if they navigate away during a live match.
+- Allows some paths like hackathons to remain accessible even during an active competition.
+
+4. Main integrated functionalities
+----------------------------------
+
+4.1 Authentication and session flow
+- Server issues JWT in secure cookies.
+- Frontend requests use credentials so auth cookie is sent automatically.
+- `AuthGuard` blocks protected backend endpoints.
+- `AuthContext` keeps login state in React context.
+
+4.2 Registration and account security
+- Email OTP registration flow: send OTP, verify OTP, create user.
+- Password reset flow: initiate email verification, verify code, change password.
+- Optional 2FA via email codes and backup codes.
+
+4.3 Competition lifecycle
+- Users create or join matches.
+- Lobby phase: users join, ready-up, host can kick or leave.
+- Start match when all ready.
+- Live match phase: submit solutions, request hints, run code.
+- Match completion: winner determined automatically or by admin grading.
+- For forfeits, the opponent wins immediately.
+
+4.4 AI-assisted gameplay
+- Code evaluation for battle mode.
+- Problem generation for new matches and queue games.
+- AI project evaluation for hackathon mode.
+- Hint generation during active competition.
+
+4.5 Gamification and progression
+- XP awarded for victories.
+- Level calculated from XP.
+- Badge evaluation and awarding via BadgeService.
+- Language-specific ranks stored on user profiles.
+
+4.6 Real-time social features
+- In-match chat and emotes.
+- Team/room messaging via Socket.IO.
+- Live code sharing updates.
+
+4.7 Admin / support / extra domains
+- Admin management modules exist for:
+  - users
+  - challenges
+  - languages
+  - ranks
+  - support tickets
+  - hackathons
+  - project review
+  - solo stages
+  - badges
+- These modules are wired into backend and likely have frontend dashboard pages.
+
+5. Key files
+------------
+- backend/src/main.ts
+- backend/src/app.module.ts
+- backend/src/auth/auth.guard.ts
+- backend/src/auth/auth.controller.ts
+- backend/src/auth/auth.service.ts
+- backend/src/user/User.entity.ts
+- backend/src/user/user.service.ts
+- backend/src/competition/competition.controller.ts
+- backend/src/competition/competition.service.ts
+- backend/src/competition/competition.gateway.ts
+- frontend/src/main.jsx
+- frontend/src/config/api.js
+- frontend/src/context/AuthContext.jsx
+- frontend/src/App.jsx
+- frontend/src/components/ActiveCompetitionGuard.jsx
+
+This file is intended to help you understand the main code flows and the features implemented by the backend and frontend.
