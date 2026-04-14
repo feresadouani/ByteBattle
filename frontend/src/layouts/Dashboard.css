@@ -369,6 +369,150 @@ html[data-dashboard="true"] .dashboard-sidebar-backdrop {
   margin: 0;
 }
 
+/* Accessibilité : taille du texte (échelle sur la racine, les rem du thème suivent) */
+html[data-dashboard="true"][data-dashboard-font-step="0"],
+html[data-dashboard="true"]:not([data-dashboard-font-step]) {
+  font-size: 100%;
+}
+
+html[data-dashboard="true"][data-dashboard-font-step="1"] {
+  font-size: 112.5%;
+}
+
+html[data-dashboard="true"][data-dashboard-font-step="2"] {
+  font-size: 125%;
+}
+
+/* Barre (range) — taille du texte */
+html[data-dashboard="true"] .dashboard-text-size-controls {
+  min-width: 0;
+}
+
+/* Panneau sous l’icône (même palette que les autres menus admin) */
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
+  z-index: 11100;
+  min-width: 220px;
+  max-width: min(280px, 92vw);
+  border-radius: 10px;
+  background-color: #252532 !important;
+  border: 1px solid #4a4a5e !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .form-label {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .text-muted {
+  color: #a8b8ca !important;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-range {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-marker {
+  color: #c5d3e8;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-range::-webkit-slider-runnable-track {
+  background: #4a4a5e;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-range::-moz-range-track {
+  background: #4a4a5e;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-marker {
+  line-height: 1;
+  user-select: none;
+  color: #5c6370;
+  flex-shrink: 0;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-marker--sm {
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-marker--lg {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range {
+  height: 1.25rem;
+  cursor: pointer;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #dee2e6;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #405189;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #dee2e6;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #405189;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-marker {
+  color: #a8b8ca;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-webkit-slider-runnable-track {
+  background: #2a3441;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-webkit-slider-thumb {
+  background: #8b9dff;
+  border-color: #1a222e;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-moz-range-track {
+  background: #2a3441;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-moz-range-thumb {
+  background: #8b9dff;
+  border-color: #1a222e;
+}
+
 /* Dashboard user dropdown – WCAG: dark background, high-contrast text (red fails contrast) */
 html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu,
 html[data-dashboard="true"] .nav-user .dropdown-menu {

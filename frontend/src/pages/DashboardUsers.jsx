@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import UserActionsMenu from "../components/UserActionsMenu";
+import DashboardTextSizeControls from "../components/DashboardTextSizeControls";
 import { useAuth } from "../context/AuthContext";
 import "./DashboardUsers.css";
 
@@ -224,9 +225,12 @@ export default function DashboardUsers() {
   return (
     <div className="content-page" role="region" aria-label="Users management">
       <div className="container-fluid">
-        <div className="page-title-head d-flex align-items-center">
+        <div className="page-title-head d-flex align-items-center flex-wrap gap-2">
           <div className="flex-grow-1">
             <h1 className="page-main-title m-0 fs-4">Users</h1>
+          </div>
+          <div className="d-flex align-items-center gap-2 ms-md-auto">
+            <DashboardTextSizeControls variant="inline" />
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">

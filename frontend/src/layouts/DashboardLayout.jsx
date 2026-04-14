@@ -10,6 +10,11 @@ import {
   clearDashboardQuickSearch,
   scrollToFirstDashboardSearchHit,
 } from "../utils/dashboardQuickSearch";
+import {
+  initDashboardFontStepFromStorage,
+  clearDashboardFontStepAttribute,
+} from "../utils/dashboardFontScale";
+import DashboardTextSizeControls from "../components/DashboardTextSizeControls";
 import "./Dashboard.css";
 import "./DashboardSidebarResponsive.css";
 
@@ -290,7 +295,11 @@ export default function DashboardLayout() {
   // Isolation : marquer le document pour le mode dashboard
   useEffect(() => {
     document.documentElement.setAttribute("data-dashboard", "true");
-    return () => document.documentElement.removeAttribute("data-dashboard");
+    initDashboardFontStepFromStorage();
+    return () => {
+      document.documentElement.removeAttribute("data-dashboard");
+      clearDashboardFontStepAttribute();
+    };
   }, []);
 
   // Initial sidebar state: open on desktop, closed on small screens
@@ -522,6 +531,12 @@ export default function DashboardLayout() {
           </div>
 
           <div className="d-flex align-items-center gap-2">
+            <div
+              id="dashboard-text-size"
+              className="topbar-item d-flex align-items-center"
+            >
+              <DashboardTextSizeControls variant="topbar" />
+            </div>
             <div id="theme-dropdown" className="topbar-item d-none d-sm-flex">
               <div className="dropdown">
                 <button
