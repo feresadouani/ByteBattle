@@ -424,6 +424,65 @@ html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-item:focus-visibl
   outline-offset: -2px;
 }
 
+/* Unify admin dropdowns with profile dropdown palette */
+html[data-dashboard="true"] .dashboard-main .dropdown-menu,
+html[data-dashboard="true"] .topbar-item .dropdown-menu {
+  background-color: #252532 !important;
+  border: 1px solid #4a4a5e !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item,
+html[data-dashboard="true"] .topbar-item .dropdown-item {
+  color: #ffffff !important;
+  background-color: transparent !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item:hover,
+html[data-dashboard="true"] .dashboard-main .dropdown-item:focus,
+html[data-dashboard="true"] .topbar-item .dropdown-item:hover,
+html[data-dashboard="true"] .topbar-item .dropdown-item:focus {
+  background-color: #36364a !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item.active,
+html[data-dashboard="true"] .dashboard-main .dropdown-item:active,
+html[data-dashboard="true"] .topbar-item .dropdown-item.active,
+html[data-dashboard="true"] .topbar-item .dropdown-item:active {
+  background-color: #36364a !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item .small,
+html[data-dashboard="true"] .topbar-item .dropdown-item .small {
+  color: #a8b8ca !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item:hover .small,
+html[data-dashboard="true"] .dashboard-main .dropdown-item:focus .small,
+html[data-dashboard="true"] .topbar-item .dropdown-item:hover .small,
+html[data-dashboard="true"] .topbar-item .dropdown-item:focus .small {
+  color: #d9e3ee !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-divider,
+html[data-dashboard="true"] .topbar-item .dropdown-divider {
+  border-top-color: #4a4a5e !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .form-select {
+  background-color: #252532 !important;
+  border-color: #4a4a5e !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .form-select option {
+  background-color: #252532 !important;
+  color: #ffffff !important;
+}
+
 /* =============================================================================
  * Dark mode — même palette sur toute la page (évite fond clair + cartes sombres)
  * ============================================================================= */
