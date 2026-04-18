@@ -402,9 +402,10 @@ export default function DashboardUsers() {
                                   )}
                                   alt=""
                                   className="avatar-sm rounded-circle me-2"
+                                  aria-hidden="true"
                                 />
                                 <div>
-                                  <span className="text-muted fs-12">Name</span>
+                                  <span className="text-muted fs-12 sr-only">Name</span>
                                   <h5 className="fs-base mb-0">
                                     {[u.firstname, u.lastname]
                                       .filter(Boolean)
@@ -414,13 +415,13 @@ export default function DashboardUsers() {
                               </div>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Email</span>
+                              <span className="text-muted fs-12 sr-only">Email</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 {u.email || "—"}
                               </h5>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Role</span>
+                              <span className="text-muted fs-12 sr-only">Role</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 <span
                                   className={
@@ -434,16 +435,16 @@ export default function DashboardUsers() {
                               </h5>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Statut</span>
+                              <span className="text-muted fs-12 sr-only">Statut</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 {u.active !== false ? (
                                   <span className="badge badge-soft-success">
-                                    <i className="ti ti-circle-filled fs-12 me-1" />{" "}
+                                    <i className="ti ti-circle-filled fs-12 me-1" aria-hidden="true" />{" "}
                                     Active
                                   </span>
                                 ) : (
                                   <span className="badge badge-soft-danger">
-                                    <i className="ti ti-circle-filled fs-12 me-1" />{" "}
+                                    <i className="ti ti-circle-filled fs-12 me-1" aria-hidden="true" />{" "}
                                     Disabled
                                   </span>
                                 )}

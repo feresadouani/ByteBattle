@@ -83,21 +83,22 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
     };
 
     return (
-        <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.7)' }}>
+        <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.7)' }} role="dialog" aria-modal="true" aria-labelledby="challenge-form-title">
             <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div className="modal-content" style={{ backgroundColor: '#1a1a2e', color: 'white' }}>
                     <div className="modal-header" style={{ borderBottom: '1px solid #4a4a6e' }}>
-                        <h5 className="modal-title">Create New Challenge</h5>
-                        <button type="button" className="close text-white" onClick={onClose} aria-label="Close">
-                            <span>&times;</span>
+                        <h5 id="challenge-form-title" className="modal-title">Create New Challenge</h5>
+                        <button type="button" className="close text-white" onClick={onClose} aria-label="Close dialog">
+                            <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
                     <div className="modal-body">
-                        {error && <div className="alert alert-danger">{error}</div>}
+                        {error && <div className="alert alert-danger" role="alert" aria-live="assertive">{error}</div>}
                         <form onSubmit={handleSubmit}>
                             <div className="form-group">
-                                <label>Challenge Name *</label>
+                                <label htmlFor="challenge-name">Challenge Name *</label>
                                 <input
+                                    id="challenge-name"
                                     type="text"
                                     name="name"
                                     className="form-control"
@@ -111,8 +112,9 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                             <div className="row">
                                 <div className="col-md-6">
                                     <div className="form-group">
-                                        <label>Difficulty *</label>
+                                        <label htmlFor="challenge-difficulty">Difficulty *</label>
                                         <select
+                                            id="challenge-difficulty"
                                             name="difficulty"
                                             className="form-control"
                                             value={formData.difficulty}
@@ -127,8 +129,9 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                                 </div>
                                 <div className="col-md-6">
                                     <div className="form-group">
-                                        <label>Time Limit (minutes) *</label>
+                                        <label htmlFor="challenge-timelimit">Time Limit (minutes) *</label>
                                         <input
+                                            id="challenge-timelimit"
                                             type="number"
                                             name="timeLimit"
                                             className="form-control"
@@ -144,11 +147,12 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
-                                <label>Programming Language *</label>
+                                <label htmlFor="challenge-language">Programming Language *</label>
                                 {loadingLanguages ? (
-                                    <div className="text-muted">Loading languages...</div>
+                                    <div className="text-muted" aria-busy="true">Loading languages...</div>
                                 ) : (
                                     <select
+                                        id="challenge-language"
                                         name="language"
                                         className="form-control"
                                         value={formData.language}
@@ -168,8 +172,9 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
-                                <label>Challenge Aim *</label>
+                                <label htmlFor="challenge-aim">Challenge Aim *</label>
                                 <input
+                                    id="challenge-aim"
                                     type="text"
                                     name="aim"
                                     className="form-control"
@@ -182,8 +187,9 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
-                                <label>Problem Statement *</label>
+                                <label htmlFor="challenge-problem">Problem Statement *</label>
                                 <textarea
+                                    id="challenge-problem"
                                     name="problemStatement"
                                     className="form-control"
                                     rows="4"
@@ -196,8 +202,9 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
-                                <label>Starter Code</label>
+                                <label htmlFor="challenge-starter-code">Starter Code</label>
                                 <textarea
+                                    id="challenge-starter-code"
                                     name="starterCode"
                                     className="form-control"
                                     rows="8"
@@ -215,17 +222,18 @@ export default function AdminChallengeForm({ onClose, onSuccess }) {
                             </div>
 
                             <div className="form-group">
-                                <span className="d-block mb-2">Test Cases</span>
+                                <span className="d-block mb-2" id="challenge-testcases-heading">Test Cases</span>
                                 {(formData.testCases ?? []).map((testCase, index) => (
-                                    <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }}>
+                                    <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }} role="group" aria-labelledby={`challenge-tc-label-${index}`}>
                                         <div className="card-body">
                                             <div className="d-flex justify-content-between align-items-center mb-2">
-                                                <span className="fw-bold">Test Case {index + 1}</span>
+                                                <span id={`challenge-tc-label-${index}`} className="h6 mb-0">Test Case #{index + 1}</span>
                                                 {(formData.testCases ?? []).length > 1 && (
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-danger"
                                                         onClick={() => removeTestCase(index)}
+                                                        aria-label={`Remove test case ${index + 1}`}
                                                     >
                                                         Remove
                                                     </button>

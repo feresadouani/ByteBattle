@@ -323,9 +323,9 @@ export default function Leaderboard() {
               <table className="leaderboard-table">
                 <thead>
                   <tr>
-                    <th>Player Name</th>
+                    <th scope="col">Player Name</th>
                     {displayedLanguages.map((lang) => (
-                      <th key={lang._id}>{lang.displayName || lang.name}</th>
+                      <th key={lang._id} scope="col">{lang.displayName || lang.name}</th>
                     ))}
                   </tr>
                 </thead>
