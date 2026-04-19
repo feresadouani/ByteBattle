@@ -2,20 +2,14 @@
  * CI — Backend (NestJS)
  * agent any + docker run (pas besoin du plugin "Docker Pipeline" pour le bloc agent).
  * Prérequis : Docker installé sur l’agent, utilisateur Jenkins autorisé à lancer docker.
+ *
+ * Le déclenchement du job CD (cd-backend) se configure dans Jenkins (paramètres du job,
+ * déclencheurs, ou plugin « build other projects »), pas dans ce script.
  */
 pipeline {
     agent any
 
-    parameters {
-        booleanParam(
-            name: 'DEPLOY_AFTER_CI',
-            defaultValue: true,
-            description: 'Si coché, lance le job CD backend après un CI réussi.'
-        )
-    }
-
     environment {
-        CD_DOWNSTREAM_JOB = 'cd-backend'
         CI_NODE_IMAGE = 'node:18-bookworm'
     }
 
@@ -48,14 +42,6 @@ pipeline {
     post {
         success {
             echo '✅ CI backend — OK'
-            script {
-                if (params.DEPLOY_AFTER_CI) {
-                    echo "➡️ Déclenchement du job CD : ${env.CD_DOWNSTREAM_JOB}"
-                    build job: env.CD_DOWNSTREAM_JOB, wait: false, propagate: false
-                } else {
-                    echo 'ℹ️ DEPLOY_AFTER_CI désactivé — CD non lancé.'
-                }
-            }
         }
         failure {
             echo "❌ CI backend — échec : ${env.STAGE_NAME}"
