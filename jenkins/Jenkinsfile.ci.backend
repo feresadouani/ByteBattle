@@ -1,0 +1,91 @@
+/**
+ * CI — Backend seul (NestJS)
+ * Après succès : peut déclencher le job CD backend (nom configurable).
+ */
+pipeline {
+    agent {
+        docker {
+            image 'node:18-bookworm'
+            args '-u root:root'
+        }
+    }
+
+    parameters {
+        booleanParam(
+            name: 'DEPLOY_AFTER_CI',
+            defaultValue: true,
+            description: 'Si coché, lance le job CD backend après un CI réussi (même nom que CD_DOWNSTREAM_JOB ci-dessous).'
+        )
+    }
+
+    environment {
+        // Nom EXACT du job Jenkins CD backend (ex. cd-backend ou dossier/cd-backend)
+        CD_DOWNSTREAM_JOB = 'cd-backend'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds(abortPrevious: true)
+        skipDefaultCheckout(true)
+    }
+
+    stages {
+        stage('Prepare') {
+            steps {
+                sh '''
+                    if ! command -v git >/dev/null 2>&1; then
+                        apt-get update -qq
+                        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
+                    fi
+                '''
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install dependencies') {
+            steps {
+                dir('backend') {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir('backend') {
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                dir('backend') {
+                    sh 'npm test'
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo '✅ CI backend — OK'
+            script {
+                if (params.DEPLOY_AFTER_CI) {
+                    echo "➡️ Déclenchement du job CD : ${env.CD_DOWNSTREAM_JOB}"
+                    build job: env.CD_DOWNSTREAM_JOB, wait: false, propagate: false
+                } else {
+                    echo 'ℹ️ DEPLOY_AFTER_CI désactivé — CD non lancé.'
+                }
+            }
+        }
+        failure {
+            echo "❌ CI backend — échec : ${env.STAGE_NAME}"
+        }
+    }
+}

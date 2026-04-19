@@ -1,0 +1,90 @@
+/**
+ * CI — Frontend seul (Vite / React)
+ * Après succès : peut déclencher le job CD frontend (nom configurable).
+ */
+pipeline {
+    agent {
+        docker {
+            image 'node:18-bookworm'
+            args '-u root:root'
+        }
+    }
+
+    parameters {
+        booleanParam(
+            name: 'DEPLOY_AFTER_CI',
+            defaultValue: true,
+            description: 'Si coché, lance le job CD frontend après un CI réussi.'
+        )
+    }
+
+    environment {
+        CD_DOWNSTREAM_JOB = 'cd-frontend'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds(abortPrevious: true)
+        skipDefaultCheckout(true)
+    }
+
+    stages {
+        stage('Prepare') {
+            steps {
+                sh '''
+                    if ! command -v git >/dev/null 2>&1; then
+                        apt-get update -qq
+                        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
+                    fi
+                '''
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install dependencies') {
+            steps {
+                dir('frontend') {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Lint') {
+            steps {
+                dir('frontend') {
+                    sh 'npm run lint'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir('frontend') {
+                    sh 'npm run build'
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo '✅ CI frontend — OK'
+            script {
+                if (params.DEPLOY_AFTER_CI) {
+                    echo "➡️ Déclenchement du job CD : ${env.CD_DOWNSTREAM_JOB}"
+                    build job: env.CD_DOWNSTREAM_JOB, wait: false, propagate: false
+                } else {
+                    echo 'ℹ️ DEPLOY_AFTER_CI désactivé — CD non lancé.'
+                }
+            }
+        }
+        failure {
+            echo "❌ CI frontend — échec : ${env.STAGE_NAME}"
+        }
+    }
+}

@@ -1,0 +1,63 @@
+/**
+ * CD — Backend : image Docker → Docker Hub
+ */
+pipeline {
+    agent any
+
+    environment {
+        DOCKERHUB_REPO = 'feresadouani/backend'
+        IMAGE_TAG = "${env.BUILD_NUMBER}"
+        DOCKERHUB_CRED_ID = 'dockerhub'
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Docker build') {
+            steps {
+                dir('backend') {
+                    sh "docker build -t ${DOCKERHUB_REPO}:${IMAGE_TAG} ."
+                }
+            }
+        }
+
+        stage('Login Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: "${DOCKERHUB_CRED_ID}",
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
+                }
+            }
+        }
+
+        stage('Push image') {
+            steps {
+                sh "docker push ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+                sh "docker tag ${DOCKERHUB_REPO}:${IMAGE_TAG} ${DOCKERHUB_REPO}:latest"
+                sh "docker push ${DOCKERHUB_REPO}:latest"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "✅ CD backend — ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+        }
+        failure {
+            echo "❌ CD backend — ${env.STAGE_NAME}"
+        }
+    }
+}
