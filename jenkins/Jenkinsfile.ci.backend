@@ -1,73 +1,46 @@
 /**
- * CI — Backend seul (NestJS)
- * Après succès : peut déclencher le job CD backend (nom configurable).
+ * CI — Backend (NestJS)
+ * agent any + docker run (pas besoin du plugin "Docker Pipeline" pour le bloc agent).
+ * Prérequis : Docker installé sur l’agent, utilisateur Jenkins autorisé à lancer docker.
  */
 pipeline {
-    agent {
-        docker {
-            image 'node:18-bookworm'
-            args '-u root:root'
-        }
-    }
+    agent any
 
     parameters {
         booleanParam(
             name: 'DEPLOY_AFTER_CI',
             defaultValue: true,
-            description: 'Si coché, lance le job CD backend après un CI réussi (même nom que CD_DOWNSTREAM_JOB ci-dessous).'
+            description: 'Si coché, lance le job CD backend après un CI réussi.'
         )
     }
 
     environment {
-        // Nom EXACT du job Jenkins CD backend (ex. cd-backend ou dossier/cd-backend)
         CD_DOWNSTREAM_JOB = 'cd-backend'
+        CI_NODE_IMAGE = 'node:18-bookworm'
     }
 
     options {
         timestamps()
         disableConcurrentBuilds(abortPrevious: true)
-        skipDefaultCheckout(true)
     }
 
     stages {
-        stage('Prepare') {
-            steps {
-                sh '''
-                    if ! command -v git >/dev/null 2>&1; then
-                        apt-get update -qq
-                        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
-                    fi
-                '''
-            }
-        }
-
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Install dependencies') {
+        stage('CI backend (Node dans Docker)') {
             steps {
-                dir('backend') {
-                    sh 'npm ci'
-                }
-            }
-        }
-
-        stage('Build') {
-            steps {
-                dir('backend') {
-                    sh 'npm run build'
-                }
-            }
-        }
-
-        stage('Test') {
-            steps {
-                dir('backend') {
-                    sh 'npm test'
-                }
+                sh '''
+                    set -e
+                    docker run --rm \
+                      -v "$WORKSPACE:/workspace" \
+                      -w /workspace/backend \
+                      "$CI_NODE_IMAGE" \
+                      bash -ce "npm ci && npm run build && npm test"
+                '''
             }
         }
     }

@@ -1,14 +1,9 @@
 /**
- * CI — Frontend seul (Vite / React)
- * Après succès : peut déclencher le job CD frontend (nom configurable).
+ * CI — Frontend (Vite / React)
+ * agent any + docker run (compatible Jenkins sans plugin Docker Pipeline sur le bloc agent).
  */
 pipeline {
-    agent {
-        docker {
-            image 'node:18-bookworm'
-            args '-u root:root'
-        }
-    }
+    agent any
 
     parameters {
         booleanParam(
@@ -20,53 +15,31 @@ pipeline {
 
     environment {
         CD_DOWNSTREAM_JOB = 'cd-frontend'
+        CI_NODE_IMAGE = 'node:18-bookworm'
     }
 
     options {
         timestamps()
         disableConcurrentBuilds(abortPrevious: true)
-        skipDefaultCheckout(true)
     }
 
     stages {
-        stage('Prepare') {
-            steps {
-                sh '''
-                    if ! command -v git >/dev/null 2>&1; then
-                        apt-get update -qq
-                        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
-                    fi
-                '''
-            }
-        }
-
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Install dependencies') {
+        stage('CI frontend (Node dans Docker)') {
             steps {
-                dir('frontend') {
-                    sh 'npm ci'
-                }
-            }
-        }
-
-        stage('Lint') {
-            steps {
-                dir('frontend') {
-                    sh 'npm run lint'
-                }
-            }
-        }
-
-        stage('Build') {
-            steps {
-                dir('frontend') {
-                    sh 'npm run build'
-                }
+                sh '''
+                    set -e
+                    docker run --rm \
+                      -v "$WORKSPACE:/workspace" \
+                      -w /workspace/frontend \
+                      "$CI_NODE_IMAGE" \
+                      bash -ce "npm ci && npm run lint && npm run build"
+                '''
             }
         }
     }
