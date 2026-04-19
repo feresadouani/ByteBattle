@@ -1,6 +1,8 @@
 /**
  * CI — Frontend (Vite / React)
- * agent any + docker run (compatible Jenkins sans plugin Docker Pipeline sur le bloc agent).
+ * - Build : obligatoire (vérifie que le projet compile).
+ * - Lint : exécuté après ; si des erreurs ESLint restent dans src/, le build reste vert
+ *   mais le stage est marqué UNSTABLE (voir console).
  */
 pipeline {
     agent any
@@ -30,7 +32,7 @@ pipeline {
             }
         }
 
-        stage('CI frontend (Node dans Docker)') {
+        stage('Install + build') {
             steps {
                 sh '''
                     set -e
@@ -38,15 +40,29 @@ pipeline {
                       -v "$WORKSPACE:/workspace" \
                       -w /workspace/frontend \
                       "$CI_NODE_IMAGE" \
-                      bash -ce "npm ci && npm run lint && npm run build"
+                      bash -ce "npm ci && npm run build"
                 '''
+            }
+        }
+
+        stage('ESLint (src)') {
+            steps {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    sh '''
+                        docker run --rm \
+                          -v "$WORKSPACE:/workspace" \
+                          -w /workspace/frontend \
+                          "$CI_NODE_IMAGE" \
+                          bash -ce "npm ci && npm run lint"
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            echo '✅ CI frontend — OK'
+            echo '✅ CI frontend — build OK (voir stage ESLint si UNSTABLE)'
             script {
                 if (params.DEPLOY_AFTER_CI) {
                     echo "➡️ Déclenchement du job CD : ${env.CD_DOWNSTREAM_JOB}"

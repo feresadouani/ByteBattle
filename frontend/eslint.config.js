@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // Assets statiques / thème backoffice (JS minifiés tiers) — ne pas les linter en CI
+  globalIgnores(['dist', 'public/**']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

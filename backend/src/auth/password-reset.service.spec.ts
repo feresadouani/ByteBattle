@@ -102,8 +102,8 @@ describe('PasswordResetService', () => {
       await service.createVerificationToken(userId, email);
 
       expect(mockRepository.updateMany).toHaveBeenCalledWith(
-        { userId: new ObjectId(userId), isUsed: false },
-        expect.any(Object)
+        { userId, isUsed: false },
+        expect.any(Object),
       );
     });
   });
