@@ -11,7 +11,7 @@ pipeline {
     agent any
 
     environment {
-        CI_NODE_IMAGE = 'node:18-bookworm'
+        CI_NODE_IMAGE = 'node:22-bookworm'
     }
 
     options {
@@ -34,7 +34,7 @@ pipeline {
                       -v "$WORKSPACE:/workspace" \
                       -w /workspace/frontend \
                       "$CI_NODE_IMAGE" \
-                      bash -ce "npm ci && npm run build"
+                      bash -ce "npm ci --no-audit --no-fund && npm run build"
                 '''
             }
         }
@@ -47,7 +47,7 @@ pipeline {
                       -v "$WORKSPACE:/workspace" \
                       -w /workspace/frontend \
                       "$CI_NODE_IMAGE" \
-                      bash -ce "npm ci && npm run test:ci"
+                      bash -ce "npm ci --no-audit --no-fund && npm run test:ci"
                 '''
             }
         }
@@ -60,7 +60,7 @@ pipeline {
                           -v "$WORKSPACE:/workspace" \
                           -w /workspace/frontend \
                           "$CI_NODE_IMAGE" \
-                          bash -ce "npm ci && npm run lint"
+                          bash -ce "npm ci --no-audit --no-fund && npm run lint"
                     '''
                 }
             }
