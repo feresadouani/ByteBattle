@@ -33,13 +33,21 @@ pipeline {
                       -v "$WORKSPACE:/workspace" \
                       -w /workspace/backend \
                       "$CI_NODE_IMAGE" \
-                      bash -ce "npm ci && npm run build && npm test"
+                      bash -ce "npm ci && npm run build && JEST_JUNIT_OUTPUT_DIR=reports JEST_JUNIT_OUTPUT_NAME=junit.xml npm run test:ci"
                 '''
             }
         }
     }
 
     post {
+        always {
+            junit allowEmptyResults: true, testResults: 'backend/reports/junit.xml'
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'backend/coverage/**'
+            recordCoverage(
+                tools: [[parser: 'COBERTURA', pattern: 'backend/coverage/cobertura-coverage.xml']],
+                sourceCodeRetention: 'EVERY_BUILD'
+            )
+        }
         success {
             echo '✅ CI backend — OK'
         }
