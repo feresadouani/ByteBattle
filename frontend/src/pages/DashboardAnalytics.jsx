@@ -13,13 +13,19 @@ export default function DashboardAnalytics() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [stats, setStats] = useState(null);
+  const [languageStats, setLanguageStats] = useState(null);
 
   const usersGrowthRef = useRef(null);
   const distributionRef = useRef(null);
   const supportHealthRef = useRef(null);
+  const languageWinsRef = useRef(null);
+  const languageScoresRef = useRef(null);
+  
   const usersGrowthChartRef = useRef(null);
   const distributionChartRef = useRef(null);
   const supportHealthChartRef = useRef(null);
+  const languageWinsChartRef = useRef(null);
+  const languageScoresChartRef = useRef(null);
 
   const fetchStats = useCallback(async () => {
     setLoading(true);
@@ -29,9 +35,11 @@ export default function DashboardAnalytics() {
         withCredentials: true,
       });
       setStats(data?.stats || {});
+      setLanguageStats(data?.languageStats || null);
     } catch (err) {
       setError(err?.response?.data?.message || "Unable to load analytics data");
       setStats({});
+      setLanguageStats(null);
     } finally {
       setLoading(false);
     }
@@ -124,6 +132,67 @@ export default function DashboardAnalytics() {
       supportHealthChartRef.current?.destroy();
     };
   }, [loading, stats]);
+
+  useEffect(() => {
+    if (loading || !languageStats || !window.ApexCharts) return;
+
+    languageWinsChartRef.current?.destroy();
+    languageScoresChartRef.current?.destroy();
+
+    const winLangs = languageStats.matchWins.map(m => m.language.toUpperCase());
+    const winCounts = languageStats.matchWins.map(m => m.wins);
+
+    const scoreLangs = languageStats.quizScores.map(q => q.language.toUpperCase());
+    const scoreAvgs = languageStats.quizScores.map(q => q.averageScore);
+
+    const isDarkMode = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+    const textColor = isDarkMode ? '#e8edf4' : '#1f2b3f';
+    const gridColor = isDarkMode ? 'rgba(160, 160, 180, 0.1)' : 'rgba(160, 160, 180, 0.2)';
+
+    const winsOptions = {
+      chart: { type: "bar", height: 350, toolbar: { show: false }, foreColor: textColor },
+      series: [{ name: "Wins", data: winCounts }],
+      xaxis: { categories: winLangs, title: { text: "Languages", style: { fontWeight: 600 } } },
+      colors: ["#3b82f6"],
+      plotOptions: { bar: { borderRadius: 6, horizontal: false, columnWidth: '45%' } },
+      dataLabels: { enabled: true, style: { fontSize: '14px', fontWeight: 700 }, offsetY: -20 },
+      stroke: { show: true, width: 2, colors: ['transparent'] },
+      fill: {
+        type: "gradient",
+        gradient: { shade: "dark", type: "vertical", gradientToColors: ["#00cfd5"], stops: [0, 100] }
+      },
+      grid: { borderColor: gridColor, strokeDashArray: 4 },
+      tooltip: { theme: isDarkMode ? 'dark' : 'light' }
+    };
+
+    const scoresOptions = {
+      chart: { type: "line", height: 350, toolbar: { show: false }, foreColor: textColor, dropShadow: { enabled: true, color: '#ec4899', top: 18, left: 7, blur: 10, opacity: 0.2 } },
+      series: [{ name: "Avg Score", data: scoreAvgs }],
+      xaxis: { categories: scoreLangs, title: { text: "Languages", style: { fontWeight: 600 } } },
+      colors: ["#ec4899"],
+      stroke: { curve: "smooth", width: 4 },
+      markers: { size: 6, colors: ["#ec4899"], strokeColors: "#fff", strokeWidth: 2, hover: { size: 8 } },
+      dataLabels: { 
+        enabled: true, 
+        offsetY: -10, 
+        background: { enabled: true, foreColor: '#fff', borderRadius: 4, padding: 6, opacity: 0.9, borderWidth: 0 },
+        style: { fontSize: '13px', fontWeight: 700 }
+      },
+      grid: { borderColor: gridColor, strokeDashArray: 4 },
+      tooltip: { theme: isDarkMode ? 'dark' : 'light' }
+    };
+
+    languageWinsChartRef.current = new window.ApexCharts(languageWinsRef.current, winsOptions);
+    languageScoresChartRef.current = new window.ApexCharts(languageScoresRef.current, scoresOptions);
+
+    languageWinsChartRef.current.render();
+    languageScoresChartRef.current.render();
+
+    return () => {
+      languageWinsChartRef.current?.destroy();
+      languageScoresChartRef.current?.destroy();
+    };
+  }, [loading, languageStats]);
 
   const users = numberSafe(stats?.users);
   const challenges = numberSafe(stats?.challenges);
@@ -257,6 +326,43 @@ export default function DashboardAnalytics() {
                   <div className="text-muted">Loading chart...</div>
                 ) : (
                   <div ref={distributionRef} aria-label="Business distribution donut chart" />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="row mt-4">
+          <div className="col-xl-6">
+            <div className="card h-100">
+              <div className="card-header d-flex align-items-center justify-content-between">
+                <h4 className="card-title mb-0">Match Wins per Language</h4>
+                <span className="badge badge-soft-primary">1v1 Matches</span>
+              </div>
+              <div className="card-body">
+                {loading || !languageStats ? (
+                  <div className="text-muted text-center py-5">Loading chart...</div>
+                ) : languageStats.matchWins.length === 0 ? (
+                  <div className="text-muted text-center py-5">No match data available yet.</div>
+                ) : (
+                  <div ref={languageWinsRef} aria-label="Match wins per language bar chart" />
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="col-xl-6">
+            <div className="card h-100">
+              <div className="card-header d-flex align-items-center justify-content-between">
+                <h4 className="card-title mb-0">Average Quiz Scores per Language</h4>
+                <span className="badge badge-soft-danger">Assessments</span>
+              </div>
+              <div className="card-body">
+                {loading || !languageStats ? (
+                  <div className="text-muted text-center py-5">Loading chart...</div>
+                ) : languageStats.quizScores.length === 0 ? (
+                  <div className="text-muted text-center py-5">No quiz data available yet.</div>
+                ) : (
+                  <div ref={languageScoresRef} aria-label="Quiz scores per language line chart" />
                 )}
               </div>
             </div>

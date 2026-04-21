@@ -6,8 +6,9 @@ export class AdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
+    const role = String(user?.role || '').trim().toUpperCase();
 
-    if (!user || user.role !== UserRole.ADMIN) {
+    if (!user || role !== UserRole.ADMIN) {
       throw new ForbiddenException('Admin access required');
     }
 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import logoImg from "../assets/img/logo.png";
 import { useAuth } from "../context/AuthContext";
 import { DEFAULT_AVATAR_URL, API_BASE_URL } from "../config/api";
+import DashboardTextSizeControls from "./DashboardTextSizeControls";
 import "./Header.css";
 
 export default function Header() {
@@ -190,6 +191,7 @@ export default function Header() {
                 </ul>
               </div>
               <div className="d-flex align-items-center">
+                <DashboardTextSizeControls variant="navbar" />
                 {loading ? (
                   <span
                     className="btn_2 d-none d-sm-inline-block mr-2"

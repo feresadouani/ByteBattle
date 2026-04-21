@@ -111,7 +111,7 @@ export default function ProjectReviewPage() {
           setHackathon(null);
           setHackathonLoadError(
             e.response?.data?.message ||
-              "Hackathon not found or not published.",
+            "Hackathon not found or not published.",
           );
         }
       }
@@ -270,7 +270,7 @@ export default function ProjectReviewPage() {
         if (!hackathon?.canSubmit) {
           setError(
             hackathon?.submissionReason ||
-              "La soumission pour ce hackathon n’est pas ouverte.",
+            "La soumission pour ce hackathon n’est pas ouverte.",
           );
           setSubmitting(false);
           return;
@@ -293,9 +293,9 @@ export default function ProjectReviewPage() {
             hackathon.groupMemberCount != null
               ? hackathon.groupMemberCount
               : Math.min(
-                  50,
-                  Math.max(2, parseInt(String(groupMemberCount), 10) || 2),
-                );
+                50,
+                Math.max(2, parseInt(String(groupMemberCount), 10) || 2),
+              );
         }
         payload.submissionType = effectiveType;
         if (effectiveType === "GROUP" && effectiveGmc != null) {
@@ -397,11 +397,11 @@ export default function ProjectReviewPage() {
                         <p className="small text-white-50 mb-2">
                           {hackathon.participationKind ===
                             "INDIVIDUAL_ONLY" && (
-                            <>
-                              Participation{" "}
-                              <strong>individuelle uniquement</strong>.
-                            </>
-                          )}
+                              <>
+                                Participation{" "}
+                                <strong>individuelle uniquement</strong>.
+                              </>
+                            )}
                           {hackathon.participationKind === "GROUP_ONLY" &&
                             hackathon.groupMemberCount != null && (
                               <>
@@ -433,8 +433,8 @@ export default function ProjectReviewPage() {
                             Submission window closes on{" "}
                             {hackathon.submissionClosesAt
                               ? new Date(
-                                  hackathon.submissionClosesAt,
-                                ).toLocaleString()
+                                hackathon.submissionClosesAt,
+                              ).toLocaleString()
                               : "—"}
                             .
                           </p>

@@ -23,6 +23,9 @@ export function setDashboardFontStep(step) {
   const s = clampStep(step);
   if (typeof document !== "undefined") {
     document.documentElement.setAttribute("data-dashboard-font-step", String(s));
+    // Also apply font size globally so it works outside the dashboard
+    const sizes = ["100%", "112.5%", "125%"];
+    document.documentElement.style.fontSize = sizes[s] || "100%";
   }
   try {
     localStorage.setItem(STORAGE_KEY, String(s));
@@ -43,5 +46,6 @@ export function initDashboardFontStepFromStorage() {
 export function clearDashboardFontStepAttribute() {
   if (typeof document !== "undefined") {
     document.documentElement.removeAttribute("data-dashboard-font-step");
+    document.documentElement.style.fontSize = "";
   }
 }

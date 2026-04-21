@@ -520,10 +520,10 @@ export default function ProfilePage() {
           <div className="profile-hero-info">
             <div className="profile-hero-name-row">
               <h2 className="profile-hero-name">{displayName}</h2>
-              
+
             </div>
 
-            
+
 
             <div className="profile-xp-header">
               <span>XP Progress</span>
