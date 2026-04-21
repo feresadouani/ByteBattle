@@ -38,7 +38,7 @@ function Particles() {
 }
 
 export default function ProfilePage() {
-  const { user, loading: authLoading, refetch } = useAuth();
+  const { user, loading: authLoading, refetch, logout } = useAuth();
   const navigate = useNavigate();
 
   const [profileForm, setProfileForm] = useState({ firstname: '', lastname: '', email: '', profilePicture: '' });
@@ -54,6 +54,10 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = useState(null);
   const [passwordSuccess, setPasswordSuccess] = useState(null);
   const [verificationCountdown, setVerificationCountdown] = useState(0);
+
+  // ── Delete account state ──
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
 
   // ── 2FA enable state (popup) ──
   const [twoFaOpen, setTwoFaOpen] = useState(false);
@@ -441,6 +445,27 @@ export default function ProfilePage() {
     if (toStep === 2) setPasswordForm(prev => ({ ...prev, newPassword: '', confirmPassword: '' }));
   };
 
+  const handleDeleteAccount = async () => {
+    setDeleteError(null);
+    if (!user?._id) return;
+
+    const ok = window.confirm(
+      'This will permanently delete your account and you will be logged out.\n\nDo you want to continue?'
+    );
+    if (!ok) return;
+
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API}/user/me`, { withCredentials: true });
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || 'Error deleting account.');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   /* ── Loading screen ──────────────────────────────────────────── */
   if (authLoading || !user) {
     return (
@@ -466,7 +491,7 @@ export default function ProfilePage() {
         <h1 className="profile-page-title">Player <em>Profile</em></h1>
         <p className="profile-page-sub">Manage your identity and level up your coding journey.</p>
 
-        <nav className="profile-quick-links" aria-label="Navigation rapide">
+        <nav className="profile-quick-links" aria-label="Quick Links">
           <Link to="/hackathons" className="profile-quick-link">
             Hackathons
           </Link>
@@ -495,19 +520,10 @@ export default function ProfilePage() {
           <div className="profile-hero-info">
             <div className="profile-hero-name-row">
               <h2 className="profile-hero-name">{displayName}</h2>
-              <span className="profile-role-badge">
-                {user?.role === 'ADMIN' ? '👑 Game Master' : '⚔️ Challenger'}
-              </span>
+              
             </div>
 
-            {mainRank ? (
-              <div className="profile-rank-pill">
-                ★ {mainRank.rankName}
-                <span className="profile-rank-lang">· {mainRank.languageName}</span>
-              </div>
-            ) : (
-              <div className="profile-rank-pill">🔒 No rank yet · Play to unlock</div>
-            )}
+            
 
             <div className="profile-xp-header">
               <span>XP Progress</span>
@@ -946,6 +962,33 @@ export default function ProfilePage() {
               </div>
             </>
           )}
+        </div>
+
+        {/* ── Danger Zone ───────────────────────────────────────────── */}
+        <div className="profile-card">
+          <div className="profile-card-header">
+            <div className="profile-card-icon">🗑️</div>
+            <h3 className="profile-card-title">Danger Zone</h3>
+          </div>
+
+          <div className="profile-hint" style={{ marginBottom: 12 }}>
+            Deleting your account is permanent. Your profile and progress will be removed.
+          </div>
+
+          {deleteError && (
+            <div className="profile-alert profile-alert--error" style={{ marginBottom: 12 }}>
+              ⚠️ {deleteError}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="profile-back-btn profile-back-btn--danger"
+            onClick={handleDeleteAccount}
+            disabled={deleteLoading}
+          >
+            {deleteLoading ? 'Deleting…' : 'Delete my account'}
+          </button>
         </div>
 
         {/* Footer */}

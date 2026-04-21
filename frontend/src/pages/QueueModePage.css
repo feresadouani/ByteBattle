@@ -89,8 +89,8 @@
   z-index: 1;
 }
 
-/* ── Breadcrumb ── */
-.breadcrumb_part {
+/* ── Breadcrumb (au-dessus des orbs) ── */
+.queue-content .breadcrumb_part {
   position: relative;
   z-index: 1;
 }

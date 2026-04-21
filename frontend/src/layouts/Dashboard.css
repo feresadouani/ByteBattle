@@ -60,12 +60,12 @@ html[data-dashboard="true"] .content-page .bg-primary-subtle.text-primary {
   color: #16508a !important;
 }
 
-/* Full reset when dashboard is active */
-html[data-dashboard="true"] {
+/* Fond clair réservé au thème light (évite de casser data-bs-theme="dark") */
+html[data-dashboard="true"]:not([data-bs-theme="dark"]) {
   background: #f3f6f9 !important;
 }
 
-html[data-dashboard="true"] body {
+html[data-dashboard="true"]:not([data-bs-theme="dark"]) body {
   background: #f3f6f9 !important;
   min-height: 0;
   overflow-x: hidden;
@@ -84,9 +84,17 @@ html[data-dashboard="true"] .banner_part {
   display: none !important;
 }
 
-/* Dashboard wrapper: hauteur au contenu uniquement (éviter espace vide quand sidebar ouverte) */
-html[data-dashboard="true"] .wrapper {
+/* Dashboard wrapper */
+html[data-dashboard="true"]:not([data-bs-theme="dark"]) .wrapper {
   background: #f3f6f9 !important;
+  background-image: none !important;
+  min-height: auto !important;
+  height: auto !important;
+  display: block !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .wrapper {
+  background: #0f1419 !important;
   background-image: none !important;
   min-height: auto !important;
   height: auto !important;
@@ -132,11 +140,23 @@ html[data-dashboard="true"] .logo-sm img {
   max-height: 36px !important;
 }
 
-/* Content page – pas de min-height (éviter espace vide après le contenu, surtout sidebar ouverte) */
+/* Content page — colonne flex pour pousser le footer en bas quand le contenu est court */
 html[data-dashboard="true"] .content-page {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
   min-height: 0 !important;
   height: auto !important;
-  padding-bottom: 1.5rem;
+  padding-bottom: 0.5rem;
+}
+
+html[data-dashboard="true"] .dashboard-main .content-page > .container-fluid {
+  flex: 1 0 auto !important;
+}
+
+/* Espace pour le footer fixe (éviter que le contenu passe sous la barre) */
+html[data-dashboard="true"] {
+  --dashboard-footer-height: 3.5rem;
 }
 
 html[data-dashboard="true"] .content-page .card {
@@ -149,10 +169,46 @@ html[data-dashboard="true"] .content-page .table-responsive {
   -webkit-overflow-scrolling: touch;
 }
 
-html[data-dashboard="true"] .footer {
-  margin-top: auto;
-  padding: 1rem 0;
-  border-top: 1px solid #e9ecef;
+/* Quick Search : surlignage texte sans modifier le DOM (CSS Custom Highlight API) */
+html[data-dashboard="true"] ::highlight(dashboard-quick-search) {
+  background-color: rgba(255, 220, 100, 0.88);
+  color: inherit;
+}
+
+/* Navigateurs sans CSS.highlights : léger fond sur le nœud parent (compatible React) */
+html[data-dashboard="true"] .dashboard-quick-search-fallback {
+  background: rgba(255, 255, 200, 0.55) !important;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Footer admin : fixé en bas de la fenêtre, aligné avec la zone de contenu (marge sidebar) */
+html[data-dashboard="true"] .dashboard-admin-footer {
+  position: fixed !important;
+  bottom: 0 !important;
+  right: 0 !important;
+  left: 0 !important;
+  z-index: 1030 !important;
+  margin: 0 !important;
+  padding: 0.65rem 0 !important;
+  border-top: 1px solid #e9ecef !important;
+  background: #f3f6f9 !important;
+  box-sizing: border-box !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-admin-footer {
+  border-top-color: #2a3441 !important;
+  background: #12181f !important;
+  color: #9fb0c3 !important;
+}
+
+html[data-dashboard="true"] .wrapper.sidebar-open .dashboard-admin-footer {
+  left: 260px !important;
+}
+
+html[data-dashboard="true"] .wrapper.sidebar-closed .dashboard-admin-footer {
+  left: 0 !important;
 }
 
 /* ------------------------------------------------------------------
@@ -180,11 +236,13 @@ html[data-dashboard="true"] .visually-hidden-focusable:focus {
   z-index: 1200;
 }
 
-/* Zone principale : hauteur au contenu uniquement, pas d’étirement (éviter espace vide en bas) */
+/* Zone principale — padding bas pour le footer fixe */
 html[data-dashboard="true"] .dashboard-main {
-  min-height: 0 !important;
-  flex-grow: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
   flex-shrink: 0 !important;
+  min-height: calc(100dvh - 5rem - var(--dashboard-footer-height)) !important;
+  padding-bottom: var(--dashboard-footer-height) !important;
   height: auto !important;
 }
 
@@ -197,6 +255,16 @@ html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu {
   display: block !important;
   width: 260px !important;
   min-width: 260px !important;
+  max-width: 260px !important;
+  z-index: 1080;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+
+html[data-dashboard="true"] .sidenav-menu .side-nav-link,
+html[data-dashboard="true"] .sidenav-menu .side-nav-item {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 /* Toujours afficher le texte du menu (pas seulement au hover) */
@@ -229,17 +297,242 @@ html[data-dashboard="true"] .wrapper.sidebar-closed .content-page {
 }
 
 /* Always keep a visible toggle button when sidebar is closed */
-html[data-dashboard="true"] .wrapper.sidebar-closed .sidenav-toggle-button {
+html[data-dashboard="true"] .wrapper.sidebar-closed .dashboard-sidenav-toggle {
   position: fixed;
   top: 0.75rem;
   left: 0.75rem;
   z-index: 1100;
 }
 
-html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-toggle-button {
+html[data-dashboard="true"] .wrapper.sidebar-open .dashboard-sidenav-toggle {
   position: relative;
   top: auto;
   left: auto;
+}
+
+/*
+ * Sidebar fermée : le toggle est position:fixed (hors flux). Sans marge, le logo + Quick Search
+ * passent sous le bout bleu. Réserver l’espace = offset left + largeur bouton + petit gap.
+ */
+html[data-dashboard="true"] .wrapper.sidebar-closed .dashboard-topbar-start {
+  padding-left: calc(0.75rem + 2.75rem + 0.75rem);
+  box-sizing: border-box;
+}
+
+/* Mobile/tablet: sidebar opens as off-canvas overlay (no content shift) */
+@media (max-width: 991.98px) {
+  html[data-dashboard="true"] .dashboard-admin-footer {
+    left: 0 !important;
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .app-topbar,
+  html[data-dashboard="true"] .wrapper.sidebar-open .dashboard-main {
+    margin-left: 0 !important;
+  }
+
+  html[data-dashboard="true"] .sidenav-menu {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  }
+
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu {
+    display: block !important;
+  }
+}
+
+/* Desktop: sidebar fixe — reste visible quand on fait défiler le contenu */
+@media (min-width: 992px) {
+  html[data-dashboard="true"] .wrapper.sidebar-open .sidenav-menu {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Click-away layer when sidebar is open on mobile */
+html[data-dashboard="true"] .dashboard-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  background: rgba(15, 23, 42, 0.35);
+  z-index: 1070;
+  padding: 0;
+  margin: 0;
+}
+
+/* Accessibilité : taille du texte (échelle sur la racine, les rem du thème suivent) */
+html[data-dashboard="true"][data-dashboard-font-step="0"],
+html[data-dashboard="true"]:not([data-dashboard-font-step]) {
+  font-size: 100%;
+}
+
+html[data-dashboard="true"][data-dashboard-font-step="1"] {
+  font-size: 112.5%;
+}
+
+html[data-dashboard="true"][data-dashboard-font-step="2"] {
+  font-size: 125%;
+}
+
+/* Barre (range) — taille du texte */
+html[data-dashboard="true"] .dashboard-text-size-controls {
+  min-width: 0;
+}
+
+/* Panneau sous l’icône (même palette que les autres menus admin) */
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
+  z-index: 11100;
+  min-width: 220px;
+  max-width: min(280px, 92vw);
+  border-radius: 10px;
+  background-color: #ffffff !important;
+  border: 1px solid #d7deea !important;
+  color: #1f2b3f !important;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .form-label {
+  color: #1f2b3f !important;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .text-muted {
+  color: #5f6f87 !important;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-legend {
+  color: #5f6f87 !important;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-range {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-marker {
+  color: #51627d;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-range::-webkit-slider-runnable-track {
+  background: #d2d9e6;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-dropdown-panel .dashboard-text-size-range::-moz-range-track {
+  background: #d2d9e6;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-marker {
+  line-height: 1;
+  user-select: none;
+  color: #5c6370;
+  flex-shrink: 0;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-marker--sm {
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-marker--lg {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range {
+  height: 1.25rem;
+  cursor: pointer;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #dee2e6;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #405189;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #dee2e6;
+}
+
+html[data-dashboard="true"] .dashboard-text-size-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #405189;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-marker {
+  color: #a8b8ca;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-webkit-slider-runnable-track {
+  background: #2a3441;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-webkit-slider-thumb {
+  background: #8b9dff;
+  border-color: #1a222e;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-moz-range-track {
+  background: #2a3441;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-range::-moz-range-thumb {
+  background: #8b9dff;
+  border-color: #1a222e;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-dropdown-panel {
+  background-color: #252532 !important;
+  border: 1px solid #4a4a5e !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-dropdown-panel .form-label {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-dropdown-panel .text-muted {
+  color: #a8b8ca !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-text-size-dropdown-panel .dashboard-text-size-legend {
+  color: #c9d6e8 !important;
 }
 
 /* Dashboard user dropdown – WCAG: dark background, high-contrast text (red fails contrast) */
@@ -295,4 +588,527 @@ html[data-dashboard="true"] .topbar-item.nav-user .dropdown-menu .dropdown-item:
 html[data-dashboard="true"] .nav-user .dropdown-menu .dropdown-item:focus-visible {
   outline: 2px solid #6c63ff;
   outline-offset: -2px;
+}
+
+/* Unify admin dropdowns with profile dropdown palette */
+html[data-dashboard="true"] .dashboard-main .dropdown-menu,
+html[data-dashboard="true"] .topbar-item .dropdown-menu {
+  background-color: #ffffff !important;
+  border: 1px solid #d7deea !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(24, 38, 74, 0.14) !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item,
+html[data-dashboard="true"] .topbar-item .dropdown-item {
+  color: #1f2b3f !important;
+  background-color: transparent !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item:hover,
+html[data-dashboard="true"] .dashboard-main .dropdown-item:focus,
+html[data-dashboard="true"] .topbar-item .dropdown-item:hover,
+html[data-dashboard="true"] .topbar-item .dropdown-item:focus {
+  background-color: #eef3ff !important;
+  color: #101a2c !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item.active,
+html[data-dashboard="true"] .dashboard-main .dropdown-item:active,
+html[data-dashboard="true"] .topbar-item .dropdown-item.active,
+html[data-dashboard="true"] .topbar-item .dropdown-item:active {
+  background-color: #e3ebff !important;
+  color: #101a2c !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item .small,
+html[data-dashboard="true"] .topbar-item .dropdown-item .small {
+  color: #5f6f87 !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-item:hover .small,
+html[data-dashboard="true"] .dashboard-main .dropdown-item:focus .small,
+html[data-dashboard="true"] .topbar-item .dropdown-item:hover .small,
+html[data-dashboard="true"] .topbar-item .dropdown-item:focus .small {
+  color: #3c4d67 !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .dropdown-divider,
+html[data-dashboard="true"] .topbar-item .dropdown-divider {
+  border-top-color: #d7deea !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-menu,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-menu {
+  background-color: #252532 !important;
+  border: 1px solid #4a4a5e !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item:hover,
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item:focus,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item:hover,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item:focus,
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item.active,
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item:active,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item.active,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item:active {
+  background-color: #36364a !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item .small,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item .small {
+  color: #a8b8ca !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item:hover .small,
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-item:focus .small,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item:hover .small,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-item:focus .small {
+  color: #d9e3ee !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .dropdown-divider,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .dropdown-divider {
+  border-top-color: #4a4a5e !important;
+}
+
+/* Theme switch dropdown: explicit text/icon colors (avoid legacy global overrides) */
+html[data-dashboard="true"] #theme-dropdown .dropdown-menu .dropdown-item,
+html[data-dashboard="true"] #theme-dropdown .dropdown-menu .dropdown-item span,
+html[data-dashboard="true"] #theme-dropdown .dropdown-menu .dropdown-item i {
+  color: #1f2b3f !important;
+}
+
+html[data-dashboard="true"] #theme-dropdown .dropdown-menu .dropdown-item:hover,
+html[data-dashboard="true"] #theme-dropdown .dropdown-menu .dropdown-item:focus {
+  background-color: #eef3ff !important;
+  color: #101a2c !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] #theme-dropdown .dropdown-menu .dropdown-item,
+html[data-dashboard="true"][data-bs-theme="dark"] #theme-dropdown .dropdown-menu .dropdown-item span,
+html[data-dashboard="true"][data-bs-theme="dark"] #theme-dropdown .dropdown-menu .dropdown-item i {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] #theme-dropdown .dropdown-menu .dropdown-item:hover,
+html[data-dashboard="true"][data-bs-theme="dark"] #theme-dropdown .dropdown-menu .dropdown-item:focus {
+  background-color: #36364a !important;
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .form-select {
+  background-color: #ffffff !important;
+  border-color: #d7deea !important;
+  color: #1f2b3f !important;
+}
+
+html[data-dashboard="true"] .dashboard-main .form-select option {
+  background-color: #ffffff !important;
+  color: #1f2b3f !important;
+}
+
+/* =============================================================================
+ * Dark mode — même palette sur toute la page (évite fond clair + cartes sombres)
+ * ============================================================================= */
+html[data-dashboard="true"][data-bs-theme="dark"] {
+  color-scheme: dark;
+  background: #0f1419 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] body {
+  background: #0f1419 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] #root {
+  background: transparent !important;
+  color: inherit;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main {
+  background: transparent !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .content-page {
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .page-main-title,
+html[data-dashboard="true"][data-bs-theme="dark"] .page-title-head {
+  color: #f2f5fa !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .text-muted,
+html[data-dashboard="true"][data-bs-theme="dark"] .breadcrumb-item,
+html[data-dashboard="true"][data-bs-theme="dark"] .breadcrumb-item a,
+html[data-dashboard="true"][data-bs-theme="dark"] [class*="text-muted"],
+html[data-dashboard="true"][data-bs-theme="dark"] .fs-12.text-muted,
+html[data-dashboard="true"][data-bs-theme="dark"] .app-search-icon.text-muted,
+html[data-dashboard="true"][data-bs-theme="dark"] .content-page .text-muted {
+  color: #a8b8ca !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .breadcrumb-item.active {
+  color: #e8edf4 !important;
+}
+
+/* Topbar unifiée */
+html[data-dashboard="true"][data-bs-theme="dark"] .app-topbar {
+  background: #151c26 !important;
+  border-bottom: 1px solid #2a3441 !important;
+  box-shadow: none !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-link,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-link-icon {
+  color: #d2dbe7 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-search,
+html[data-dashboard="true"][data-bs-theme="dark"] .app-search .form-control {
+  background: #1e2736 !important;
+  border-color: #2a3441 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-search::placeholder,
+html[data-dashboard="true"][data-bs-theme="dark"] .app-search .form-control::placeholder {
+  color: #7d8fa3 !important;
+}
+
+/* Badge notification : ancrer sur le bouton (évite gros rectangle rouge) */
+html[data-dashboard="true"] button.topbar-link.position-relative {
+  position: relative !important;
+}
+
+html[data-dashboard="true"] .topbar-badge {
+  position: absolute !important;
+  top: 4px !important;
+  right: -2px !important;
+  transform: none;
+  min-width: 0.92rem;
+  height: 0.92rem;
+  padding: 0 0.2rem !important;
+  font-size: 0.58rem !important;
+  line-height: 0.92rem !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  z-index: 2;
+}
+
+/* Cartes & tableaux */
+html[data-dashboard="true"][data-bs-theme="dark"] .content-page .card {
+  background: #1a222e !important;
+  border-color: #2a3441 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .card-header,
+html[data-dashboard="true"][data-bs-theme="dark"] .card-footer {
+  background: #151c26 !important;
+  border-color: #2a3441 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .card-body {
+  background: transparent !important;
+  color: inherit;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .border-light,
+html[data-dashboard="true"][data-bs-theme="dark"] .border-end,
+html[data-dashboard="true"][data-bs-theme="dark"] .border-bottom,
+html[data-dashboard="true"][data-bs-theme="dark"] .border-top {
+  border-color: #2a3441 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .table {
+  color: #e8edf4 !important;
+  border-color: #2a3441 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .table thead th,
+html[data-dashboard="true"][data-bs-theme="dark"] .table-light,
+html[data-dashboard="true"][data-bs-theme="dark"] thead.table-light th {
+  background: #222b3a !important;
+  color: #e8edf4 !important;
+  border-color: #2a3441 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .table tbody td,
+html[data-dashboard="true"][data-bs-theme="dark"] .table tbody th {
+  border-color: #2a3441 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .table-hover > tbody > tr:hover > * {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: inherit !important;
+}
+
+/* Formulaires */
+html[data-dashboard="true"][data-bs-theme="dark"] .form-control,
+html[data-dashboard="true"][data-bs-theme="dark"] .form-select {
+  background: #1e2736 !important;
+  border-color: #2a3441 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-main .form-select option {
+  background-color: #1e2736 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .form-control::placeholder,
+html[data-dashboard="true"][data-bs-theme="dark"] textarea.form-control::placeholder,
+html[data-dashboard="true"][data-bs-theme="dark"] input.form-control::placeholder {
+  color: #b9c8db !important;
+  opacity: 1 !important;
+}
+
+/* Bouton template .btn_1 + .btn : Bootstrap impose une couleur de texte illisible sur fond violet */
+html[data-dashboard="true"][data-bs-theme="dark"] .btn.btn_1 {
+  color: #ffffff !important;
+  background: #6d28d9 !important;
+  background-image: none !important;
+  border: 1px solid #8b5cf6 !important;
+  --bs-btn-color: #fff !important;
+  --bs-btn-hover-color: #fff !important;
+  --bs-btn-active-color: #fff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .btn.btn_1:hover:not(:disabled) {
+  color: #ffffff !important;
+  background: #7c3aed !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .btn.btn_1:focus-visible {
+  color: #ffffff !important;
+  box-shadow: 0 0 0 0.2rem rgba(139, 92, 246, 0.45);
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .btn.btn_1:disabled {
+  opacity: 0.55;
+  color: #ffffff !important;
+}
+
+/* Modales (formulaires admin) : labels, texte secondaire, options select */
+html[data-dashboard="true"][data-bs-theme="dark"] .modal-content {
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .modal-title,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal label,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .form-group label,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .form-label {
+  color: #f2f5fa !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .text-muted,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .small {
+  color: #a8b8ca !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .form-control,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .form-select,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal textarea {
+  color: #f2f5fa !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .form-control::placeholder,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal textarea::placeholder {
+  color: #c5d3e3 !important;
+  opacity: 1 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal select option,
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .form-select option {
+  background: #252f42 !important;
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .btn-secondary {
+  color: #f2f5fa !important;
+  background: #3d4b63 !important;
+  border-color: #4d5e78 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .btn-secondary:hover:not(:disabled) {
+  color: #fff !important;
+  background: #4a5b78 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .btn-outline-light {
+  color: #e8edf4 !important;
+  border-color: #5c6f8a !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .modal .btn-outline-light:hover {
+  color: #0f1419 !important;
+  background: #e8edf4 !important;
+}
+
+/* Badges & liens dans le contenu */
+html[data-dashboard="true"][data-bs-theme="dark"] .badge-soft-primary,
+html[data-dashboard="true"][data-bs-theme="dark"] .badge-soft-secondary,
+html[data-dashboard="true"][data-bs-theme="dark"] .badge-soft-info,
+html[data-dashboard="true"][data-bs-theme="dark"] .badge-soft-success,
+html[data-dashboard="true"][data-bs-theme="dark"] .badge-soft-warning {
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .text-primary {
+  color: #6ea8ff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .text-success {
+  color: #5fd4a8 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .alert {
+  border-width: 1px !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .alert-danger {
+  background: rgba(220, 53, 69, 0.15) !important;
+  border-color: #8f323e !important;
+  color: #f8b4bd !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .alert-success {
+  background: rgba(25, 135, 84, 0.15) !important;
+  border-color: #2d6a4f !important;
+  color: #8ce9b8 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .btn-close {
+  filter: invert(1) grayscale(100%);
+  opacity: 0.65;
+}
+
+/* Avatars / pastilles stats */
+html[data-dashboard="true"][data-bs-theme="dark"] .avatar-title.bg-primary-subtle {
+  background: rgba(13, 110, 253, 0.22) !important;
+  color: #9ec5ff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .avatar-title.bg-success-subtle {
+  background: rgba(25, 135, 84, 0.22) !important;
+  color: #7dffb8 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .avatar-title.bg-warning-subtle {
+  background: rgba(255, 193, 7, 0.18) !important;
+  color: #ffd76a !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .pro-username,
+html[data-dashboard="true"][data-bs-theme="dark"] .pro-username + span,
+html[data-dashboard="true"][data-bs-theme="dark"] .topbar-item .fw-bold {
+  color: #e8edf4 !important;
+}
+
+/* Menus déroulants topbar (thème, apps, langue…) */
+html[data-dashboard="true"][data-bs-theme="dark"] .dropdown-menu {
+  background: #1a222e !important;
+  border: 1px solid #2a3441 !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dropdown-item {
+  color: #e8edf4 !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dropdown-item:hover,
+html[data-dashboard="true"][data-bs-theme="dark"] .dropdown-item:focus {
+  background: #252f3f !important;
+  color: #fff !important;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dropdown-divider {
+  border-top-color: #2a3441 !important;
+}
+
+/* Quick search surlignage (meilleur contraste sur fond sombre) */
+html[data-dashboard="true"][data-bs-theme="dark"] ::highlight(dashboard-quick-search) {
+  background-color: rgba(200, 165, 60, 0.55);
+  color: #1a1305;
+}
+
+html[data-dashboard="true"][data-bs-theme="dark"] .dashboard-quick-search-fallback {
+  background: rgba(200, 165, 60, 0.25) !important;
+  color: inherit !important;
+}
+
+/* Modale admin à fond sombre fixe (ex. création challenge) — texte blanc quel que soit le thème global */
+html[data-dashboard="true"] .dashboard-admin-modal {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .modal-title,
+html[data-dashboard="true"] .dashboard-admin-modal label,
+html[data-dashboard="true"] .dashboard-admin-modal .form-label,
+html[data-dashboard="true"] .dashboard-admin-modal .small,
+html[data-dashboard="true"] .dashboard-admin-modal .fw-bold,
+html[data-dashboard="true"] .dashboard-admin-modal .d-block.mb-2,
+html[data-dashboard="true"] .dashboard-admin-modal .card,
+html[data-dashboard="true"] .dashboard-admin-modal .card-body {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .text-muted {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .form-control::placeholder,
+html[data-dashboard="true"] .dashboard-admin-modal textarea::placeholder {
+  color: rgba(255, 255, 255, 0.7) !important;
+  opacity: 1 !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .btn-outline-light {
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .btn-outline-light:hover {
+  color: #1a1a2e !important;
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .modal-footer .btn.btn_1,
+html[data-dashboard="true"] .dashboard-admin-modal .btn.btn_1 {
+  color: #ffffff !important;
+  background: #7c3aed !important;
+  background-image: none !important;
+  border: 1px solid #a78bfa !important;
+  --bs-btn-color: #fff !important;
+  --bs-btn-hover-color: #fff !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .modal-footer .btn.btn_1:hover:not(:disabled) {
+  color: #ffffff !important;
+  background: #8b5cf6 !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal .modal-footer .btn-secondary {
+  color: #ffffff !important;
+}
+
+html[data-dashboard="true"] .dashboard-admin-modal select option {
+  background-color: #2a2a3e !important;
+  color: #ffffff !important;
 }

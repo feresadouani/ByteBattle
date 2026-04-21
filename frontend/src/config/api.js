@@ -1,7 +1,21 @@
+import axios from 'axios';
+
+/** Session cookies (JWT) in cross-origin (frontend ≠ BACKEND_URL). */
+axios.defaults.withCredentials = true;
+
 /**
- * URL du backend (lue depuis .env : BACKEND_URL).
+ * Backend URL (read from .env: BACKEND_URL, via vite envPrefix BACKEND_).
+ * No trailing slash to avoid // in paths.
  */
-export const API_BASE_URL = import.meta.env.BACKEND_URL ?? 'http://localhost:3000';
+function normalizeBackendUrl(raw) {
+  const defaultBackend = import.meta.env.DEV
+    ? 'http://localhost:3000'
+    : 'https://nestjs-backend-60sm.onrender.com';
+  const base = (raw?.trim() || defaultBackend).replace(/\/+$/, '');
+  return base;
+}
+
+export const API_BASE_URL = normalizeBackendUrl(import.meta.env.BACKEND_URL);
 export const DEFAULT_AVATAR_URL = `${API_BASE_URL}/public/img/default_user_icon.png`;
 
 let defaultAvatarPreloaded = false;

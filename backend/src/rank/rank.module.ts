@@ -1,9 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
 import { Rank } from './rank.entity';
 import { RankService } from './rank.service';
 import { RankController } from './rank.controller';
+import { RankReorderController } from './rank-reorder.controller';
+import { UserModule } from '../user/user.module';
 
 @Module({
     imports: [
@@ -12,8 +14,9 @@ import { RankController } from './rank.controller';
             signOptions: { expiresIn: '1d' },
         }),
         TypeOrmModule.forFeature([Rank]),
+        forwardRef(() => UserModule),
     ],
-    controllers: [RankController],
+    controllers: [RankController, RankReorderController],
     providers: [RankService],
     exports: [RankService],
 })

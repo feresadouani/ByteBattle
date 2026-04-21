@@ -71,6 +71,7 @@ export default function QuizResultsPage() {
     }
 
     const scorePercent = Math.round((result.score / result.totalQuestions) * 100);
+    const isHighScore = scorePercent >= 80;
     const timeMinutes = Math.floor(result.timeSpent / 60);
     const timeSeconds = result.timeSpent % 60;
 
@@ -83,7 +84,14 @@ export default function QuizResultsPage() {
     };
 
     return (
-        <div className="quiz-page">
+        <div className={`quiz-page ${isHighScore ? 'celebrate' : ''}`}>
+            {isHighScore && (
+                <div className="confetti-container">
+                    {[...Array(50)].map((_, i) => (
+                        <div key={i} className={`confetti piece-${i % 10}`}></div>
+                    ))}
+                </div>
+            )}
             <Header />
             <main className="quiz-main">
                 <div className="container">

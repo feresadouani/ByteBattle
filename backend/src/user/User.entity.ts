@@ -11,7 +11,8 @@ export interface UserRank {
     rankId: string;
     rankName: string;
     rank_order: number;
-    rank_points?: number;
+    rank_points?: number; // Max points for this rank
+    current_points: number; // User's accumulated points in this rank
 }
 
 @Entity()

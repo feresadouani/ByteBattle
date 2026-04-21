@@ -293,21 +293,6 @@ export default function DashboardChallenges() {
         </div>
       </div>
 
-      <footer className="footer">
-        <div className="container-fluid">
-          <div className="row">
-            <div className="col-md-6 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Challenges</span>
-            </div>
-            <div className="col-md-6">
-              <div className="text-md-end d-none d-md-block">
-                <Link to="/">Back to Site</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
-
       {showForm && (
         <AdminChallengeForm
           onClose={() => setShowForm(false)}

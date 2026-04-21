@@ -11,8 +11,10 @@ import { WsException } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { SupportService } from './support.service';
 import { SupportRealtimeService } from './support-realtime.service';
+import { UserRole } from '../user/User.entity';
 
 const ticketRoom = (ticketId: string) => `support-ticket:${ticketId}`;
+const incomingRoom = 'support-incoming';
 
 function parseCookies(cookieHeader?: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -70,6 +72,23 @@ export class SupportGateway implements OnGatewayInit {
       console.log('[SupportGateway] auth failed; disconnecting', client.id);
       client.disconnect(true);
     }
+  }
+
+  @SubscribeMessage('support:join_incoming')
+  async onJoinIncoming(@ConnectedSocket() client: Socket) {
+    const user = client.data.user;
+    if (!user) throw new WsException('Unauthorized');
+    if (String(user?.role) !== UserRole.ADMIN) throw new WsException('Admin access required');
+    client.join(incomingRoom);
+    // eslint-disable-next-line no-console
+    console.log('[SupportGateway] joined room', incomingRoom, 'client', client.id);
+    return { status: 'joined', room: incomingRoom };
+  }
+
+  @SubscribeMessage('support:leave_incoming')
+  async onLeaveIncoming(@ConnectedSocket() client: Socket) {
+    client.leave(incomingRoom);
+    return { status: 'left', room: incomingRoom };
   }
 
   @SubscribeMessage('support:join_ticket')

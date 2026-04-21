@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config/api';
 import './AuthGame.css';
 import logo from '../assets/img/logo.png';
 
@@ -18,6 +19,8 @@ const PARTICLES = [
   { symbol: '::', left: '45%', duration: '20s', delay: '6s', size: 13 },
   { symbol: '??', left: '92%', duration: '15s', delay: '4s', size: 12 },
 ];
+
+const API = API_BASE_URL;
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -78,7 +81,7 @@ export default function LoginPage() {
 
     try {
       const { data } = await axios.post(
-        'http://localhost:3000/auth/login',
+        `${API}/auth/login`,
         { email: emailValue, password: e.target.password.value },
         { withCredentials: true }
       );
@@ -95,12 +98,24 @@ export default function LoginPage() {
       }
 
       await refetch();
-      const { data: me } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      const { data: me } = await axios.get(`${API}/auth/me`, { withCredentials: true });
       if (me?.role === 'ADMIN') navigate('/dashboard');
       else navigate('/');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Incorrect email or password.';
-      setError(msg);
+      const rawErrorData = err.response?.data;
+      const apiMessage = String(
+        typeof rawErrorData === 'string'
+          ? rawErrorData
+          : rawErrorData?.message || ''
+      ).trim();
+      const isDisabledAccount =
+        apiMessage.toLowerCase().includes('account is disabled') ||
+        apiMessage.toLowerCase().includes('account disabled');
+      setError(
+        isDisabledAccount
+          ? 'Your account is disabled. Please contact support.'
+          : apiMessage || 'Incorrect email or password.'
+      );
     } finally {
       setLoading(false);
     }
@@ -164,12 +179,12 @@ export default function LoginPage() {
     setTwoFaLoading(true);
     try {
       await axios.post(
-        'http://localhost:3000/auth/2fa/login/verify',
+        `${API}/auth/2fa/login/verify`,
         { userId: twoFaUserId, code },
         { withCredentials: true },
       );
       await refetch();
-      const { data } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
+      const { data } = await axios.get(`${API}/auth/me`, { withCredentials: true });
       if (data?.role === 'ADMIN') navigate('/dashboard');
       else navigate('/');
     } catch (err) {
@@ -232,7 +247,7 @@ export default function LoginPage() {
     }
     setFpLoading(true);
     try {
-      const { data } = await axios.post('http://localhost:3000/auth/password-change/initiate', {
+      const { data } = await axios.post(`${API}/auth/password-change/initiate`, {
         email: fpEmail,
       });
       setFpUserId(data.userId);
@@ -292,7 +307,7 @@ export default function LoginPage() {
     if (code.length < 6) { setFpError('Please enter the full 6-character code.'); return; }
     setFpLoading(true);
     try {
-      await axios.post('http://localhost:3000/auth/password-change/verify-code', {
+      await axios.post(`${API}/auth/password-change/verify-code`, {
         userId: fpUserId,
         email: fpEmail,
         verificationCode: code,
@@ -311,7 +326,7 @@ export default function LoginPage() {
     if (resendCooldown > 0) return;
     setFpError(''); setFpLoading(true);
     try {
-      const { data } = await axios.post('http://localhost:3000/auth/password-change/initiate', {
+      const { data } = await axios.post(`${API}/auth/password-change/initiate`, {
         email: fpEmail,
       });
       setFpUserId(data.userId);
@@ -341,7 +356,7 @@ export default function LoginPage() {
     }
     setFpLoading(true);
     try {
-      await axios.post('http://localhost:3000/auth/password-change/change-password', {
+      await axios.post(`${API}/auth/password-change/change-password`, {
         userId: fpUserId,
         email: fpEmail,
         newPassword: fpNewPassword,
@@ -434,20 +449,30 @@ export default function LoginPage() {
                   <p className="game-auth-card-subtitle">Sign in to resume your journey</p>
                 </div>
 
-                <form onSubmit={handleSubmit} autoComplete="on" noValidate>
+                <form onSubmit={handleSubmit} autoComplete="on" noValidate aria-describedby={error ? "login-error" : undefined}>
+                  {error && !error.toLowerCase().includes('email') && !error.toLowerCase().includes('password') && (
+                    <div id="login-error" className="alert alert-danger py-2 mb-3" role="alert" aria-live="assertive" style={{ fontSize: '0.85rem' }}>
+                      {error}
+                    </div>
+                  )}
                   <div className="game-auth-field">
                     <label className="game-auth-label" htmlFor="login-email">Email</label>
-                    {error && error.toLowerCase().includes('email') && <span className="game-auth-error-text">{error}</span>}
+                    {error && error.toLowerCase().includes('email') && (
+                      <span id="email-error" className="game-auth-error-text" role="alert">{error}</span>
+                    )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">✉️</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">✉️</span>
                       <input
-                        type="text"
+                        type="email"
                         id="login-email"
                         name="email"
                         className="game-auth-input"
                         placeholder="your@email.com"
-                        autoComplete="username"
+                        autoComplete="email"
                         required
+                        aria-required="true"
+                        aria-invalid={error && error.toLowerCase().includes('email') ? "true" : "false"}
+                        aria-describedby={error && error.toLowerCase().includes('email') ? "email-error" : undefined}
                       />
                     </div>
                   </div>
@@ -459,6 +484,7 @@ export default function LoginPage() {
                         type="button"
                         id="forgot-password-link"
                         onClick={() => { setFpEmail(''); setFpError(''); setFpSuccess(''); setForgotStep('email'); }}
+                        aria-label="Forgot your password? Click here to reset it"
                         style={{
                           background: 'none',
                           border: 'none',
@@ -475,11 +501,11 @@ export default function LoginPage() {
                         Forgot password?
                       </button>
                     </div>
-                    {error && (error.toLowerCase().includes('password') || !error.toLowerCase().includes('email')) && (
-                      <span className="game-auth-error-text">{error}</span>
+                    {error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) && (
+                      <span id="password-error" className="game-auth-error-text" role="alert">{error}</span>
                     )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">🔑</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">🔒</span>
                       <input
                         type="password"
                         id="login-password"
@@ -488,6 +514,9 @@ export default function LoginPage() {
                         placeholder="••••••••"
                         autoComplete="current-password"
                         required
+                        aria-required="true"
+                        aria-invalid={error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) ? "true" : "false"}
+                        aria-describedby={error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) ? "password-error" : undefined}
                       />
                     </div>
                   </div>

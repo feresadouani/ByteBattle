@@ -41,7 +41,11 @@
       initCounters();
       if (typeof bootstrap !== 'undefined') {
         document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(function (el) {
-          if (!el._dropdown) try { new bootstrap.Dropdown(el); } catch (_) {}
+          if (el._dropdown) return;
+          try {
+            new bootstrap.Dropdown(el);
+            el._dropdown = true;
+          } catch (_) {}
         });
       }
       if (typeof flatpickr !== 'undefined') {

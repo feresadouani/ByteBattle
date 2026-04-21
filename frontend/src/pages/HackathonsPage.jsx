@@ -32,7 +32,7 @@ export default function HackathonsPage() {
       });
       setList(Array.isArray(data) ? data : []);
     } catch (e) {
-      setError(e.response?.data?.message || 'Impossible de charger les hackathons.');
+      setError(e.response?.data?.message || 'Unable to load hackathons.');
       setList([]);
     } finally {
       setLoading(false);
@@ -44,20 +44,20 @@ export default function HackathonsPage() {
     return () => clearTimeout(t);
   }, [load]);
 
-  const title = useMemo(() => 'Hackathons disponibles', []);
+  const title = useMemo(() => 'Available Hackathons', []);
 
   return (
-    <div className="body_bg">
+    <div className="body_bg hackathons-page">
       <Header />
-      <section className="breadcrumb_part">
+      <section className="breadcrumb_part loc-page-hero">
         <div className="container">
           <div className="row justify-content-center">
             <div className="col-lg-8">
               <div className="breadcrumb_iner">
                 <h1 className="h2">{title}</h1>
-                <nav className="breadcrumb_iner_item" aria-label="Fil d'Ariane">
+                <nav className="breadcrumb_iner_item" aria-label="Navigation">
                   <p>
-                    Home <span aria-hidden="true">//</span>{' '}
+                    <Link to="/">Home</Link> <span aria-hidden="true">//</span>{' '}
                     <Link to="/hackathons">Hackathons</Link>
                   </p>
                 </nav>
@@ -70,22 +70,22 @@ export default function HackathonsPage() {
       <section className="section_padding hackathons-section">
         <div className="container">
           <div className="row justify-content-center mb-4">
-            <div className="col-lg-8">
+            <div className="col-lg-8 hackathons-search-block">
               <label htmlFor="hack-search" className="text-white font-weight-bold d-block mb-2">
-                Rechercher un hackathon
+                Search a Hackathon
               </label>
               <input
                 id="hack-search"
                 type="search"
                 className="form-control hackathons-search"
-                placeholder="Titre ou mots-clés dans la description…"
+                placeholder="Title or keywords in description..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 autoComplete="off"
               />
               <p className="text-muted small mt-2 mb-0">
-                La soumission du lien GitHub (page Project Review) n’est possible que pendant la{' '}
-                <strong>dernière heure avant la date de fin</strong> de chaque hackathon.
+                GitHub link submission (Project Review page) is only possible during the{' '}
+                <strong>last hour before the end date</strong> of each hackathon.
               </p>
             </div>
           </div>
@@ -93,59 +93,84 @@ export default function HackathonsPage() {
           {error && <div className="alert alert-danger">{error}</div>}
 
           {loading ? (
-            <div className="text-center text-white py-5">Chargement…</div>
+            <div className="text-center text-white py-5">Loading...</div>
           ) : list.length === 0 ? (
             <div className="text-center text-muted py-5">
-              Aucun hackathon publié pour cette recherche.
+              No hackathons found for this search.
             </div>
           ) : (
-            <div className="row">
-              {list.map((h) => (
-                <div key={h.id} className="col-md-6 col-lg-4 mb-4">
-                  <article className="card hackathon-card h-100">
-                    <div className="card-body d-flex flex-column">
-                      <h2 className="h5 card-title text-white">{h.title}</h2>
-                      <p className="card-text text-muted small flex-grow-1 text-truncate-3">
-                        {h.description}
-                      </p>
-                      <ul className="list-unstyled small text-muted mb-3">
-                        <li>
-                          <strong className="text-info">Début :</strong> {fmt(h.startsAt)}
-                        </li>
-                        <li>
-                          <strong className="text-info">Fin :</strong> {fmt(h.endsAt)}
-                        </li>
-                        <li>
-                          {h.canSubmit ? (
-                            <span className="badge badge-success">Soumission ouverte</span>
-                          ) : (
-                            <span className="badge badge-secondary">
-                              {h.submissionReason || 'Soumission fermée'}
-                            </span>
-                          )}
-                        </li>
-                        <li className="mt-1">
-                          <span className="text-white-50">
-                            {h.participationKind === 'INDIVIDUAL_ONLY' && 'Individuel'}
-                            {h.participationKind === 'GROUP_ONLY' &&
-                              `Groupe${h.groupMemberCount != null ? ` (${h.groupMemberCount} pers.)` : ''}`}
-                            {(!h.participationKind || h.participationKind === 'EITHER') &&
-                              (h.groupMemberCount != null
-                                ? `Indiv. / groupe (${h.groupMemberCount} pers.)`
-                                : 'Indiv. ou groupe')}
-                          </span>
-                        </li>
-                      </ul>
-                      <Link
-                        to={`/hackathons/${h.id}`}
-                        className="btn btn_1 btn-sm mt-auto align-self-start"
-                      >
-                        Voir le détail
-                      </Link>
-                    </div>
-                  </article>
-                </div>
-              ))}
+            <div className="row hackathons-grid">
+              {list.map((h, index) => {
+                const endsMs = h.endsAt ? new Date(h.endsAt).getTime() : null;
+                const isPast = endsMs != null && !Number.isNaN(endsMs) && endsMs < Date.now();
+                let participationLabel =
+                  h.participationKind === 'INDIVIDUAL_ONLY'
+                    ? 'Individual'
+                    : h.participationKind === 'GROUP_ONLY'
+                      ? `Group${h.groupMemberCount != null ? ` (${h.groupMemberCount} pers.)` : ''}`
+                      : h.groupMemberCount != null
+                        ? `Indiv. / group (${h.groupMemberCount} pers.)`
+                        : 'Indiv. or group';
+                return (
+                  <div key={h.id} className="col-md-6 col-lg-4 mb-4">
+                    <article
+                      className="card hackathon-card hackathon-card--enter h-100"
+                      style={{ animationDelay: `${Math.min(index, 14) * 0.055}s` }}
+                    >
+                      <div className="card-body d-flex flex-column hackathon-card__inner">
+                        <h2 className="h5 card-title text-white hackathon-card__title">{h.title}</h2>
+                        <p className="hackathon-card__desc flex-grow-1 text-truncate-3">{h.description}</p>
+
+                        <div className="hackathon-card__meta" aria-label="Hackathon information">
+                          <div className="hackathon-card__meta-grid">
+                            <div className="hackathon-card__meta-item">
+                              <span className="hackathon-card__meta-label">Start</span>
+                              <time className="hackathon-card__meta-value" dateTime={h.startsAt || undefined}>
+                                {fmt(h.startsAt)}
+                              </time>
+                            </div>
+                            <div className="hackathon-card__meta-item">
+                              <span className="hackathon-card__meta-label">End</span>
+                              <time className="hackathon-card__meta-value" dateTime={h.endsAt || undefined}>
+                                {fmt(h.endsAt)}
+                              </time>
+                            </div>
+                          </div>
+
+                          <div className="hackathon-card__status-row">
+                            {h.canSubmit ? (
+                              <span className="hackathon-badge hackathon-badge--open">
+                                <span className="hackathon-badge__dot" aria-hidden="true" />
+                                Submission Open
+                              </span>
+                            ) : isPast ? (
+                              <span className="hackathon-badge hackathon-badge--ended">
+                                {h.submissionReason || 'Hackathon ended'}
+                              </span>
+                            ) : (
+                              <span className="hackathon-badge hackathon-badge--waiting">
+                                {h.submissionReason || 'Submission Closed'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="hackathon-card__participation">
+                            <span className="hackathon-card__participation-label">Participation</span>
+                            <span className="hackathon-card__participation-value">{participationLabel}</span>
+                          </div>
+                        </div>
+
+                        <Link
+                          to={`/hackathons/${h.id}`}
+                          className="btn btn_1 hackathon-card__cta mt-3 align-self-stretch text-center"
+                        >
+                          View Details
+                        </Link>
+                      </div>
+                    </article>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

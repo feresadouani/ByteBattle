@@ -8,6 +8,7 @@ import {
     Difficulty,
     GradingType,
     PlayerScore,
+    RankResult,
 } from './competition.entity';
 import { ObjectId } from 'mongodb';
 import { CreateCompetitionDto } from './dto/create-competition.dto';
@@ -17,6 +18,11 @@ import { CodeRunnerService } from '../code-runner/code-runner.service';
 import { User } from '../user/User.entity';
 import { Game } from '../matchmaking/game.entity';
 import { BadgeService, BADGE_KEYS } from '../badge/badge.service';
+import { RankService } from '../rank/rank.service';
+import { UserService } from '../user/user.service';
+import { Language } from '../language/language.entity';
+
+type ParticipantDisplayEntry = { firstname: string; lastname: string; email: string };
 
 @Injectable()
 export class CompetitionService {
@@ -27,10 +33,54 @@ export class CompetitionService {
         private userRepository: Repository<User>,
         @InjectRepository(Game)
         private gameRepository: Repository<Game>,
+        @InjectRepository(Language)
+        private languageRepository: Repository<Language>,
         private aiService: AiService,
         private codeRunner: CodeRunnerService,
         private badgeService: BadgeService,
+        private rankService: RankService,
+        private userService: UserService,
     ) { }
+
+    /** Stable string id for Mongo / JWT user ids */
+    private normalizeUserId(id: unknown): string {
+        if (id == null) return '';
+        if (typeof id === 'object' && id !== null && '_id' in (id as object)) {
+            return String((id as { _id: unknown })._id);
+        }
+        return String(id);
+    }
+
+    /**
+     * BATTLE: finish when each duelist has submitted — for 2v2, one slot per team (latest submit wins for that team).
+     * Without teams, one slot per participant.
+     */
+    private getBattleSubmissionMeta(competition: Competition): {
+        requiredSlots: number;
+        unitIdForUser: (rawUserId: string | unknown) => string;
+    } {
+        if (competition.teams && typeof competition.teams === 'object' && !Array.isArray(competition.teams)) {
+            const entries = Object.entries(competition.teams).filter(
+                ([, ids]) => Array.isArray(ids) && (ids as unknown[]).length > 0,
+            );
+            if (entries.length >= 2) {
+                const unitIdForUser = (rawUserId: string | unknown) => {
+                    const uid = this.normalizeUserId(rawUserId);
+                    for (const [teamName, playerIds] of entries) {
+                        if ((playerIds as unknown[]).some((p) => this.normalizeUserId(p) === uid)) {
+                            return `team:${teamName}`;
+                        }
+                    }
+                    return `user:${uid}`;
+                };
+                return { requiredSlots: entries.length, unitIdForUser };
+            }
+        }
+        return {
+            requiredSlots: competition.participants.length,
+            unitIdForUser: (rawUserId: string | unknown) => `user:${this.normalizeUserId(rawUserId)}`,
+        };
+    }
 
     private async awardFirstCompetitionWinBadge(winnerId: string | undefined | null): Promise<void> {
         if (!winnerId) return;
@@ -59,7 +109,63 @@ export class CompetitionService {
         return v;
     }
 
+    /** For API responses only — not persisted. Loads users by id (email stored on User). */
+    private async enrichCompetitionForClient(
+        competition: Competition,
+    ): Promise<
+        Competition & {
+            winnerName: string | null;
+            participantDisplay: Record<string, ParticipantDisplayEntry>;
+        }
+    > {
+        const ids = new Set<string>();
+        for (const p of competition.participants ?? []) {
+            const id = this.normalizeUserId(p);
+            if (id) ids.add(id);
+        }
+        for (const s of competition.scores ?? []) {
+            const id = this.normalizeUserId(s.userId);
+            if (id) ids.add(id);
+        }
+        if (competition.winnerId) ids.add(this.normalizeUserId(competition.winnerId));
+        if (competition.hostId) ids.add(this.normalizeUserId(competition.hostId));
 
+        const participantDisplay: Record<string, ParticipantDisplayEntry> = {};
+
+        await Promise.all(
+            [...ids].map(async (uid) => {
+                if (!ObjectId.isValid(uid)) return;
+                try {
+                    const u = await this.userRepository.findOne({ where: { _id: new ObjectId(uid) } as any });
+                    if (u) {
+                        participantDisplay[uid] = {
+                            firstname: u.firstname ?? '',
+                            lastname: u.lastname ?? '',
+                            email: u.email ?? '',
+                        };
+                    }
+                } catch {
+                    /* ignore */
+                }
+            }),
+        );
+
+        const wid = competition.winnerId ? this.normalizeUserId(competition.winnerId) : '';
+        const wp = wid ? participantDisplay[wid] : undefined;
+        const winnerName = wp
+            ? [wp.firstname, wp.lastname].filter(Boolean).join(' ').trim() || wp.email || null
+            : null;
+
+        return Object.assign({}, competition, { winnerName, participantDisplay });
+    }
+
+    /**
+     * GET by id: winnerName + participantDisplay (firstname, lastname, email) for UI labels.
+     */
+    async getCompetitionForClient(competitionId: string) {
+        const c = await this.getCompetition(competitionId);
+        return this.enrichCompetitionForClient(c);
+    }
 
     /**
      * Generate a unique 4-digit code
@@ -159,7 +265,7 @@ export class CompetitionService {
             throw new NotFoundException('Competition not found');
         }
 
-        return competition;
+        return this.enrichCompetitionForClient(competition);
     }
 
     /**
@@ -217,7 +323,9 @@ export class CompetitionService {
     async submitSolution(competitionId: string, userId: string, solution: string): Promise<Competition> {
         const competition = await this.getCompetition(competitionId);
 
-        if (!competition.participants.includes(userId)) {
+        const userIdNorm = this.normalizeUserId(userId);
+        const participantIds = competition.participants.map((p) => this.normalizeUserId(p));
+        if (!participantIds.includes(userIdNorm)) {
             throw new ForbiddenException('You are not a participant in this competition');
         }
 
@@ -249,7 +357,7 @@ export class CompetitionService {
             }
 
             score = {
-                userId,
+                userId: userIdNorm,
                 score: initialScore,
                 submittedAt: new Date(),
                 solution,
@@ -268,24 +376,43 @@ export class CompetitionService {
             );
 
             score = {
-                userId,
+                userId: userIdNorm,
                 score: evaluation.accuracy,
+                isCorrect: evaluation.isCorrect,
                 submittedAt: new Date(),
                 solution,
                 feedback: evaluation.feedback,
             };
         }
 
-        // Update score
-        const existingScoreIndex = competition.scores.findIndex(s => s.userId === userId);
-        if (existingScoreIndex >= 0) {
-            competition.scores[existingScoreIndex] = score;
-        } else {
+        if (competition.mode === CompetitionMode.BATTLE) {
+            const meta = this.getBattleSubmissionMeta(competition);
+            const myUnit = meta.unitIdForUser(userIdNorm);
+            competition.scores = competition.scores.filter((s) => meta.unitIdForUser(s.userId) !== myUnit);
             competition.scores.push(score);
+        } else {
+            const existingScoreIndex = competition.scores.findIndex(
+                (s) => this.normalizeUserId(s.userId) === userIdNorm,
+            );
+            if (existingScoreIndex >= 0) {
+                competition.scores[existingScoreIndex] = score;
+            } else {
+                competition.scores.push(score);
+            }
+        }
+
+        let battleReady = false;
+        let hackathonReady = false;
+        if (competition.mode === CompetitionMode.BATTLE) {
+            const meta = this.getBattleSubmissionMeta(competition);
+            const units = new Set(competition.scores.map((s) => meta.unitIdForUser(s.userId)));
+            battleReady = units.size >= meta.requiredSlots;
+        } else {
+            hackathonReady = competition.scores.length === competition.participants.length;
         }
 
         // ROUND END LOGIC
-        if (competition.scores.length === competition.participants.length) {
+        if (battleReady || hackathonReady) {
             if (competition.mode === CompetitionMode.HACKATHON && competition.gradingType !== GradingType.AUTOMATED) {
                 // If manual grading is needed, don't finish yet, but mark as "REVIEW_PENDING" or keep IN_PROGRESS
                 // For now, let's keep it in progress but wait for admin
@@ -293,7 +420,9 @@ export class CompetitionService {
             } else {
                 const sorted = [...competition.scores].sort((a, b) => b.score - a.score);
                 competition.winnerId = sorted[0].userId;
-                if (competition.participants.length === 2 && competition.mode === CompetitionMode.BATTLE) {
+                
+                // Only call aiService.determineWinner for 1v1 BATTLE mode (exactly 2 participants, no teams)
+                if (competition.mode === CompetitionMode.BATTLE && competition.participants.length === 2 && !competition.teams) {
                     const finalVerdict = await this.aiService.determineWinner(competition);
                     competition.winnerId = finalVerdict.winnerId || undefined;
                     competition.aiVerdict = finalVerdict.verdict;
@@ -306,11 +435,24 @@ export class CompetitionService {
                     await this.awardXP(competition.winnerId, 100);
                     await this.awardFirstCompetitionWinBadge(competition.winnerId);
                     await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
+
+                    // Update ranks for 1v1 BATTLE mode (exactly 2 participants, no teams)
+                    if (competition.mode === CompetitionMode.BATTLE && competition.participants.length === 2 && !competition.teams) {
+                        const loser = competition.scores.find((s) => s.userId !== competition.winnerId);
+                        if (loser) {
+                            await this.updateRanksAfterCompetition(competition, competition.winnerId, loser.userId);
+                        }
+                    }
+                    // Update ranks for 2v2 BATTLE mode (4 participants with teams)
+                    else if (competition.mode === CompetitionMode.BATTLE && competition.participants.length === 4 && competition.teams) {
+                        await this.updateRanksAfterCompetition2v2(competition);
+                    }
                 }
             }
         }
 
-        return this.competitionRepository.save(competition);
+        const saved = await this.competitionRepository.save(competition);
+        return this.enrichCompetitionForClient(saved);
     }
 
     /**
@@ -365,10 +507,19 @@ export class CompetitionService {
                 await this.awardXP(competition.winnerId, 250); // Hackathons give more XP
                 await this.awardFirstCompetitionWinBadge(competition.winnerId);
                 await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
+
+                // Update ranks for 1v1 Hackathon mode (exactly 2 participants, no teams)
+                if (competition.participants.length === 2 && !competition.teams) {
+                    const loser = competition.scores.find((s) => s.userId !== competition.winnerId);
+                    if (loser) {
+                        await this.updateRanksAfterCompetition(competition, competition.winnerId, loser.userId);
+                    }
+                }
             }
         }
 
-        return this.competitionRepository.save(competition);
+        const saved = await this.competitionRepository.save(competition);
+        return this.enrichCompetitionForClient(saved);
     }
 
     /**
@@ -413,8 +564,302 @@ export class CompetitionService {
                 await this.userRepository.save(user);
             }
         } catch (err) {
-            console.error('[CompetitionService] Failed to award XP:', err.message);
+            console.error('[CompetitionService] Failed to award XP:', (err as any).message);
         }
+    }
+
+    /**
+     * Update user ranks after competition
+     * Rules:
+     * 1. First time: assign lowest rank with 0 points
+     * 2. Winner gains +25, loser loses -15
+     * 3. Rank UP: if points >= rank_points, move to next rank, keep remaining
+     * 4. Rank DOWN: if points < 0, move to previous rank, set points = 75
+     * 5. Lowest rank: points cannot go below 0
+     * 
+     * Also tracks rank changes and stores them in competition.rankResults
+     */
+    private async updateRanksAfterCompetition(
+        competition: Competition,
+        winnerId: string,
+        loserId: string,
+    ) {
+        try {
+            const languageName = competition.language || 'javascript';
+            const winner = await this.userRepository.findOne({ where: { _id: new ObjectId(winnerId) } as any });
+            const loser = await this.userRepository.findOne({ where: { _id: new ObjectId(loserId) } as any });
+
+            if (!winner || !loser) return;
+
+            // Find the language document to get the correct ID
+            const languageDoc = await this.languageRepository.findOne({
+                where: { name: languageName } as any,
+            });
+
+            if (!languageDoc) return; // Language not found
+
+            const languageId = languageDoc._id.toString();
+
+            // Get all ranks sorted by order
+            const allRanks = await this.rankService.findAll();
+            const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+            const lowestRank = sortedRanks[0];
+
+            if (!lowestRank) return; // No ranks defined
+
+            // Update winner and loser ranks, collecting results
+            const winnerResult = await this.updateUserRankPoints(winner, languageId, languageName, lowestRank, sortedRanks, 25); // +25
+            const loserResult = await this.updateUserRankPoints(loser, languageId, languageName, lowestRank, sortedRanks, -15); // -15
+
+            await this.userRepository.save(winner);
+            await this.userRepository.save(loser);
+
+            // Store rank results in competition
+            if (!competition.rankResults) {
+                competition.rankResults = [];
+            }
+            if (winnerResult) competition.rankResults.push(winnerResult);
+            if (loserResult) competition.rankResults.push(loserResult);
+
+            await this.competitionRepository.save(competition);
+        } catch (err) {
+            console.error('[CompetitionService] Failed to update ranks:', (err as any).message);
+        }
+    }
+
+    /**
+     * Update ranks for all players in a 2v2 BATTLE competition.
+     * Rules: Winning team all get +25 LP, losing team all get -15 LP.
+     * The opponent in the loser calculation is the first player from the opposing team.
+     */
+    private async updateRanksAfterCompetition2v2(competition: Competition) {
+        try {
+            if (!competition.teams || !competition.winnerId) return;
+
+            const languageName = competition.language || 'javascript';
+            const languageDoc = await this.languageRepository.findOne({
+                where: { name: languageName } as any,
+            });
+            if (!languageDoc) return;
+
+            const languageId = languageDoc._id.toString();
+            const allRanks = await this.rankService.findAll();
+            const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+            const lowestRank = sortedRanks[0];
+            if (!lowestRank) return;
+
+            // Find which team the winner belongs to
+            let winningTeamName: string | null = null;
+            for (const [teamName, playerIds] of Object.entries(competition.teams as Record<string, string[]>)) {
+                if ((playerIds as string[]).includes(competition.winnerId)) {
+                    winningTeamName = teamName;
+                    break;
+                }
+            }
+
+            if (!winningTeamName) return;
+
+            // Get winning and losing team members
+            const winningTeam = (competition.teams as Record<string, string[]>)[winningTeamName] || [];
+            const losingTeam: string[] = [];
+            for (const [teamName, playerIds] of Object.entries(competition.teams as Record<string, string[]>)) {
+                if (teamName !== winningTeamName) {
+                    losingTeam.push(...(playerIds as string[]));
+                }
+            }
+
+            // Fetch all users
+            const allUsers = await Promise.all(
+                [...winningTeam, ...losingTeam].map(userId =>
+                    this.userRepository.findOne({ where: { _id: new ObjectId(userId) } as any })
+                )
+            );
+
+            const userMap = new Map<string, any>();
+            let idx = 0;
+            for (const userId of [...winningTeam, ...losingTeam]) {
+                if (allUsers[idx]) {
+                    userMap.set(userId, allUsers[idx]);
+                }
+                idx++;
+            }
+
+            // Update ranks for winning team: +25 LP
+            for (const playerId of winningTeam) {
+                const user = userMap.get(playerId);
+                if (user) {
+                    await this.updateUserRankPoints(user, languageId, languageName, lowestRank, sortedRanks, 25);
+                    await this.userRepository.save(user);
+                }
+            }
+
+            // Update ranks for losing team: -15 LP
+            for (const playerId of losingTeam) {
+                const user = userMap.get(playerId);
+                if (user) {
+                    await this.updateUserRankPoints(user, languageId, languageName, lowestRank, sortedRanks, -15);
+                    await this.userRepository.save(user);
+                }
+            }
+
+            // Store rank results
+            if (!competition.rankResults) {
+                competition.rankResults = [];
+            }
+            for (const playerId of winningTeam) {
+                const user = userMap.get(playerId);
+                if (user && user.ranks) {
+                    const userRank = user.ranks.find((r: any) => r.languageId === languageId);
+                    if (userRank) {
+                        competition.rankResults.push({
+                            userId: playerId,
+                            language: languageName,
+                            pointsChange: 25,
+                            previousRank: { rankName: 'Team Victory', current_points: 0 }, // Placeholder
+                            newRank: { rankName: userRank.rankName, current_points: userRank.current_points },
+                            rankChanged: 'none',
+                            message: '+25 points (Team Victory)',
+                        });
+                    }
+                }
+            }
+            for (const playerId of losingTeam) {
+                const user = userMap.get(playerId);
+                if (user && user.ranks) {
+                    const userRank = user.ranks.find((r: any) => r.languageId === languageId);
+                    if (userRank) {
+                        competition.rankResults.push({
+                            userId: playerId,
+                            language: languageName,
+                            pointsChange: -15,
+                            previousRank: { rankName: 'Team Loss', current_points: 0 }, // Placeholder
+                            newRank: { rankName: userRank.rankName, current_points: userRank.current_points },
+                            rankChanged: 'none',
+                            message: '-15 points (Team Loss)',
+                        });
+                    }
+                }
+            }
+
+            await this.competitionRepository.save(competition);
+        } catch (err) {
+            console.error('[CompetitionService] Failed to update ranks for 2v2:', (err as any).message);
+        }
+    }
+
+    /**
+     * Update a user's rank points for a specific language
+     * Returns RankResult object for displaying rank changes to the user
+     */
+    private async updateUserRankPoints(
+        user: User,
+        languageId: string,
+        languageName: string,
+        lowestRank: any,
+        allRanks: any[],
+        pointsChange: number,
+    ): Promise<RankResult | null> {
+        if (!user.ranks) {
+            user.ranks = [];
+        }
+
+        // Find or create user rank for this language (by languageId, not name)
+        let userRank = user.ranks.find((r) => r.languageId === languageId);
+
+        const previousRank = userRank ? { rankName: userRank.rankName, current_points: userRank.current_points || 0 } : null;
+
+        if (!userRank) {
+            // First time playing this language: assign lowest rank with 0 points
+            userRank = {
+                languageId, // Use the actual language ID from database
+                languageName, // Use the correct language name
+                rankId: lowestRank._id.toString(),
+                rankName: lowestRank.name_rank,
+                rank_order: lowestRank.rank_order,
+                rank_points: lowestRank.rank_points,
+                current_points: 0,
+            };
+            user.ranks.push(userRank);
+        }
+
+        // Ensure current_points exists and is a number (handle legacy entries without current_points)
+        if (typeof userRank.current_points !== 'number' || isNaN(userRank.current_points)) {
+            userRank.current_points = 0;
+        }
+
+        // Update points
+        let newPoints = userRank.current_points + pointsChange;
+        let currentRankOrder = userRank.rank_order;
+        let currentRank = allRanks.find((r) => r.rank_order === currentRankOrder);
+
+        if (!currentRank) return null;
+
+        let rankChanged: 'up' | 'down' | 'none' = 'none';
+
+        // RANK UP: if points >= rank's rank_points
+        while (newPoints >= currentRank.rank_points && currentRankOrder < allRanks[allRanks.length - 1].rank_order) {
+            const nextRank = allRanks.find((r) => r.rank_order === currentRankOrder + 1);
+            if (!nextRank) break; // No higher rank exists
+
+            // Keep remaining points
+            newPoints = newPoints - currentRank.rank_points;
+            currentRankOrder = nextRank.rank_order;
+            currentRank = nextRank;
+            rankChanged = 'up';
+        }
+
+        // RANK DOWN: if points < 0
+        while (newPoints < 0 && currentRankOrder > 1) {
+            const prevRank = allRanks.find((r) => r.rank_order === currentRankOrder - 1);
+            if (!prevRank) break; // No lower rank exists
+
+            currentRankOrder = prevRank.rank_order;
+            currentRank = prevRank;
+            newPoints = 75; // Set points after demotion
+            rankChanged = 'down';
+        }
+
+        // Lowest rank rule: cannot go below 0
+        if (currentRankOrder === 1 && newPoints < 0) {
+            newPoints = 0;
+        }
+
+        // Update user rank
+        userRank.rankId = currentRank._id.toString();
+        userRank.rankName = currentRank.name_rank;
+        userRank.rank_order = currentRank.rank_order;
+        userRank.rank_points = currentRank.rank_points;
+        userRank.current_points = newPoints;
+
+        // Create rank result for UI display
+        const isWinner = pointsChange > 0;
+        let message = '';
+        if (isWinner) {
+            if (rankChanged === 'up') {
+                message = `🎉 Ranked Up to ${currentRank.name_rank}! (+25 points)`;
+            } else {
+                message = `+25 points`;
+            }
+        } else {
+            if (rankChanged === 'down') {
+                message = `⬇️ Ranked Down to ${currentRank.name_rank} (-15 points)`;
+            } else {
+                message = `-15 points`;
+            }
+        }
+
+        return {
+            userId: user._id.toString(),
+            language: languageName,
+            pointsChange,
+            previousRank: previousRank || { rankName: lowestRank.name_rank, current_points: 0 },
+            newRank: {
+                rankName: currentRank.name_rank,
+                current_points: newPoints,
+            },
+            rankChanged,
+            message,
+        };
     }
 
 
@@ -505,7 +950,7 @@ export class CompetitionService {
     /**
      * Give up on a competition
      */
-    async giveUp(competitionId: string, userId: string): Promise<Competition> {
+    async giveUp(competitionId: string, userId: string, isCheat?: boolean, cheatReason?: string): Promise<Competition> {
         const competition = await this.getCompetition(competitionId);
 
         if (!competition.participants.includes(userId)) {
@@ -521,13 +966,33 @@ export class CompetitionService {
         competition.winnerId = otherParticipantId;
         competition.status = CompetitionStatus.FINISHED;
         competition.endedAt = new Date();
-        competition.aiVerdict = `🏳️ <@${userId}> has laid down their sword. The arena clears, and <@${otherParticipantId}> stands victorious by forfeit. Honor remains, but the battle is over.`;
+        competition.forfeitBy = userId;
+        competition.forfeitReason = cheatReason;
+        competition.isCheatForfeit = isCheat || false;
 
-        // Award XP to the winner
-        if (otherParticipantId) {
-            await this.awardXP(otherParticipantId, 100);
-            await this.awardFirstCompetitionWinBadge(otherParticipantId);
-            await this.badgeService.evaluateAndAwardSmartBadges(otherParticipantId, 'competition_win');
+        if (isCheat) {
+            // Cheating case: penalize cheater, no reward for opponent
+            competition.aiVerdict = `⚠️ <@${userId}> has violated fair play rules. The arena darkens, and the match is invalidated. No victor, only consequences.`;
+            
+            // Apply rank penalty to cheater only
+            await this.updateCheaterRanks(userId, competition.language);
+            
+            // No XP or badge awarded to opponent
+        } else {
+            // Normal forfeit: opponent gets XP, badge, and rank up
+            competition.aiVerdict = `🏳️ <@${userId}> has laid down their sword. The arena clears, and <@${otherParticipantId}> stands victorious by forfeit. Honor remains, but the battle is over.`;
+            
+            // Award XP to the winner
+            if (otherParticipantId) {
+                await this.awardXP(otherParticipantId, 100);
+                await this.awardFirstCompetitionWinBadge(otherParticipantId);
+                await this.badgeService.evaluateAndAwardSmartBadges(otherParticipantId, 'competition_win');
+                
+                // Update ranks for 1v1 forfeit: opponent gets +25, forfeiter gets -15
+                if (competition.participants.length === 2) {
+                    await this.updateRanksAfterCompetition(competition, otherParticipantId, userId);
+                }
+            }
         }
 
         if (competition.matchId) {
@@ -538,11 +1003,12 @@ export class CompetitionService {
                     if (match) {
                         match.result = {
                             competitionId: String(competition._id),
-                            winnerId: competition.winnerId ?? null,
+                            winnerId: isCheat ? null : (competition.winnerId ?? null),
                             aiVerdict: competition.aiVerdict ?? null,
                             scores: competition.scores ?? [],
                             endedAt: competition.endedAt,
                             forfeitBy: userId,
+                            isCheatForfeit: isCheat || false,
                         };
                         await this.gameRepository.save(match as any);
                     }
@@ -552,7 +1018,42 @@ export class CompetitionService {
             }
         }
 
-        return this.competitionRepository.save(competition);
+        const saved = await this.competitionRepository.save(competition);
+        return this.enrichCompetitionForClient(saved);
+    }
+
+    /**
+     * Penalize a cheater with rank point deduction (-25) without rewarding opponent
+     * Used when a player is detected cheating during a competition
+     */
+    private async updateCheaterRanks(
+        cheaterUserId: string,
+        languageName: string,
+    ): Promise<void> {
+        try {
+            const cheater = await this.userRepository.findOne({ where: { _id: new ObjectId(cheaterUserId) } as any });
+            if (!cheater) return;
+
+            // Find the language document
+            const languageDoc = await this.languageRepository.findOne({
+                where: { name: languageName } as any,
+            });
+            if (!languageDoc) return;
+
+            const languageId = languageDoc._id.toString();
+
+            // Get all ranks sorted by order
+            const allRanks = await this.rankService.findAll();
+            const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+            const lowestRank = sortedRanks[0];
+            if (!lowestRank) return;
+
+            // Update cheater ranks with -25 penalty (same as losing)
+            await this.updateUserRankPoints(cheater, languageId, languageName, lowestRank, sortedRanks, -25);
+            await this.userRepository.save(cheater);
+        } catch (err) {
+            console.error('[CompetitionService] Failed to update cheater ranks:', (err as any).message);
+        }
     }
 
     /**
@@ -584,6 +1085,7 @@ export class CompetitionService {
             [params.opponentId]: true,
         };
         competition.status = CompetitionStatus.IN_PROGRESS;
+        competition.mode = CompetitionMode.BATTLE;
         competition.difficulty = difficulty;
         competition.timeLimit = params.timeLimitMinutes ?? 15;
         competition.problemStatement = generated.problemStatement;
@@ -628,6 +1130,7 @@ export class CompetitionService {
             competition.participantReady[playerId] = true;
         }
         competition.status = CompetitionStatus.IN_PROGRESS;
+        competition.mode = CompetitionMode.BATTLE;
         competition.difficulty = difficulty;
         competition.timeLimit = params.timeLimitMinutes ?? 15;
         competition.problemStatement = generated.problemStatement;
@@ -666,10 +1169,15 @@ export class CompetitionService {
             throw new BadRequestException('Competition is not in progress');
         }
 
-        // Determine winner based on highest score
         if (competition.scores.length > 0) {
-            const sortedScores = [...competition.scores].sort((a, b) => b.score - a.score);
-            competition.winnerId = sortedScores[0].userId;
+            if (competition.mode === CompetitionMode.BATTLE && competition.scores.length === 2) {
+                const finalVerdict = await this.aiService.determineWinner(competition);
+                competition.winnerId = finalVerdict.winnerId || undefined;
+                competition.aiVerdict = finalVerdict.verdict;
+            } else {
+                const sortedScores = [...competition.scores].sort((a, b) => b.score - a.score);
+                competition.winnerId = sortedScores[0].userId;
+            }
         }
 
         competition.status = CompetitionStatus.FINISHED;
@@ -680,7 +1188,8 @@ export class CompetitionService {
             await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
         }
 
-        return this.competitionRepository.save(competition);
+        const saved = await this.competitionRepository.save(competition);
+        return this.enrichCompetitionForClient(saved);
     }
 
     /**

@@ -277,3 +277,37 @@
 .badge-delete-modal__confirm:hover {
   filter: brightness(0.95);
 }
+
+/* Dashboard ranks — drag-and-drop reorder */
+.dashboard-ranks-col-drag {
+  width: 2.25rem;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.dashboard-ranks-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  padding: 0.15rem 0.25rem;
+  border-radius: 6px;
+  user-select: none;
+}
+
+.dashboard-ranks-drag-handle:active {
+  cursor: grabbing;
+}
+
+tr.dashboard-ranks-row--dragging {
+  opacity: 0.5;
+}
+
+tr.dashboard-ranks-row--droptarget {
+  outline: 2px dashed var(--bs-primary, #5b8cff);
+  outline-offset: -2px;
+}
+
+[data-bs-theme='dark'] tr.dashboard-ranks-row--droptarget {
+  outline-color: var(--bs-info, #7dd3fc);
+}

@@ -62,6 +62,17 @@ export class AuthService {
         return Array.from(codes);
     }
 
+    /** Cross-origin SPA (frontend ≠ backend) needs SameSite=None + Secure in production. */
+    private accessTokenCookieOptions(): import('express').CookieOptions {
+        const isProduction = process.env.NODE_ENV === 'production';
+        return {
+            httpOnly: true,
+            secure: isProduction,
+            sameSite: isProduction ? 'none' : 'lax',
+            path: '/',
+        };
+    }
+
     private async issueJwtCookie(user: User, res: Response) {
         const payload = { sub: String(user._id), email: user.email, role: user.role };
         const secret = process.env.JWT_SECRET;
@@ -70,16 +81,14 @@ export class AuthService {
             signOptions.expiresIn = parseExpiresIn(process.env.JWT_EXPIRESIN);
         }
         const access_token = await this.jwtService.signAsync(payload, signOptions);
-        const isProduction = process.env.NODE_ENV === 'production';
-        res.cookie('access_token', access_token, {
-            httpOnly: true,
-            secure: isProduction,
-            sameSite: isProduction ? 'strict' : 'lax',
-        });
+        res.cookie('access_token', access_token, this.accessTokenCookieOptions());
     }
 
     async validateUser(email: string, password: string): Promise<{ status: boolean, payload?: User, message?: string } | null> {
         const user = await this.userService.findByEmail(email);
+        if (user && user.active === false) {
+            return { status: false, message: 'Account is disabled. Please contact support.' };
+        }
         if (user && await bcrypt.compare(password, user.password)) {
             return { "status": true, "payload": user };
         } else {
@@ -113,32 +122,6 @@ export class AuthService {
 
         await this.issueJwtCookie(user.payload, res);
         res.status(200).send({ message: 'Login successful!' });
-    }
-
-    async devLogin(res: Response) {
-        const devEmail = 'saif@saif.saif';
-        let user = await this.userService.findByEmail(devEmail);
-
-        if (!user) {
-            const hashedPassword = await bcrypt.hash('saifsaif123', 10);
-            user = await this.userService.create({
-                firstname: 'Saif',
-                lastname: 'Dev',
-                email: devEmail,
-                password: hashedPassword,
-                active: true,
-                role: UserRole.ADMIN,
-            });
-            this.logger.log(`[DEV BYPASS] Created new dev admin: ${devEmail}`);
-        } else {
-            // ALWAYS ensure dev user is admin
-            await this.userService.updateProfile(String(user._id), { role: UserRole.ADMIN });
-            user.role = UserRole.ADMIN;
-            this.logger.log(`[DEV BYPASS] Ensured dev user is admin: ${devEmail}`);
-        }
-
-        await this.issueJwtCookie(user, res);
-        res.status(200).send({ message: 'Dev login successful!' });
     }
 
     async verifyTwoFactorLogin(dto: VerifyTwoFactorLoginDto, res: Response) {
@@ -194,7 +177,7 @@ export class AuthService {
     async register(registerDto: RegisterDto, res: Response) {
         const existing = await this.userService.findByEmail(registerDto.email);
         if (existing) {
-            throw new ConflictException('Un compte existe déjà avec cet email.');
+            throw new ConflictException('An account with this email already exists.');
         }
         const hashedPassword = await bcrypt.hash(registerDto.password, 10);
         const user = await this.userService.create({
@@ -206,7 +189,7 @@ export class AuthService {
             role: UserRole.USER,
         });
         await this.issueJwtCookie(user, res);
-        res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
+        res.status(201).send({ message: 'Registration successful!', userId: String(user._id) });
     }
 
     /**
@@ -218,7 +201,7 @@ export class AuthService {
 
             const existing = await this.userService.findByEmail(dto.email);
             if (existing) {
-                return res.status(409).send({ message: 'Un compte existe déjà avec cet email.' });
+                return res.status(409).send({ message: 'An account with this email already exists.' });
             }
 
             // We use a temporary userId placeholder based on email to store the OTP
@@ -234,11 +217,11 @@ export class AuthService {
             );
 
             this.logger.log(`[REGISTER OTP] OTP sent to ${dto.email}`);
-            return res.status(200).send({ message: 'Code de vérification envoyé à votre adresse email.' });
+            return res.status(200).send({ message: 'Verification code sent to your email address.' });
         } catch (error) {
             this.logger.error(`[REGISTER OTP] Error: ${error.message}`, error.stack);
             return res.status(500).send({
-                message: 'Erreur lors de l\'envoi du code. Veuillez réessayer.',
+                message: 'Error sending the code. Please try again.',
                 error: error.message,
             });
         }
@@ -254,14 +237,14 @@ export class AuthService {
             // Check again if account was created in the meantime
             const existing = await this.userService.findByEmail(dto.email);
             if (existing) {
-                return res.status(409).send({ message: 'Un compte existe déjà avec cet email.' });
+                return res.status(409).send({ message: 'An account with this email already exists.' });
             }
 
             const tempId = Buffer.from(dto.email).toString('base64');
 
             const isValid = await this.passwordResetService.verifyCode(tempId, dto.email, dto.otp);
             if (!isValid) {
-                return res.status(400).send({ message: 'Code de vérification invalide ou expiré.' });
+                return res.status(400).send({ message: 'Invalid or expired verification code.' });
             }
 
             // OTP valid — create the account
@@ -278,17 +261,17 @@ export class AuthService {
             await this.issueJwtCookie(user, res);
 
             this.logger.log(`[REGISTER VERIFY] Account created for ${dto.email}`);
-            return res.status(201).send({ message: 'Inscription réussie !', userId: String(user._id) });
+            return res.status(201).send({ message: 'Registration successful!', userId: String(user._id) });
         } catch (error) {
             this.logger.error(`[REGISTER VERIFY] Error: ${error.message}`, error.stack);
             if (error.name === 'NotFoundException' || error.status === 404) {
-                return res.status(400).send({ message: 'Code de vérification invalide ou expiré. Veuillez demander un nouveau code.' });
+                return res.status(400).send({ message: 'Invalid or expired verification code. Please request a new code.' });
             }
             if (error.name === 'BadRequestException' || error.status === 400) {
                 return res.status(400).send({ message: error.message });
             }
             return res.status(500).send({
-                message: 'Erreur lors de la création du compte. Veuillez réessayer.',
+                message: 'Error creating the account. Please try again.',
                 error: error.message,
             });
         }
@@ -465,8 +448,8 @@ export class AuthService {
     }
 
     async logout(res: Response) {
-        res.clearCookie('access_token');
-        res.status(200).send({ message: 'Déconnexion réussie' });
+        res.clearCookie('access_token', this.accessTokenCookieOptions());
+        res.status(200).send({ message: 'Logged out successfully' });
     }
 
     /**
@@ -663,9 +646,9 @@ export class AuthService {
             const testCode = 'TEST123';
             const testName = 'Test User';
 
-            console.log(`[TEST] Starting email test...`);
-            console.log(`[TEST] EMAIL_USER: ${process.env.EMAIL_USER}`);
-            console.log(`[TEST] EMAIL_PASSWORD: ${process.env.EMAIL_PASSWORD ? '***HIDDEN***' : 'NOT SET'}`);
+            console.log(`[TEST] Starting email test (Brevo API)...`);
+            console.log(`[TEST] BREVO_API_KEY: ${process.env.BREVO_API_KEY ? '***HIDDEN***' : 'NOT SET'}`);
+            console.log(`[TEST] EMAIL_FROM: ${process.env.EMAIL_FROM || '(default no-reply@leagueofcode.com)'}`);
 
             await this.emailService.sendVerificationCode(testEmail, testCode, testName);
 
@@ -673,7 +656,7 @@ export class AuthService {
             return res.status(200).send({
                 message: 'Test email sent successfully. Check your email or spam folder.',
                 details: {
-                    emailUser: process.env.EMAIL_USER,
+                    emailFrom: process.env.EMAIL_FROM || 'League of Code <no-reply@leagueofcode.com>',
                     testEmail: testEmail,
                     timestamp: new Date(),
                 },
@@ -684,8 +667,8 @@ export class AuthService {
                 message: 'Email test failed.',
                 error: error.message || error,
                 emailConfig: {
-                    emailUser: process.env.EMAIL_USER || 'NOT SET',
-                    emailPassword: process.env.EMAIL_PASSWORD ? '***HIDDEN***' : 'NOT SET',
+                    brevoApiKey: process.env.BREVO_API_KEY ? '***HIDDEN***' : 'NOT SET',
+                    emailFrom: process.env.EMAIL_FROM || 'NOT SET (using default)',
                 },
             });
         }

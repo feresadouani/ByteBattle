@@ -619,7 +619,12 @@ export default function DashboardBadges() {
                             {ruleLabel(b.ruleType, b.ruleThreshold)}
                           </td>
                           <td className="text-muted">
-                            {b.createdAt ? new Date(b.createdAt).toLocaleString() : '—'}
+                            {b.createdAt
+                              ? new Date(b.createdAt).toLocaleString('en-US', {
+                                  dateStyle: 'short',
+                                  timeStyle: 'medium',
+                                })
+                              : '—'}
                           </td>
                           <td>
                             {b.ruleType ? (
@@ -710,10 +715,9 @@ export default function DashboardBadges() {
                 )}
               </div>
             </div>
-
-            <div className="mt-4 text-muted" style={{ fontSize: 12 }}>
-              © {new Date().getFullYear()} Dashboard · <span className="fw-semibold">Badges</span>
-            </div>
+          </div>
+        </div>
+      </div>
 
             {editModalOpen && (
               <div className="user-form-modal-overlay" onMouseDown={closeEditModal}>
@@ -907,9 +911,6 @@ export default function DashboardBadges() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

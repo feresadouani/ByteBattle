@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import './HistoryCard.css';
 
 export default function QuizHistoryCard({ result }) {
+    const [isExpanded, setIsExpanded] = useState(false);
     const percentage = Math.round((result.score / result.totalQuestions) * 100);
     
     const formatTime = (seconds) => {
@@ -27,7 +29,10 @@ export default function QuizHistoryCard({ result }) {
 
     return (
         <div className="history-card quiz-history-card">
-            <div className="history-card-header">
+            <div 
+                className="history-card-header clickable" 
+                onClick={() => setIsExpanded(!isExpanded)}
+            >
                 <div className={`score-badge ${getScoreColor()}`}>
                     <span className="score-value">{result.score}</span>
                     <span className="score-divider">/</span>
@@ -36,27 +41,30 @@ export default function QuizHistoryCard({ result }) {
                 <div className={`percentage-badge ${getScoreColor()}`}>
                     {percentage}%
                 </div>
+                <i className={`fas fa-chevron-${isExpanded ? 'up' : 'down'} expand-icon`} />
             </div>
             
-            <div className="history-card-body">
-                <div className="history-detail">
-                    <span className="detail-icon">⏱️</span>
-                    <span className="detail-label">Time:</span>
-                    <span className="detail-value">{formatTime(result.timeSpent)}</span>
+            {isExpanded && (
+                <div className="history-card-body">
+                    <div className="history-detail">
+                        <span className="detail-icon">⏱️</span>
+                        <span className="detail-label">Time:</span>
+                        <span className="detail-value">{formatTime(result.timeSpent)}</span>
+                    </div>
+                    
+                    <div className="history-detail">
+                        <span className="detail-icon">📅</span>
+                        <span className="detail-label">Date:</span>
+                        <span className="detail-value">{formatDate(result.createdAt)}</span>
+                    </div>
+                    
+                    <div className="history-detail">
+                        <span className="detail-icon">💻</span>
+                        <span className="detail-label">Language:</span>
+                        <span className="detail-value">{result.quiz?.language || 'N/A'}</span>
+                    </div>
                 </div>
-                
-                <div className="history-detail">
-                    <span className="detail-icon">📅</span>
-                    <span className="detail-label">Date:</span>
-                    <span className="detail-value">{formatDate(result.createdAt)}</span>
-                </div>
-                
-                <div className="history-detail">
-                    <span className="detail-icon">💻</span>
-                    <span className="detail-label">Language:</span>
-                    <span className="detail-value">{result.quiz?.language || 'N/A'}</span>
-                </div>
-            </div>
+            )}
         </div>
     );
 }

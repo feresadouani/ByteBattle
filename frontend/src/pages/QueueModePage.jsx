@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -227,7 +227,13 @@ export default function QueueModePage() {
         try {
             const chatEl = queueChatListRef.current;
             if (!chatEl) return;
-            chatEl.scrollTop = chatEl.scrollHeight;
+
+            const distanceFromBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+            const shouldAutoScroll = distanceFromBottom < 120;
+
+            if (shouldAutoScroll) {
+                chatEl.scrollTop = chatEl.scrollHeight;
+            }
         } catch {
             /* ignore */
         }
@@ -254,8 +260,15 @@ export default function QueueModePage() {
     // ── Socket setup ──────────────────────────────────────────────
     useEffect(() => {
         try {
+            const rawUserId = user?.id ?? user?._id;
             const socket = io(`${API_BASE_URL}/match`, {
-                query: { clientId, userId: user?.id, name: user?.firstname || user?.email },
+                query: {
+                    clientId,
+                    ...(rawUserId != null && rawUserId !== ''
+                        ? { userId: String(rawUserId) }
+                        : {}),
+                    name: user?.firstname || user?.email || '',
+                },
             });
             socketRef.current = socket;
 
@@ -379,7 +392,7 @@ export default function QueueModePage() {
             try { socket.disconnect(); } catch (e) { }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [clientId, user?.id, user?.email]);
+    }, [clientId, user?.id, user?._id, user?.email]);
 
     // ── BroadcastChannel setup ────────────────────────────────────
     useEffect(() => {
@@ -745,15 +758,19 @@ export default function QueueModePage() {
                 <Header />
 
                 {/* Breadcrumb */}
-                <section className="breadcrumb_part">
+                <section className="breadcrumb_part loc-page-hero">
                     <div className="container">
                         <div className="row justify-content-center">
-                            <div className="col-lg-6">
+                            <div className="col-lg-8">
                                 <div className="breadcrumb_iner">
                                     <h2>Queue</h2>
-                                    <div className="breadcrumb_iner_item">
-                                        <p>Home <span>//</span> Mode <span>//</span> Queue</p>
-                                    </div>
+                                    <nav className="breadcrumb_iner_item" aria-label="Breadcrumb">
+                                        <p>
+                                            <Link to="/">Home</Link>{' '}
+                                            <span aria-hidden="true">//</span> Mode{' '}
+                                            <span aria-hidden="true">//</span> Queue
+                                        </p>
+                                    </nav>
                                 </div>
                             </div>
                         </div>

@@ -177,11 +177,11 @@ export default function Leaderboard() {
         return orderB - orderA; // Higher rank_order first
       }
 
-      // Tiebreak by rank_points (higher is better) - ensure numeric comparison
-      const pointsA = Number(rankA.rank_points) || 0;
-      const pointsB = Number(rankB.rank_points) || 0;
+      // Tiebreak by current_points (higher is better) - ensure numeric comparison
+      const pointsA = Number(rankA.current_points) || 0;
+      const pointsB = Number(rankB.current_points) || 0;
 
-      return pointsB - pointsA; // Higher points first
+      return pointsB - pointsA; // Higher current points first
     });
   }, [users, selectedLanguage, searchName]);
 
@@ -324,14 +324,23 @@ export default function Leaderboard() {
                 <thead>
                   <tr>
                     <th>Player Name</th>
-                    {displayedLanguages.map((lang) => (
-                      <th key={lang._id}>{lang.displayName || lang.name}</th>
-                    ))}
+                    {selectedLanguage ? (
+                      displayedLanguages.map((lang) => (
+                        <th key={lang._id}>{lang.displayName || lang.name}</th>
+                      ))
+                    ) : (
+                      <th>Best Rank</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {filteredUsers.map((user, index) => {
                     const podium = getPodiumBadge(index);
+                    const bestRank = !selectedLanguage ? getBestRank(user) : null;
+                    const bestRankLanguage = bestRank 
+                      ? languages.find((lang) => lang._id === bestRank.languageId)
+                      : null;
+
                     return (
                       <tr
                         key={user._id}
@@ -361,20 +370,17 @@ export default function Leaderboard() {
                             <span className="leaderboard-player-name">{displayUserName(user)}</span>
                           </div>
                         </td>
-                        {displayedLanguages.map((lang) => {
+                        {selectedLanguage ? (
+                          // Show specific language columns
+                          displayedLanguages.map((lang) => {
                             const userRank = getRankForUserLanguage(user, lang._id);
-                            const userBestRank = !selectedLanguage ? getBestRank(user) : null;
-                            const isBestRank = !selectedLanguage && userRank && userBestRank && 
-                              Number(userRank.rank_order) === Number(userBestRank.rank_order) &&
-                              Number(userRank.rank_points || 0) === Number(userBestRank.rank_points || 0);
-                            
                             return (
                               <td key={lang._id}>
                                 {userRank ? (
-                                  <span className={`leaderboard-rank-pill ${isBestRank ? 'is-best' : ''}`}>
+                                  <span className="leaderboard-rank-pill">
                                     <span className="leaderboard-rank-name">{userRank.rankName}</span>
                                     <span className="leaderboard-rank-lp">
-                                      {userRank.rank_points || 0} LP
+                                      {userRank.current_points || 0} LP
                                     </span>
                                   </span>
                                 ) : (
@@ -382,7 +388,27 @@ export default function Leaderboard() {
                                 )}
                               </td>
                             );
-                          })}
+                          })
+                        ) : (
+                          // Show best rank with language name
+                          <td>
+                            {bestRank ? (
+                              <span className="leaderboard-rank-pill is-best">
+                                <span className="leaderboard-rank-name">{bestRank.rankName}</span>
+                                <span className="leaderboard-rank-lp">
+                                  {bestRank.current_points || 0} LP
+                                </span>
+                                {bestRankLanguage && (
+                                  <span className="leaderboard-language-tag">
+                                    {bestRankLanguage.displayName || bestRankLanguage.name}
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="leaderboard-unranked">Unranked</span>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

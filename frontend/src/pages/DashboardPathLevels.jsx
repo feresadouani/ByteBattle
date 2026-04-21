@@ -72,7 +72,7 @@ export default function DashboardPathLevels() {
     setForm({
       language: selectedLang || (languages[0]?.name || ''),
       order: levels.length + 1,
-      code: '// Utilisez ___ pour chaque trou à compléter\n',
+      code: '// Use ___ for each blank to fill in\n',
       expectedAnswersText: '',
     });
     setSubmitError(null);
@@ -88,7 +88,7 @@ export default function DashboardPathLevels() {
       .map((s) => s.trim())
       .filter(Boolean);
     if (expectedAnswers.length === 0) {
-      setSubmitError('Indiquez au moins une réponse attendue (une par ligne ou séparées par des virgules).');
+      setSubmitError('Enter at least one expected answer (one per line or comma-separated).');
       setSubmitLoading(false);
       return;
     }
@@ -106,20 +106,20 @@ export default function DashboardPathLevels() {
       setShowForm(false);
       await fetchLevels();
     } catch (err) {
-      setSubmitError(err.response?.data?.message || 'Erreur lors de l’ajout');
+      setSubmitError(err.response?.data?.message || 'Error while adding level');
     } finally {
       setSubmitLoading(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Supprimer ce niveau ?')) return;
+    if (!window.confirm('Delete this level?')) return;
     setDeletingId(id);
     try {
       await axios.delete(`${API}/path-levels/${id}`, { withCredentials: true });
       await fetchLevels();
     } catch (err) {
-      setError(err.response?.data?.message || 'Erreur lors de la suppression');
+      setError(err.response?.data?.message || 'Error while deleting');
     } finally {
       setDeletingId(null);
     }
@@ -130,13 +130,13 @@ export default function DashboardPathLevels() {
       <div className="container-fluid">
         <div className="page-title-head d-flex align-items-center">
           <div className="flex-grow-1">
-            <h1 className="page-main-title m-0 fs-4">Niveaux du parcours (Compléter le code)</h1>
+            <h1 className="page-main-title m-0 fs-4">Path levels (Fill in the code)</h1>
           </div>
           <div className="text-end">
             <ol className="breadcrumb m-0 py-0">
               <li className="breadcrumb-item"><Link to="/">League of Codes</Link></li>
               <li className="breadcrumb-item"><Link to="/dashboard">Dashboard</Link></li>
-              <li className="breadcrumb-item active">Niveaux parcours</li>
+              <li className="breadcrumb-item active">Path levels</li>
             </ol>
           </div>
         </div>
@@ -145,13 +145,13 @@ export default function DashboardPathLevels() {
           <div className="col-12">
             <div className="card mb-3">
               <div className="card-body">
-                <label className="form-label me-2">Langage</label>
+                <label className="form-label me-2">Language</label>
                 <select
                   className="form-select d-inline-block w-auto"
                   value={selectedLang}
                   onChange={(e) => setSelectedLang(e.target.value)}
                 >
-                  <option value="">— Choisir —</option>
+                  <option value="">— Select —</option>
                   {languages.map((l) => (
                     <option key={l._id} value={l.name || l._id}>
                       {l.displayName || l.name} {l.version ? `(${l.version})` : ''}
@@ -169,7 +169,7 @@ export default function DashboardPathLevels() {
 
             <div className="card">
               <div className="card-header border-light justify-content-between d-flex align-items-center flex-wrap gap-2">
-                <h4 className="card-title mb-0">Niveaux pour ce langage</h4>
+                <h4 className="card-title mb-0">Levels for this language</h4>
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -177,7 +177,7 @@ export default function DashboardPathLevels() {
                   disabled={!selectedLang}
                 >
                   <i className="ti ti-plus me-1" />
-                  Ajouter un niveau
+                  Add level
                 </button>
               </div>
               <div className="table-responsive">
@@ -189,19 +189,19 @@ export default function DashboardPathLevels() {
                   </div>
                 ) : !selectedLang ? (
                   <div className="text-center py-5 text-muted">
-                    Sélectionnez un langage ci-dessus.
+                    Select a language above.
                   </div>
                 ) : levels.length === 0 ? (
                   <div className="text-center py-5 text-muted">
-                    Aucun niveau. Cliquez sur « Ajouter un niveau » pour en créer.
+                    No levels yet. Click &quot;Add level&quot; to create one.
                   </div>
                 ) : (
                   <table className="table table-custom table-nowrap table-centered table-hover w-100 mb-0">
                     <thead>
                       <tr>
-                        <th>Ordre</th>
-                        <th>Code (extrait)</th>
-                        <th>Réponses attendues</th>
+                        <th>Order</th>
+                        <th>Code (snippet)</th>
+                        <th>Expected answers</th>
                         <th>Actions</th>
                       </tr>
                     </thead>
@@ -222,7 +222,9 @@ export default function DashboardPathLevels() {
                             </code>
                           </td>
                           <td>
-                            <span className="text-muted me-1">{answers.length} réponse{answers.length !== 1 ? 's' : ''}</span>
+                            <span className="text-muted me-1">
+                              {answers.length} answer{answers.length !== 1 ? 's' : ''}
+                            </span>
                             {answers.length > 0 && (
                               <code className="d-block text-break" style={{ fontSize: '0.8rem' }}>
                                 {answers.slice(0, 3).join(', ')}
@@ -237,7 +239,7 @@ export default function DashboardPathLevels() {
                               onClick={() => handleDelete(level._id)}
                               disabled={deletingId === level._id}
                             >
-                              {deletingId === level._id ? '…' : 'Supprimer'}
+                              {deletingId === level._id ? '…' : 'Delete'}
                             </button>
                           </td>
                         </tr>
@@ -252,26 +254,13 @@ export default function DashboardPathLevels() {
         </div>
       </div>
 
-      <footer className="footer">
-        <div className="container-fluid">
-          <div className="row">
-            <div className="col-md-6 text-center text-md-start">
-              © {new Date().getFullYear()} Dashboard · Niveaux parcours
-            </div>
-            <div className="col-md-6 text-md-end d-none d-md-block">
-              <Link to="/">Back to Site</Link>
-            </div>
-          </div>
-        </div>
-      </footer>
-
       {showForm && (
         <div className="modal show d-block" style={{ background: 'rgba(0,0,0,0.5)' }} tabIndex={-1}>
           <div className="modal-dialog modal-lg">
             <div className="modal-content">
               <div className="modal-header">
-                <h5 className="modal-title">Ajouter un niveau</h5>
-                <button type="button" className="btn-close" onClick={() => setShowForm(false)} aria-label="Fermer" />
+                <h5 className="modal-title">Add level</h5>
+                <button type="button" className="btn-close" onClick={() => setShowForm(false)} aria-label="Close" />
               </div>
               <form onSubmit={handleSubmit}>
                 <div className="modal-body">
@@ -279,14 +268,14 @@ export default function DashboardPathLevels() {
                     <div className="alert alert-danger" role="alert">{submitError}</div>
                   )}
                   <div className="mb-3">
-                    <label className="form-label">Langage</label>
+                    <label className="form-label">Language</label>
                     <select
                       className="form-select"
                       value={form.language}
                       onChange={(e) => setForm((f) => ({ ...f, language: e.target.value }))}
                       required
                     >
-                      <option value="">— Choisir —</option>
+                      <option value="">— Select —</option>
                       {languages.map((l) => (
                         <option key={l._id} value={l.name || l._id}>
                           {l.displayName || l.name}
@@ -295,7 +284,7 @@ export default function DashboardPathLevels() {
                     </select>
                   </div>
                   <div className="mb-3">
-                    <label className="form-label">Ordre (numéro du niveau)</label>
+                    <label className="form-label">Order (level number)</label>
                     <input
                       type="number"
                       min={1}
@@ -306,7 +295,7 @@ export default function DashboardPathLevels() {
                     />
                   </div>
                   <div className="mb-3">
-                    <label className="form-label">Code (utilisez ___ pour le trou à compléter)</label>
+                    <label className="form-label">Code (use ___ for each blank)</label>
                     <textarea
                       className="form-control font-monospace"
                       rows={6}
@@ -318,7 +307,7 @@ export default function DashboardPathLevels() {
                   </div>
                   <div className="mb-3">
                     <label className="form-label">
-                      Réponses attendues (une par ligne ou séparées par des virgules — une par trou ___)
+                      Expected answers (one per line or comma-separated — one per ___ blank)
                     </label>
                     <textarea
                       className="form-control font-monospace"
@@ -327,15 +316,15 @@ export default function DashboardPathLevels() {
                       onChange={(e) => setForm((f) => ({ ...f, expectedAnswersText: e.target.value }))}
                       placeholder="+\nlength\nfilter"
                     />
-                    <small className="text-muted">Plusieurs lignes = plusieurs réponses dans l’ordre des ___</small>
+                    <small className="text-muted">Multiple lines = multiple answers in the order of each ___</small>
                   </div>
                 </div>
                 <div className="modal-footer">
                   <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>
-                    Annuler
+                    Cancel
                   </button>
                   <button type="submit" className="btn btn-primary" disabled={submitLoading}>
-                    {submitLoading ? 'Enregistrement…' : 'Ajouter le niveau'}
+                    {submitLoading ? 'Saving…' : 'Add level'}
                   </button>
                 </div>
               </form>
