@@ -149,3 +149,23 @@
 .user-actions-menu__item--success:hover i {
   color: #16a34a;
 }
+
+/* Item disabled state */
+.user-actions-menu__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.user-actions-menu__item:disabled:hover {
+  background: transparent;
+  color: #374151;
+}
+
+.user-actions-menu__item:disabled:hover i {
+  color: #6b7280;
+}
+
+.user-actions-menu__item--danger:disabled:hover {
+  background: transparent;
+  color: #9ca3af;
+}

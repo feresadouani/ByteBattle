@@ -25,7 +25,7 @@ import { UpdateSmartBadgeDto } from './dto/update-smart-badge.dto';
 
 @Controller('badges')
 export class BadgeController {
-  constructor(private readonly badgeService: BadgeService) {}
+  constructor(private readonly badgeService: BadgeService) { }
 
   @UseGuards(AdminGuard)
   @Get()

@@ -25,7 +25,7 @@ export default function ChallengesPathPage() {
   const [openCodeId, setOpenCodeId] = useState(null);
   const [codeAnswer, setCodeAnswer] = useState({});
   const [codeResult, setCodeResult] = useState({});
-  /** Niveau débloqué : le niveau N est jouable si order <= unlockedOrder. Réponse correcte au niveau N débloque N+1. */
+  /** Unlocked level: level N is playable if order <= unlockedOrder. Correct answer to level N unlocks N+1. */
   const [unlockedOrder, setUnlockedOrder] = useState(1);
 
   const fetchLanguages = useCallback(async () => {
@@ -153,11 +153,11 @@ export default function ChallengesPathPage() {
                 <p className="text-warning">{error}</p>
               </section>
             ) : (
-              <section className="challenges-path-lang-select" aria-label="Sélection du langage">
-                <h2 className="challenges-path-lang-title">Choisir un langage</h2>
+              <section className="challenges-path-lang-select" aria-label="Language selection">
+                <h2 className="challenges-path-lang-title">Choose a Language</h2>
                 <div className="challenges-path-lang-grid">
                   {languages.length === 0 ? (
-                    <p className="text-white-50">Aucun langage actif. L’admin peut en ajouter dans le dashboard.</p>
+                    <p className="text-white-50">No active languages. Admin can add them in the dashboard.</p>
                   ) : (
                     languages.map((lang) => (
                       <button
@@ -185,7 +185,7 @@ export default function ChallengesPathPage() {
                 className="challenges-path-back-btn"
                 onClick={backToLanguageSelection}
               >
-                ← Changer de langage
+                ← Change Language
               </button>
             </div>
             {loadingPath ? (
@@ -193,7 +193,7 @@ export default function ChallengesPathPage() {
                 <div className="spinner-border text-light" role="status">
                   <span className="visually-hidden">Loading...</span>
                 </div>
-                <p className="mt-3 text-white-50">Chargement du parcours...</p>
+                <p className="mt-3 text-white-50">Loading path...</p>
               </section>
             ) : error ? (
               <section className="challenges-path-error">
@@ -202,11 +202,11 @@ export default function ChallengesPathPage() {
             ) : showEmptyPath ? (
               <section className="challenges-path-error">
                 <p className="text-white-50">
-                  Aucun niveau pour ce langage. L’admin peut ajouter des niveaux dans le dashboard.
+                  No levels for this language. Admin can add levels in the dashboard.
                 </p>
               </section>
             ) : showPath ? (
-              <section className="challenges-path-map-wrap" aria-label="Parcours des niveaux">
+              <section className="challenges-path-map-wrap" aria-label="Challenge path">
                 <div className="challenges-path-map">
                   <div className="challenges-path-road" aria-hidden="true" />
                   {pathLevels.map((level, i) => {
@@ -227,7 +227,7 @@ export default function ChallengesPathPage() {
                           <span className="challenges-path-stage-level" aria-hidden="true">
                             {level.order}
                           </span>
-                          <h3 className="challenges-path-stage-name">Niveau {level.order}</h3>
+                          <h3 className="challenges-path-stage-name">Level {level.order}</h3>
                           {isUnlocked ? (
                             <button
                               type="button"
@@ -235,11 +235,11 @@ export default function ChallengesPathPage() {
                               onClick={() => openCodeModal(level)}
                               aria-expanded={openCodeId === level._id}
                             >
-                              Compléter le code
+                              Complete Code
                             </button>
                           ) : (
                             <span className="challenges-path-stage-btn challenges-path-stage-btn--locked" aria-disabled="true">
-                              Complétez le niveau {level.order - 1} pour débloquer
+                              Complete level {level.order - 1} to unlock
                             </span>
                           )}
                         </div>
@@ -261,8 +261,8 @@ export default function ChallengesPathPage() {
         const expectedArr = getExpectedAnswers(level);
         const answerHint =
           expectedArr.length <= 1
-            ? 'Votre réponse (remplacer ___)'
-            : `Vos réponses (${expectedArr.length} trous : une par ligne ou séparées par des virgules)`;
+            ? 'Your answer (replace ___)'
+            : `Your answers (${expectedArr.length} blanks: one per line or comma-separated)`;
         return (
           <div
             className="challenges-path-modal-overlay"
@@ -275,20 +275,20 @@ export default function ChallengesPathPage() {
               <div className="challenges-path-modal-header">
                 <div className="challenges-path-modal-header-text">
                   <span className="challenges-path-modal-kicker">
-                    Challenge Path · Niveau {level.order} / {totalLevels}
+                    Challenge Path · Level {level.order} / {totalLevels}
                   </span>
                   <h2 id="challenges-path-modal-title" className="challenges-path-modal-title">
-                    Compléter le code
+                    Complete Code
                   </h2>
                   <span className={`challenges-path-modal-pill challenges-path-modal-pill--${difficultyClass}`}>
-                    Difficulté : {difficultyClass === 'easy' ? 'Facile' : difficultyClass === 'medium' ? 'Moyenne' : 'Difficile'}
+                    Difficulty: {difficultyClass === 'easy' ? 'Easy' : difficultyClass === 'medium' ? 'Medium' : 'Hard'}
                   </span>
                 </div>
                 <button
                   type="button"
                   className="challenges-path-modal-close"
                   onClick={closeCodeModal}
-                  aria-label="Fermer"
+                  aria-label="Close"
                 >
                   ×
                 </button>
@@ -296,7 +296,7 @@ export default function ChallengesPathPage() {
               <div className="challenges-path-modal-body">
                 <div className="challenges-path-modal-column challenges-path-modal-column--code">
                   <div className="challenges-path-modal-section-title">
-                    <span>Code à compléter</span>
+                    <span>Code to Complete</span>
                   </div>
                   <pre className="challenges-path-modal-code">
                     <code>{level.code}</code>
@@ -304,7 +304,7 @@ export default function ChallengesPathPage() {
                 </div>
                 <div className="challenges-path-modal-column challenges-path-modal-column--answer">
                   <div className="challenges-path-modal-section-title">
-                    <span>Vos réponses</span>
+                    <span>Your Answers</span>
                   </div>
                   <label className="challenges-path-code-label" htmlFor="challenges-path-modal-answer">
                     {answerHint}
@@ -315,7 +315,7 @@ export default function ChallengesPathPage() {
                     rows={expectedArr.length <= 1 ? 3 : Math.min(expectedArr.length + 1, 7)}
                     value={codeAnswer[level._id] || ''}
                     onChange={(e) => setCodeAnswer((prev) => ({ ...prev, [level._id]: e.target.value }))}
-                    placeholder={expectedArr.length <= 1 ? 'Ex: +' : 'Une réponse par ligne'}
+                    placeholder={expectedArr.length <= 1 ? 'Ex: +' : 'One answer per line'}
                     autoComplete="off"
                   />
                   <button
@@ -323,7 +323,7 @@ export default function ChallengesPathPage() {
                     className="challenges-path-code-submit"
                     onClick={() => handleCodeSubmit(level)}
                   >
-                    Vérifier
+                    Check
                   </button>
                   {codeResult[level._id] && (
                     <div
@@ -333,12 +333,12 @@ export default function ChallengesPathPage() {
                     >
                       {codeResult[level._id].correct ? (
                         level.order < pathLevels.length ? (
-                          <>Correct ! Le niveau {level.order + 1} est débloqué.</>
+                          <>Correct! Level {level.order + 1} is unlocked.</>
                         ) : (
-                          <>Correct !</>
+                          <>Correct!</>
                         )
                       ) : (
-                        <>Réponse incorrecte.</>
+                        <>Incorrect answer.</>
                       )}
                     </div>
                   )}

@@ -118,3 +118,172 @@
   outline: 2px solid var(--loc-cyan, #00cfd5);
   outline-offset: -2px;
 }
+
+/* ----- Text size accessibility control (navbar variant) ----- */
+.header-text-size-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: linear-gradient(135deg, rgba(108, 99, 255, 0.15), rgba(0, 207, 213, 0.1));
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  transition: all 0.25s ease;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 0;
+}
+
+.header-text-size-trigger:hover {
+  background: linear-gradient(135deg, rgba(108, 99, 255, 0.3), rgba(0, 207, 213, 0.2));
+  border-color: rgba(108, 99, 255, 0.4);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(108, 99, 255, 0.25);
+}
+
+.header-text-size-trigger:focus-visible {
+  outline: 2px solid var(--loc-cyan, #00cfd5);
+  outline-offset: 2px;
+}
+
+/* Dropdown panel */
+.header-textsize-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  left: auto;
+  min-width: 240px;
+  padding: 20px;
+  background: rgba(22, 22, 38, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(108, 99, 255, 0.2);
+  border-radius: 14px;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 0 30px rgba(108, 99, 255, 0.08);
+  z-index: 1050;
+  animation: header-textsize-in 0.2s ease-out;
+  box-sizing: border-box;
+}
+
+@keyframes header-textsize-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Label */
+.header-textsize-label {
+  display: block;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin: 0 0 14px 0;
+}
+
+/* Slider row */
+.header-textsize-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+/* A markers */
+.header-textsize-marker {
+  color: rgba(255, 255, 255, 0.65);
+  font-weight: 700;
+  flex-shrink: 0;
+  user-select: none;
+  line-height: 1;
+}
+
+.header-textsize-marker--sm {
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.header-textsize-marker--lg {
+  font-size: 1.2rem;
+}
+
+/* Range slider */
+.header-textsize-range {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 20px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+
+.header-textsize-range:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.header-textsize-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(108, 99, 255, 0.35), rgba(0, 207, 213, 0.35));
+  border: 1px solid rgba(108, 99, 255, 0.15);
+}
+
+.header-textsize-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6c63ff, #00cfd5);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(108, 99, 255, 0.4);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.header-textsize-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  box-shadow: 0 3px 12px rgba(108, 99, 255, 0.5);
+}
+
+.header-textsize-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(108, 99, 255, 0.35), rgba(0, 207, 213, 0.35));
+  border: 1px solid rgba(108, 99, 255, 0.15);
+}
+
+.header-textsize-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6c63ff, #00cfd5);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(108, 99, 255, 0.4);
+}
+
+/* Legend */
+.header-textsize-legend {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.72rem;
+  text-align: center;
+  letter-spacing: 0.06em;
+  margin: 10px 0 0 0;
+  padding: 0;
+}
+
+@media (max-width: 991px) {
+  .header-textsize-wrap {
+    margin-right: 8px !important;
+  }
+}

@@ -9,6 +9,9 @@ const RULE_TYPE_OPTIONS = [
   { value: 'COMPETITION_WINS', label: 'Competition wins' },
   { value: 'QUIZ_SCORE', label: 'Quiz score (%)' },
   { value: 'HACKATHON_SUBMISSIONS', label: 'Hackathon submissions' },
+  { value: 'PATH_LEVELS_FINISHED', label: 'Path levels finished' },
+  { value: 'SOLO_STAGES_FINISHED', label: 'Solo stages finished' },
+  { value: 'CHALLENGES_COMPLETED', label: 'Challenges completed' },
 ];
 
 const defaultThresholdForRuleType = (ruleType) => (ruleType === 'QUIZ_SCORE' ? '80' : '1');
@@ -261,6 +264,9 @@ export default function DashboardBadges() {
     if (ruleType === 'COMPETITION_WINS') return `Win ${ruleThreshold} competitions`;
     if (ruleType === 'QUIZ_SCORE') return `Reach ${ruleThreshold}% in a quiz`;
     if (ruleType === 'HACKATHON_SUBMISSIONS') return `Submit ${ruleThreshold} hackathon projects`;
+    if (ruleType === 'PATH_LEVELS_FINISHED') return `Finish ${ruleThreshold} path levels`;
+    if (ruleType === 'SOLO_STAGES_FINISHED') return `Finish ${ruleThreshold} solo stages`;
+    if (ruleType === 'CHALLENGES_COMPLETED') return `Complete ${ruleThreshold} challenges`;
     return `${ruleType} (${ruleThreshold})`;
   };
 
@@ -764,6 +770,9 @@ export default function DashboardBadges() {
                           <option value="COMPETITION_WINS">Competition wins</option>
                           <option value="QUIZ_SCORE">Quiz score (%)</option>
                           <option value="HACKATHON_SUBMISSIONS">Hackathon submissions</option>
+                          <option value="PATH_LEVELS_FINISHED">Path levels finished</option>
+                          <option value="SOLO_STAGES_FINISHED">Solo stages finished</option>
+                          <option value="CHALLENGES_COMPLETED">Challenges completed</option>
                         </select>
                       </div>
 

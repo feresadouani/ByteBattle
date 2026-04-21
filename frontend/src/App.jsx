@@ -38,6 +38,7 @@ const DashboardProjectReviewDetail = lazy(() => import('./pages/DashboardProject
 const DashboardSupportTicket = lazy(() => import('./pages/DashboardSupportTicket'));
 const DashboardPathLevels = lazy(() => import('./pages/DashboardPathLevels'));
 const DashboardBadges = lazy(() => import('./pages/DashboardBadges'));
+const DashboardAnalytics = lazy(() => import('./pages/DashboardAnalytics'));
 const QuizSetupPage = lazy(() => import('./pages/QuizSetupPage'));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
 const QuizResultsPage = lazy(() => import('./pages/QuizResultsPage'));
@@ -100,6 +101,7 @@ function App() {
             <Route path="support/:id" element={<DashboardSupportTicket />} />
             <Route path="path-levels" element={<DashboardPathLevels />} />
             <Route path="badges" element={<DashboardBadges />} />
+            <Route path="analytics" element={<DashboardAnalytics />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

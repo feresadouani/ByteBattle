@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import UserActionsMenu from "../components/UserActionsMenu";
+import { useAuth } from "../context/AuthContext";
 import "./DashboardUsers.css";
 
 import { API_BASE_URL } from "../config/api";
@@ -10,6 +11,7 @@ const avatar = (name) =>
   `https://ui-avatars.com/api/?name=${encodeURIComponent(name || "U")}&size=40&background=random`;
 
 export default function DashboardUsers() {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -222,7 +224,7 @@ export default function DashboardUsers() {
   return (
     <div className="content-page" role="region" aria-label="Users management">
       <div className="container-fluid">
-        <div className="page-title-head d-flex align-items-center">
+        <div className="page-title-head d-flex align-items-center flex-wrap gap-2">
           <div className="flex-grow-1">
             <h1 className="page-main-title m-0 fs-4">Users</h1>
           </div>
@@ -402,9 +404,10 @@ export default function DashboardUsers() {
                                   )}
                                   alt=""
                                   className="avatar-sm rounded-circle me-2"
+                                  aria-hidden="true"
                                 />
                                 <div>
-                                  <span className="text-muted fs-12">Name</span>
+                                  <span className="text-muted fs-12 sr-only">Name</span>
                                   <h5 className="fs-base mb-0">
                                     {[u.firstname, u.lastname]
                                       .filter(Boolean)
@@ -414,13 +417,13 @@ export default function DashboardUsers() {
                               </div>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Email</span>
+                              <span className="text-muted fs-12 sr-only">Email</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 {u.email || "—"}
                               </h5>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Role</span>
+                              <span className="text-muted fs-12 sr-only">Role</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 <span
                                   className={
@@ -434,16 +437,16 @@ export default function DashboardUsers() {
                               </h5>
                             </td>
                             <td>
-                              <span className="text-muted fs-12">Statut</span>
+                              <span className="text-muted fs-12 sr-only">Statut</span>
                               <h5 className="fs-base mb-0 fw-normal">
                                 {u.active !== false ? (
                                   <span className="badge badge-soft-success">
-                                    <i className="ti ti-circle-filled fs-12 me-1" />{" "}
+                                    <i className="ti ti-circle-filled fs-12 me-1" aria-hidden="true" />{" "}
                                     Active
                                   </span>
                                 ) : (
                                   <span className="badge badge-soft-danger">
-                                    <i className="ti ti-circle-filled fs-12 me-1" />{" "}
+                                    <i className="ti ti-circle-filled fs-12 me-1" aria-hidden="true" />{" "}
                                     Disabled
                                   </span>
                                 )}
@@ -452,6 +455,7 @@ export default function DashboardUsers() {
                             <td>
                               <UserActionsMenu
                                 userId={u._id}
+                                currentUserId={currentUser?.id || currentUser?._id}
                                 isOpen={openMenuId === u._id}
                                 onToggle={toggleMenu}
                                 onClose={closeMenu}

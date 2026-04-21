@@ -325,12 +325,10 @@ export default function Leaderboard() {
                   <tr>
                     <th>Player Name</th>
                     {selectedLanguage ? (
-                      // Show specific language column
                       displayedLanguages.map((lang) => (
                         <th key={lang._id}>{lang.displayName || lang.name}</th>
                       ))
                     ) : (
-                      // Show only best rank column when All Languages is selected
                       <th>Best Rank</th>
                     )}
                   </tr>

@@ -10,12 +10,18 @@ import {
   clearDashboardQuickSearch,
   scrollToFirstDashboardSearchHit,
 } from "../utils/dashboardQuickSearch";
+import {
+  initDashboardFontStepFromStorage,
+  clearDashboardFontStepAttribute,
+} from "../utils/dashboardFontScale";
+import DashboardTextSizeControls from "../components/DashboardTextSizeControls";
 import "./Dashboard.css";
 import "./DashboardSidebarResponsive.css";
 
 const BACKOFFICE = "/backoffice";
 const SUPPORT_LAST_SEEN_KEY = "dashboard_support_last_seen_at";
 const SUPPORT_ACK_IDS_KEY = "dashboard_support_ack_ticket_ids";
+const DASHBOARD_THEME_KEY = "dashboard_theme";
 
 function readAckTicketIds() {
   try {
@@ -55,6 +61,22 @@ export default function DashboardLayout() {
   const supportCountedIdsRef = useRef(new Set());
   const [supportNotifMenuOpen, setSupportNotifMenuOpen] = useState(false);
   const supportNotifWrapRef = useRef(null);
+  const [themeMode, setThemeMode] = useState("light");
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem(DASHBOARD_THEME_KEY);
+    const initialTheme = savedTheme === "dark" ? "dark" : "light";
+    root.setAttribute("data-bs-theme", initialTheme);
+    setThemeMode(initialTheme);
+  }, []);
+
+  const handleThemeChange = (nextTheme) => {
+    const theme = nextTheme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-bs-theme", theme);
+    localStorage.setItem(DASHBOARD_THEME_KEY, theme);
+    setThemeMode(theme);
+  };
 
   useEffect(() => {
     return () => {
@@ -290,7 +312,11 @@ export default function DashboardLayout() {
   // Isolation : marquer le document pour le mode dashboard
   useEffect(() => {
     document.documentElement.setAttribute("data-dashboard", "true");
-    return () => document.documentElement.removeAttribute("data-dashboard");
+    initDashboardFontStepFromStorage();
+    return () => {
+      document.documentElement.removeAttribute("data-dashboard");
+      clearDashboardFontStepAttribute();
+    };
   }, []);
 
   // Initial sidebar state: open on desktop, closed on small screens
@@ -522,6 +548,12 @@ export default function DashboardLayout() {
           </div>
 
           <div className="d-flex align-items-center gap-2">
+            <div
+              id="dashboard-text-size"
+              className="topbar-item d-flex align-items-center"
+            >
+              <DashboardTextSizeControls variant="topbar" />
+            </div>
             <div id="theme-dropdown" className="topbar-item d-none d-sm-flex">
               <div className="dropdown">
                 <button
@@ -531,7 +563,9 @@ export default function DashboardLayout() {
                   aria-haspopup="false"
                   aria-expanded="false"
                 >
-                  <i className="ti ti-sun topbar-link-icon" />
+                  <i
+                    className={`topbar-link-icon ${themeMode === "dark" ? "ti ti-moon" : "ti ti-sun"}`}
+                  />
                 </button>
                 <div className="dropdown-menu dropdown-menu-end">
                   <label className="dropdown-item cursor-pointer">
@@ -540,7 +574,8 @@ export default function DashboardLayout() {
                       type="radio"
                       name="data-bs-theme"
                       value="light"
-                      style={{ display: "none" }}
+                      checked={themeMode === "light"}
+                      onChange={() => handleThemeChange("light")}
                     />
                     <i className="ti ti-sun align-middle me-1 fs-16" />
                     <span className="align-middle">Light</span>
@@ -551,7 +586,8 @@ export default function DashboardLayout() {
                       type="radio"
                       name="data-bs-theme"
                       value="dark"
-                      style={{ display: "none" }}
+                      checked={themeMode === "dark"}
+                      onChange={() => handleThemeChange("dark")}
                     />
                     <i className="ti ti-moon align-middle me-1 fs-16" />
                     <span className="align-middle">Dark</span>
@@ -953,6 +989,16 @@ export default function DashboardLayout() {
                     <i className="ti ti-git-branch" />
                   </span>
                   <span className="menu-text">Project Reviews</span>
+                </Link>
+              </li>
+              <li
+                className={`side-nav-item ${location.pathname.includes("analytics") ? "active" : ""}`}
+              >
+                <Link to="/dashboard/analytics" className="side-nav-link">
+                  <span className="menu-icon">
+                    <i className="ti ti-chart-donut-3" />
+                  </span>
+                  <span className="menu-text">Analytics</span>
                 </Link>
               </li>
               <li

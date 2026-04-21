@@ -231,8 +231,8 @@ export default function HomeFullPage() {
       </div>
 
       <div className="home-full-inner">
-        <header className="home-full-hero">
-          <h1 className="home-full-title">
+        <section className="home-full-hero" aria-labelledby="hero-title">
+          <h1 id="hero-title" className="home-full-title">
             League Of <span className="home-full-title-accent">Code.</span>
           </h1>
           <p className="home-full-tagline">
@@ -243,15 +243,16 @@ export default function HomeFullPage() {
             <Link
               to="/competitions"
               className="home-full-btn home-full-btn-primary"
+              aria-label="Start a coding battle now"
             >
               Start a Battle
             </Link>
             {!user && (
               <Link
-                to="/signup"
+                to="/login"
                 className="home-full-btn home-full-btn-secondary"
               >
-                Sign up free
+                Join Now
               </Link>
             )}
             {user && (
@@ -263,7 +264,7 @@ export default function HomeFullPage() {
               </Link>
             )}
           </div>
-        </header>
+        </section>
 
         <section className="home-full-code-wrap">
           <CodeBlock />

@@ -1,14 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EmailService } from './email.service';
 
-const mockSend = jest.fn();
-
-jest.mock('resend', () => ({
-  Resend: jest.fn().mockImplementation(() => ({
-    emails: { send: mockSend },
-  })),
-}));
-
 describe('EmailService', () => {
   let service: EmailService;
   const originalEnv = process.env;

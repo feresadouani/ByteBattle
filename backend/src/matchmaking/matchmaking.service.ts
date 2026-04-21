@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Game } from './game.entity';
+import { RankService } from '../rank/rank.service';
+import { UserService } from '../user/user.service';
+import { Language } from '../language/language.entity';
+import { User } from '../user/User.entity';
+import { ObjectId } from 'mongodb';
 
 type QueueKey = string;
 type ClientInfo = {
@@ -35,7 +40,13 @@ export class MatchmakingService {
   private cancelledSessions: Map<string, number> = new Map();
   private readonly CANCEL_TTL_MS = 60_000;
 
-  constructor(@InjectRepository(Game) private readonly gameRepo: Repository<Game>) { }
+  constructor(
+    @InjectRepository(Game) private readonly gameRepo: Repository<Game>,
+    @InjectRepository(Language) private readonly languageRepository: Repository<Language>,
+    @InjectRepository(User) private readonly userRepository: Repository<User>,
+    private readonly rankService: RankService,
+    private readonly userService: UserService,
+  ) { }
 
   getQueue(key: QueueKey) {
     return this.queues.get(key) || [];
@@ -337,7 +348,7 @@ export class MatchmakingService {
       this.offers.delete(offer.id);
       return saved;
     } catch (err) {
-      console.error('[MatchmakingService] game save failed:', err.message, err);
+      console.error('[MatchmakingService] game save failed:', (err as any).message, err);
       throw err;
     }
   }
@@ -347,5 +358,196 @@ export class MatchmakingService {
     const offer = this.offers.get(id);
     if (!offer) return;
     offer.timeout = t;
+  }
+
+  /**
+   * Report game result from matchmaking and apply rank updates.
+   * This method applies the EXACT SAME ranking logic as the competition system.
+   * 
+   * @param gameId - The ID of the game (match) from the database
+   * @param winnerId - The user ID of the winner
+   * @param loserId - The user ID of the loser (for 1v1) or null (for team-based)
+   * @param language - The programming language for the match
+   * @param loserIds - For 2v2 mode, the IDs of the losing team members
+   * @param isCheat - Whether this was a cheating-related forfeit
+   */
+  async reportGameResult(
+    gameId: string,
+    winnerId: string | null,
+    loserId: string | null,
+    language: string,
+    loserIds?: string[],
+    isCheat: boolean = false,
+  ): Promise<void> {
+    try {
+      if (isCheat && winnerId) {
+        // Cheating case: penalize cheater, no reward for winner
+        await this.applyCheatPenalty(winnerId, language);
+      } else if (winnerId && loserId) {
+        // Normal win/loss: apply rank updates
+        await this.applyRankUpdatesForGame(winnerId, loserId, language);
+      } else if (winnerId && loserIds && loserIds.length > 0) {
+        // 2v2 case: update all team members
+        for (const loserId of loserIds) {
+          await this.applyRankUpdatesForGame(winnerId, loserId, language);
+        }
+      }
+    } catch (err) {
+      console.error('[MatchmakingService] Failed to report game result:', (err as any).message);
+      // Non-fatal: don't throw - game result is recorded even if rank update fails
+    }
+  }
+
+  /**
+   * Apply rank updates for a 1v1 game result using the EXACT SAME logic as competition system.
+   * Rules from CompetitionService.updateUserRankPoints:
+   * 1. First time: assign lowest rank with 0 points
+   * 2. Winner gains +25, loser loses -15
+   * 3. Rank UP: if points >= rank_points, move to next rank, keep remaining
+   * 4. Rank DOWN: if points < 0, move to previous rank, set points = 75
+   * 5. Lowest rank: points cannot go below 0
+   */
+  private async applyRankUpdatesForGame(
+    winnerId: string,
+    loserId: string,
+    languageName: string,
+  ): Promise<void> {
+    try {
+      const winner = await this.userRepository.findOne({ where: { _id: new ObjectId(winnerId) } as any });
+      const loser = await this.userRepository.findOne({ where: { _id: new ObjectId(loserId) } as any });
+
+      if (!winner || !loser) return;
+
+      // Find the language document
+      const languageDoc = await this.languageRepository.findOne({
+        where: { name: languageName } as any,
+      });
+      if (!languageDoc) return;
+
+      const languageId = languageDoc._id.toString();
+
+      // Get all ranks sorted by order
+      const allRanks = await this.rankService.findAll();
+      const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+      const lowestRank = sortedRanks[0];
+
+      if (!lowestRank) return;
+
+      // Apply ranking logic: +25 for winner, -15 for loser
+      await this.updateGamePlayerRankPoints(winner, languageId, languageName, lowestRank, sortedRanks, 25); // +25
+      await this.updateGamePlayerRankPoints(loser, languageId, languageName, lowestRank, sortedRanks, -15); // -15
+
+      await this.userRepository.save(winner);
+      await this.userRepository.save(loser);
+    } catch (err) {
+      console.error('[MatchmakingService] Failed to apply rank updates:', (err as any).message);
+    }
+  }
+
+  /**
+   * Update a single player's rank points (mirror of CompetitionService.updateUserRankPoints)
+   * Handles all edge cases: rank progression, demotion, carry-over points, etc.
+   */
+  private async updateGamePlayerRankPoints(
+    user: User,
+    languageId: string,
+    languageName: string,
+    lowestRank: any,
+    allRanks: any[],
+    pointsChange: number,
+  ): Promise<void> {
+    if (!user.ranks) {
+      user.ranks = [];
+    }
+
+    // Find or create user rank for this language (by languageId)
+    let userRank = user.ranks.find((r) => r.languageId === languageId);
+
+    if (!userRank) {
+      // First time playing this language: assign lowest rank with 0 points
+      userRank = {
+        languageId,
+        languageName,
+        rankId: lowestRank._id.toString(),
+        rankName: lowestRank.name_rank,
+        rank_order: lowestRank.rank_order,
+        rank_points: lowestRank.rank_points,
+        current_points: 0,
+      };
+      user.ranks.push(userRank);
+    }
+
+    // Ensure current_points is a valid number
+    if (typeof userRank.current_points !== 'number' || isNaN(userRank.current_points)) {
+      userRank.current_points = 0;
+    }
+
+    // Update points
+    let newPoints = userRank.current_points + pointsChange;
+    let currentRankOrder = userRank.rank_order;
+    let currentRank = allRanks.find((r) => r.rank_order === currentRankOrder);
+
+    if (!currentRank) return;
+
+    // RANK UP: if points >= rank's rank_points
+    while (newPoints >= currentRank.rank_points && currentRankOrder < allRanks[allRanks.length - 1].rank_order) {
+      const nextRank = allRanks.find((r) => r.rank_order === currentRankOrder + 1);
+      if (!nextRank) break;
+
+      newPoints = newPoints - currentRank.rank_points;
+      currentRankOrder = nextRank.rank_order;
+      currentRank = nextRank;
+    }
+
+    // RANK DOWN: if points < 0
+    while (newPoints < 0 && currentRankOrder > 1) {
+      const prevRank = allRanks.find((r) => r.rank_order === currentRankOrder - 1);
+      if (!prevRank) break;
+
+      currentRankOrder = prevRank.rank_order;
+      currentRank = prevRank;
+      newPoints = 75; // Set points after demotion
+    }
+
+    // Lowest rank rule: cannot go below 0
+    if (currentRankOrder === 1 && newPoints < 0) {
+      newPoints = 0;
+    }
+
+    // Update user rank
+    userRank.rankId = currentRank._id.toString();
+    userRank.rankName = currentRank.name_rank;
+    userRank.rank_order = currentRank.rank_order;
+    userRank.rank_points = currentRank.rank_points;
+    userRank.current_points = newPoints;
+  }
+
+  /**
+   * Apply cheating penalty to a player (-25 LP without rewarding opponent)
+   * Mirror of CompetitionService.updateCheaterRanks
+   */
+  private async applyCheatPenalty(cheaterUserId: string, languageName: string): Promise<void> {
+    try {
+      const cheater = await this.userRepository.findOne({ where: { _id: new ObjectId(cheaterUserId) } as any });
+      if (!cheater) return;
+
+      const languageDoc = await this.languageRepository.findOne({
+        where: { name: languageName } as any,
+      });
+      if (!languageDoc) return;
+
+      const languageId = languageDoc._id.toString();
+      const allRanks = await this.rankService.findAll();
+      const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+      const lowestRank = sortedRanks[0];
+
+      if (!lowestRank) return;
+
+      // Apply -25 penalty (same as losing)
+      await this.updateGamePlayerRankPoints(cheater, languageId, languageName, lowestRank, sortedRanks, -25);
+      await this.userRepository.save(cheater);
+    } catch (err) {
+      console.error('[MatchmakingService] Failed to apply cheat penalty:', (err as any).message);
+    }
   }
 }

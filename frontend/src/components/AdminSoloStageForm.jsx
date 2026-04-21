@@ -95,25 +95,26 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
   const formControlStyle = { backgroundColor: '#2a2a3e', color: '#fff', border: '1px solid #6c63ff' };
 
   return (
-    <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.7)' }} role="dialog" aria-modal="true">
+    <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.7)' }} role="dialog" aria-modal="true" aria-labelledby="solo-stage-form-title">
       <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div
           className="modal-content dashboard-admin-modal"
           style={{ backgroundColor: '#1a1a2e', color: '#fff' }}
         >
           <div className="modal-header" style={{ borderBottom: '1px solid #4a4a6e' }}>
-            <h5 className="modal-title">Create Solo Stage</h5>
+            <h5 id="solo-stage-form-title" className="modal-title">Create Solo Stage</h5>
             <button type="button" className="close text-white" onClick={onClose} aria-label="Close dialog">
               <span aria-hidden="true">&times;</span>
             </button>
           </div>
 
           <div className="modal-body">
-            {error && <div className="alert alert-danger">{error}</div>}
+            {error && <div className="alert alert-danger" role="alert" aria-live="assertive">{error}</div>}
             <form onSubmit={handleSubmit}>
               <div className="form-group">
-                <label>Title *</label>
+                <label htmlFor="stage-title">Title *</label>
                 <input
+                  id="stage-title"
                   type="text"
                   name="title"
                   className="form-control"
@@ -125,8 +126,9 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
               </div>
 
               <div className="form-group">
-                <label>Description *</label>
+                <label htmlFor="stage-description">Description *</label>
                 <textarea
+                  id="stage-description"
                   name="description"
                   className="form-control"
                   rows="2"
@@ -140,8 +142,9 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
               <div className="row">
                 <div className="col-md-3">
                   <div className="form-group">
-                    <label>Difficulty *</label>
+                    <label htmlFor="stage-difficulty">Difficulty *</label>
                     <select
+                      id="stage-difficulty"
                       name="difficulty"
                       className="form-control"
                       value={formData.difficulty}
@@ -157,8 +160,9 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
                 </div>
                 <div className="col-md-3">
                   <div className="form-group">
-                    <label>Time limit (min) *</label>
+                    <label htmlFor="stage-timelimit">Time limit (min) *</label>
                     <input
+                      id="stage-timelimit"
                       type="number"
                       name="timeLimit"
                       className="form-control"
@@ -173,8 +177,9 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
                 </div>
                 <div className="col-md-3">
                   <div className="form-group">
-                    <label>Order index *</label>
+                    <label htmlFor="stage-orderindex">Order index *</label>
                     <input
+                      id="stage-orderindex"
                       type="number"
                       name="orderIndex"
                       className="form-control"
@@ -188,11 +193,12 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
                 </div>
                 <div className="col-md-3">
                   <div className="form-group">
-                    <label>Language *</label>
+                    <label htmlFor="stage-language">Language *</label>
                     {loadingLanguages ? (
-                      <div className="text-muted">Loading languages...</div>
+                      <div className="text-muted" aria-busy="true">Loading languages...</div>
                     ) : (
                       <select
+                        id="stage-language"
                         name="language"
                         className="form-control"
                         value={formData.language}
@@ -213,8 +219,9 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
               </div>
 
               <div className="form-group">
-                <label>Problem Statement *</label>
+                <label htmlFor="stage-problem-statement">Problem Statement *</label>
                 <textarea
+                  id="stage-problem-statement"
                   name="problemStatement"
                   className="form-control"
                   rows="4"
@@ -227,8 +234,9 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
               </div>
 
               <div className="form-group">
-                <label>Starter Code (optional)</label>
+                <label htmlFor="stage-starter-code">Starter Code (optional)</label>
                 <textarea
+                  id="stage-starter-code"
                   name="starterCode"
                   className="form-control"
                   rows="6"
@@ -246,12 +254,12 @@ export default function AdminSoloStageForm({ onClose, onSuccess }) {
               </div>
 
               <div className="form-group">
-                <span className="d-block mb-2">Test Cases *</span>
+                <span className="d-block mb-2" id="test-cases-heading">Test Cases *</span>
                 {(formData.testCases ?? []).map((testCase, index) => (
-                  <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }}>
+                  <div key={index} className="card mb-2" style={{ backgroundColor: '#2a2a3e', border: '1px solid #4a4a6e' }} role="group" aria-labelledby={`test-case-label-${index}`}>
                     <div className="card-body">
                       <div className="d-flex justify-content-between align-items-center mb-2">
-                        <span className="fw-bold">Test Case {index + 1}</span>
+                        <span id={`test-case-label-${index}`} className="h6 mb-0">Test Case #{index + 1}</span>
                         {(formData.testCases ?? []).length > 1 && (
                           <button type="button" className="btn btn-sm btn-danger" onClick={() => removeTestCase(index)}>
                             Remove

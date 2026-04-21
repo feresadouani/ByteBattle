@@ -420,7 +420,9 @@ export class CompetitionService {
             } else {
                 const sorted = [...competition.scores].sort((a, b) => b.score - a.score);
                 competition.winnerId = sorted[0].userId;
-                if (competition.mode === CompetitionMode.BATTLE && competition.scores.length === 2) {
+                
+                // Only call aiService.determineWinner for 1v1 BATTLE mode (exactly 2 participants, no teams)
+                if (competition.mode === CompetitionMode.BATTLE && competition.participants.length === 2 && !competition.teams) {
                     const finalVerdict = await this.aiService.determineWinner(competition);
                     competition.winnerId = finalVerdict.winnerId || undefined;
                     competition.aiVerdict = finalVerdict.verdict;
@@ -434,12 +436,16 @@ export class CompetitionService {
                     await this.awardFirstCompetitionWinBadge(competition.winnerId);
                     await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
 
-                    // Update ranks for 1v1 BATTLE mode
-                    if (competition.mode === CompetitionMode.BATTLE && competition.scores.length === 2) {
+                    // Update ranks for 1v1 BATTLE mode (exactly 2 participants, no teams)
+                    if (competition.mode === CompetitionMode.BATTLE && competition.participants.length === 2 && !competition.teams) {
                         const loser = competition.scores.find((s) => s.userId !== competition.winnerId);
                         if (loser) {
                             await this.updateRanksAfterCompetition(competition, competition.winnerId, loser.userId);
                         }
+                    }
+                    // Update ranks for 2v2 BATTLE mode (4 participants with teams)
+                    else if (competition.mode === CompetitionMode.BATTLE && competition.participants.length === 4 && competition.teams) {
+                        await this.updateRanksAfterCompetition2v2(competition);
                     }
                 }
             }
@@ -502,8 +508,8 @@ export class CompetitionService {
                 await this.awardFirstCompetitionWinBadge(competition.winnerId);
                 await this.badgeService.evaluateAndAwardSmartBadges(competition.winnerId, 'competition_win');
 
-                // Update ranks for 1v1 Hackathon mode
-                if (competition.scores.length === 2) {
+                // Update ranks for 1v1 Hackathon mode (exactly 2 participants, no teams)
+                if (competition.participants.length === 2 && !competition.teams) {
                     const loser = competition.scores.find((s) => s.userId !== competition.winnerId);
                     if (loser) {
                         await this.updateRanksAfterCompetition(competition, competition.winnerId, loser.userId);
@@ -618,6 +624,126 @@ export class CompetitionService {
             await this.competitionRepository.save(competition);
         } catch (err) {
             console.error('[CompetitionService] Failed to update ranks:', (err as any).message);
+        }
+    }
+
+    /**
+     * Update ranks for all players in a 2v2 BATTLE competition.
+     * Rules: Winning team all get +25 LP, losing team all get -15 LP.
+     * The opponent in the loser calculation is the first player from the opposing team.
+     */
+    private async updateRanksAfterCompetition2v2(competition: Competition) {
+        try {
+            if (!competition.teams || !competition.winnerId) return;
+
+            const languageName = competition.language || 'javascript';
+            const languageDoc = await this.languageRepository.findOne({
+                where: { name: languageName } as any,
+            });
+            if (!languageDoc) return;
+
+            const languageId = languageDoc._id.toString();
+            const allRanks = await this.rankService.findAll();
+            const sortedRanks = allRanks.sort((a, b) => a.rank_order - b.rank_order);
+            const lowestRank = sortedRanks[0];
+            if (!lowestRank) return;
+
+            // Find which team the winner belongs to
+            let winningTeamName: string | null = null;
+            for (const [teamName, playerIds] of Object.entries(competition.teams as Record<string, string[]>)) {
+                if ((playerIds as string[]).includes(competition.winnerId)) {
+                    winningTeamName = teamName;
+                    break;
+                }
+            }
+
+            if (!winningTeamName) return;
+
+            // Get winning and losing team members
+            const winningTeam = (competition.teams as Record<string, string[]>)[winningTeamName] || [];
+            const losingTeam: string[] = [];
+            for (const [teamName, playerIds] of Object.entries(competition.teams as Record<string, string[]>)) {
+                if (teamName !== winningTeamName) {
+                    losingTeam.push(...(playerIds as string[]));
+                }
+            }
+
+            // Fetch all users
+            const allUsers = await Promise.all(
+                [...winningTeam, ...losingTeam].map(userId =>
+                    this.userRepository.findOne({ where: { _id: new ObjectId(userId) } as any })
+                )
+            );
+
+            const userMap = new Map<string, any>();
+            let idx = 0;
+            for (const userId of [...winningTeam, ...losingTeam]) {
+                if (allUsers[idx]) {
+                    userMap.set(userId, allUsers[idx]);
+                }
+                idx++;
+            }
+
+            // Update ranks for winning team: +25 LP
+            for (const playerId of winningTeam) {
+                const user = userMap.get(playerId);
+                if (user) {
+                    await this.updateUserRankPoints(user, languageId, languageName, lowestRank, sortedRanks, 25);
+                    await this.userRepository.save(user);
+                }
+            }
+
+            // Update ranks for losing team: -15 LP
+            for (const playerId of losingTeam) {
+                const user = userMap.get(playerId);
+                if (user) {
+                    await this.updateUserRankPoints(user, languageId, languageName, lowestRank, sortedRanks, -15);
+                    await this.userRepository.save(user);
+                }
+            }
+
+            // Store rank results
+            if (!competition.rankResults) {
+                competition.rankResults = [];
+            }
+            for (const playerId of winningTeam) {
+                const user = userMap.get(playerId);
+                if (user && user.ranks) {
+                    const userRank = user.ranks.find((r: any) => r.languageId === languageId);
+                    if (userRank) {
+                        competition.rankResults.push({
+                            userId: playerId,
+                            language: languageName,
+                            pointsChange: 25,
+                            previousRank: { rankName: 'Team Victory', current_points: 0 }, // Placeholder
+                            newRank: { rankName: userRank.rankName, current_points: userRank.current_points },
+                            rankChanged: 'none',
+                            message: '+25 points (Team Victory)',
+                        });
+                    }
+                }
+            }
+            for (const playerId of losingTeam) {
+                const user = userMap.get(playerId);
+                if (user && user.ranks) {
+                    const userRank = user.ranks.find((r: any) => r.languageId === languageId);
+                    if (userRank) {
+                        competition.rankResults.push({
+                            userId: playerId,
+                            language: languageName,
+                            pointsChange: -15,
+                            previousRank: { rankName: 'Team Loss', current_points: 0 }, // Placeholder
+                            newRank: { rankName: userRank.rankName, current_points: userRank.current_points },
+                            rankChanged: 'none',
+                            message: '-15 points (Team Loss)',
+                        });
+                    }
+                }
+            }
+
+            await this.competitionRepository.save(competition);
+        } catch (err) {
+            console.error('[CompetitionService] Failed to update ranks for 2v2:', (err as any).message);
         }
     }
 
@@ -853,7 +979,7 @@ export class CompetitionService {
             
             // No XP or badge awarded to opponent
         } else {
-            // Normal forfeit: opponent gets XP and badge
+            // Normal forfeit: opponent gets XP, badge, and rank up
             competition.aiVerdict = `🏳️ <@${userId}> has laid down their sword. The arena clears, and <@${otherParticipantId}> stands victorious by forfeit. Honor remains, but the battle is over.`;
             
             // Award XP to the winner
@@ -861,6 +987,11 @@ export class CompetitionService {
                 await this.awardXP(otherParticipantId, 100);
                 await this.awardFirstCompetitionWinBadge(otherParticipantId);
                 await this.badgeService.evaluateAndAwardSmartBadges(otherParticipantId, 'competition_win');
+                
+                // Update ranks for 1v1 forfeit: opponent gets +25, forfeiter gets -15
+                if (competition.participants.length === 2) {
+                    await this.updateRanksAfterCompetition(competition, otherParticipantId, userId);
+                }
             }
         }
 
@@ -954,6 +1085,7 @@ export class CompetitionService {
             [params.opponentId]: true,
         };
         competition.status = CompetitionStatus.IN_PROGRESS;
+        competition.mode = CompetitionMode.BATTLE;
         competition.difficulty = difficulty;
         competition.timeLimit = params.timeLimitMinutes ?? 15;
         competition.problemStatement = generated.problemStatement;
@@ -998,6 +1130,7 @@ export class CompetitionService {
             competition.participantReady[playerId] = true;
         }
         competition.status = CompetitionStatus.IN_PROGRESS;
+        competition.mode = CompetitionMode.BATTLE;
         competition.difficulty = difficulty;
         competition.timeLimit = params.timeLimitMinutes ?? 15;
         competition.problemStatement = generated.problemStatement;
