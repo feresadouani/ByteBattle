@@ -674,7 +674,7 @@ export default function BattleArena() {
                                         <span className="text-muted" aria-label={`Difficulty: ${competition.difficulty}`}>{competition.difficulty}</span>
                                     </div>
                                     <div className="col-md-3 text-center" aria-live="polite" aria-atomic="true">
-                                        <span className="visually-hidden">Time remaining: </span>
+                                        <span className="sr-only">Time remaining: </span>
                                         <span className="h4 mb-0 battle-timer" style={{ color: timeRemaining !== null && timeRemaining < 60 ? '#e57373' : '#81c784' }}>
                                             {timeRemaining !== null ? formatTime(timeRemaining) : '--:--'}
                                         </span>

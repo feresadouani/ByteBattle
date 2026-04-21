@@ -38,7 +38,7 @@ function Particles() {
 }
 
 export default function ProfilePage() {
-  const { user, loading: authLoading, refetch } = useAuth();
+  const { user, loading: authLoading, refetch, logout } = useAuth();
   const navigate = useNavigate();
 
   const [profileForm, setProfileForm] = useState({ firstname: '', lastname: '', email: '', profilePicture: '' });
@@ -54,6 +54,10 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = useState(null);
   const [passwordSuccess, setPasswordSuccess] = useState(null);
   const [verificationCountdown, setVerificationCountdown] = useState(0);
+
+  // ── Delete account state ──
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
 
   // ── 2FA enable state (popup) ──
   const [twoFaOpen, setTwoFaOpen] = useState(false);
@@ -439,6 +443,27 @@ export default function ProfilePage() {
     setPasswordError(null); setPasswordSuccess(null);
     if (toStep === 1) setPasswordForm(prev => ({ ...prev, verificationCode: '', newPassword: '', confirmPassword: '' }));
     if (toStep === 2) setPasswordForm(prev => ({ ...prev, newPassword: '', confirmPassword: '' }));
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleteError(null);
+    if (!user?._id) return;
+
+    const ok = window.confirm(
+      'This will permanently delete your account and you will be logged out.\n\nDo you want to continue?'
+    );
+    if (!ok) return;
+
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API}/user/me`, { withCredentials: true });
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || 'Error deleting account.');
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   /* ── Loading screen ──────────────────────────────────────────── */
@@ -937,6 +962,33 @@ export default function ProfilePage() {
               </div>
             </>
           )}
+        </div>
+
+        {/* ── Danger Zone ───────────────────────────────────────────── */}
+        <div className="profile-card">
+          <div className="profile-card-header">
+            <div className="profile-card-icon">🗑️</div>
+            <h3 className="profile-card-title">Danger Zone</h3>
+          </div>
+
+          <div className="profile-hint" style={{ marginBottom: 12 }}>
+            Deleting your account is permanent. Your profile and progress will be removed.
+          </div>
+
+          {deleteError && (
+            <div className="profile-alert profile-alert--error" style={{ marginBottom: 12 }}>
+              ⚠️ {deleteError}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="profile-back-btn profile-back-btn--danger"
+            onClick={handleDeleteAccount}
+            disabled={deleteLoading}
+          >
+            {deleteLoading ? 'Deleting…' : 'Delete my account'}
+          </button>
         </div>
 
         {/* Footer */}

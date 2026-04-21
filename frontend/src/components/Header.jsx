@@ -41,30 +41,34 @@ export default function Header() {
 
   return (
     <header className={headerClass}>
+      <a href="#main-content" className="sr-only sr-only-focusable skip-link">
+        Skip to main content
+      </a>
       <div className="container">
         <div className="row align-items-center">
           <div className="col-lg-12">
             <nav className="navbar navbar-expand-lg navbar-light">
-              <a className="navbar-brand" href="/">
+              <Link className="navbar-brand" to="/">
                 <img
                   src={logoImg}
-                  alt="logo"
+                  alt="ByteBattle Logo"
                   className="header-logo"
                   width={260}
                   height={56}
                   fetchPriority="high"
                   decoding="async"
                 />
-              </a>
+              </Link>
               <button
                 className="navbar-toggler"
                 type="button"
                 onClick={() => setMenuOpen(!menuOpen)}
                 aria-expanded={menuOpen}
                 aria-label="Toggle navigation"
+                aria-controls="navbarSupportedContent"
               >
                 <span className="menu_icon">
-                  <i className="fas fa-bars" />
+                  <i className="fas fa-bars" aria-hidden="true" />
                 </span>
               </button>
 
@@ -74,14 +78,14 @@ export default function Header() {
               >
                 <ul className="navbar-nav">
                   <li className="nav-item">
-                    <a className="nav-link" href="/">
+                    <Link className="nav-link" to="/">
                       Home
-                    </a>
+                    </Link>
                   </li>
                   <li className="nav-item">
-                    <a className="nav-link" href="/competitions">
+                    <Link className="nav-link" to="/competitions">
                       Competitions
-                    </a>
+                    </Link>
                   </li>
                   <li className="nav-item dropdown">
                     <a
@@ -190,6 +194,8 @@ export default function Header() {
                   <span
                     className="btn_2 d-none d-sm-inline-block mr-2"
                     style={{ opacity: 0.6 }}
+                    aria-busy="true"
+                    aria-label="Loading user profile"
                   >
                     ...
                   </span>
@@ -201,6 +207,7 @@ export default function Header() {
                       data-toggle="dropdown"
                       aria-haspopup="true"
                       aria-expanded="false"
+                      aria-label={`User menu for ${displayName || user.email}`}
                       style={{
                         display: "flex",
                         alignItems: "center",

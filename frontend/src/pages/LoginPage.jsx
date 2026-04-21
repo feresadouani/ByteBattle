@@ -437,20 +437,30 @@ export default function LoginPage() {
                   <p className="game-auth-card-subtitle">Sign in to resume your journey</p>
                 </div>
 
-                <form onSubmit={handleSubmit} autoComplete="on" noValidate>
+                <form onSubmit={handleSubmit} autoComplete="on" noValidate aria-describedby={error ? "login-error" : undefined}>
+                  {error && !error.toLowerCase().includes('email') && !error.toLowerCase().includes('password') && (
+                    <div id="login-error" className="alert alert-danger py-2 mb-3" role="alert" aria-live="assertive" style={{ fontSize: '0.85rem' }}>
+                      {error}
+                    </div>
+                  )}
                   <div className="game-auth-field">
                     <label className="game-auth-label" htmlFor="login-email">Email</label>
-                    {error && error.toLowerCase().includes('email') && <span className="game-auth-error-text">{error}</span>}
+                    {error && error.toLowerCase().includes('email') && (
+                      <span id="email-error" className="game-auth-error-text" role="alert">{error}</span>
+                    )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">✉️</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">✉️</span>
                       <input
-                        type="text"
+                        type="email"
                         id="login-email"
                         name="email"
                         className="game-auth-input"
                         placeholder="your@email.com"
-                        autoComplete="username"
+                        autoComplete="email"
                         required
+                        aria-required="true"
+                        aria-invalid={error && error.toLowerCase().includes('email') ? "true" : "false"}
+                        aria-describedby={error && error.toLowerCase().includes('email') ? "email-error" : undefined}
                       />
                     </div>
                   </div>
@@ -462,6 +472,7 @@ export default function LoginPage() {
                         type="button"
                         id="forgot-password-link"
                         onClick={() => { setFpEmail(''); setFpError(''); setFpSuccess(''); setForgotStep('email'); }}
+                        aria-label="Forgot your password? Click here to reset it"
                         style={{
                           background: 'none',
                           border: 'none',
@@ -478,11 +489,11 @@ export default function LoginPage() {
                         Forgot password?
                       </button>
                     </div>
-                    {error && (error.toLowerCase().includes('password') || !error.toLowerCase().includes('email')) && (
-                      <span className="game-auth-error-text">{error}</span>
+                    {error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) && (
+                      <span id="password-error" className="game-auth-error-text" role="alert">{error}</span>
                     )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">🔑</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">🔒</span>
                       <input
                         type="password"
                         id="login-password"
@@ -491,6 +502,9 @@ export default function LoginPage() {
                         placeholder="••••••••"
                         autoComplete="current-password"
                         required
+                        aria-required="true"
+                        aria-invalid={error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) ? "true" : "false"}
+                        aria-describedby={error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) ? "password-error" : undefined}
                       />
                     </div>
                   </div>
