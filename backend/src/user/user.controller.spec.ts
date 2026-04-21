@@ -9,6 +9,13 @@ describe('UserController', () => {
     findByEmail: jest.Mock;
     addRankToUser: jest.Mock;
     getUserRanks: jest.Mock;
+    updatePassword: jest.Mock;
+    disableUser: jest.Mock;
+    enableUser: jest.Mock;
+    deleteUser: jest.Mock;
+    getRankForUserLanguage: jest.Mock;
+    removeRankFromUser: jest.Mock;
+    clearUserRanks: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -17,6 +24,13 @@ describe('UserController', () => {
       findByEmail: jest.fn(),
       addRankToUser: jest.fn(),
       getUserRanks: jest.fn(),
+      updatePassword: jest.fn(),
+      disableUser: jest.fn(),
+      enableUser: jest.fn(),
+      deleteUser: jest.fn(),
+      getRankForUserLanguage: jest.fn(),
+      removeRankFromUser: jest.fn(),
+      clearUserRanks: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -64,5 +78,52 @@ describe('UserController', () => {
 
     expect(userService.addRankToUser).toHaveBeenCalledWith('u1', 'l1', 'r1', 150);
     expect(result).toEqual({ ok: true });
+  });
+
+  it('updates password through service', async () => {
+    userService.updatePassword.mockResolvedValue({ message: 'Password updated' });
+
+    const result = await controller.updatePassword('u1', 'new-secret');
+
+    expect(userService.updatePassword).toHaveBeenCalledWith('u1', 'new-secret');
+    expect(result).toEqual({ message: 'Password updated' });
+  });
+
+  it('deleteMe returns unauthenticated message without req.user.sub', async () => {
+    const result = await controller.deleteMe({ user: {} } as any);
+
+    expect(userService.deleteUser).not.toHaveBeenCalled();
+    expect(result).toEqual({ message: 'Non authentifié' });
+  });
+
+  it('deleteMe delegates delete when req.user.sub exists', async () => {
+    userService.deleteUser.mockResolvedValue({ message: 'Deleted' });
+
+    const result = await controller.deleteMe({ user: { sub: 'u9' } } as any);
+
+    expect(userService.deleteUser).toHaveBeenCalledWith('u9');
+    expect(result).toEqual({ message: 'Deleted' });
+  });
+
+  it('gets rank for specific user language', async () => {
+    userService.getRankForUserLanguage.mockResolvedValue({ rankName: 'Silver' });
+
+    const result = await controller.getRankForUserLanguage('u1', 'lang1');
+
+    expect(userService.getRankForUserLanguage).toHaveBeenCalledWith('u1', 'lang1');
+    expect(result).toEqual({ rankName: 'Silver' });
+  });
+
+  it('removes and clears ranks through service', async () => {
+    userService.removeRankFromUser.mockResolvedValue({ ok: true });
+    userService.clearUserRanks.mockResolvedValue({ ok: true });
+
+    const removed = await controller.removeRankFromUser('u1', 'lang1');
+    const cleared = await controller.clearUserRanks('u1');
+
+    expect(userService.removeRankFromUser).toHaveBeenCalledWith('u1', 'lang1');
+    expect(userService.clearUserRanks).toHaveBeenCalledWith('u1');
+    expect(removed).toEqual({ ok: true });
+    expect(cleared).toEqual({ ok: true });
   });
 });

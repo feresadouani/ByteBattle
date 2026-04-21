@@ -86,6 +86,9 @@ export class AuthService {
 
     async validateUser(email: string, password: string): Promise<{ status: boolean, payload?: User, message?: string } | null> {
         const user = await this.userService.findByEmail(email);
+        if (user && user.active === false) {
+            return { status: false, message: 'Account is disabled. Please contact support.' };
+        }
         if (user && await bcrypt.compare(password, user.password)) {
             return { "status": true, "payload": user };
         } else {

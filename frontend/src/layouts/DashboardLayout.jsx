@@ -21,6 +21,7 @@ import "./DashboardSidebarResponsive.css";
 const BACKOFFICE = "/backoffice";
 const SUPPORT_LAST_SEEN_KEY = "dashboard_support_last_seen_at";
 const SUPPORT_ACK_IDS_KEY = "dashboard_support_ack_ticket_ids";
+const DASHBOARD_THEME_KEY = "dashboard_theme";
 
 function readAckTicketIds() {
   try {
@@ -60,6 +61,22 @@ export default function DashboardLayout() {
   const supportCountedIdsRef = useRef(new Set());
   const [supportNotifMenuOpen, setSupportNotifMenuOpen] = useState(false);
   const supportNotifWrapRef = useRef(null);
+  const [themeMode, setThemeMode] = useState("light");
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem(DASHBOARD_THEME_KEY);
+    const initialTheme = savedTheme === "dark" ? "dark" : "light";
+    root.setAttribute("data-bs-theme", initialTheme);
+    setThemeMode(initialTheme);
+  }, []);
+
+  const handleThemeChange = (nextTheme) => {
+    const theme = nextTheme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-bs-theme", theme);
+    localStorage.setItem(DASHBOARD_THEME_KEY, theme);
+    setThemeMode(theme);
+  };
 
   useEffect(() => {
     return () => {
@@ -546,7 +563,9 @@ export default function DashboardLayout() {
                   aria-haspopup="false"
                   aria-expanded="false"
                 >
-                  <i className="ti ti-sun topbar-link-icon" />
+                  <i
+                    className={`topbar-link-icon ${themeMode === "dark" ? "ti ti-moon" : "ti ti-sun"}`}
+                  />
                 </button>
                 <div className="dropdown-menu dropdown-menu-end">
                   <label className="dropdown-item cursor-pointer">
@@ -555,7 +574,8 @@ export default function DashboardLayout() {
                       type="radio"
                       name="data-bs-theme"
                       value="light"
-                      style={{ display: "none" }}
+                      checked={themeMode === "light"}
+                      onChange={() => handleThemeChange("light")}
                     />
                     <i className="ti ti-sun align-middle me-1 fs-16" />
                     <span className="align-middle">Light</span>
@@ -566,7 +586,8 @@ export default function DashboardLayout() {
                       type="radio"
                       name="data-bs-theme"
                       value="dark"
-                      style={{ display: "none" }}
+                      checked={themeMode === "dark"}
+                      onChange={() => handleThemeChange("dark")}
                     />
                     <i className="ti ti-moon align-middle me-1 fs-16" />
                     <span className="align-middle">Dark</span>

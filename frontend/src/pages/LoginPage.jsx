@@ -102,8 +102,20 @@ export default function LoginPage() {
       if (me?.role === 'ADMIN') navigate('/dashboard');
       else navigate('/');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Incorrect email or password.';
-      setError(msg);
+      const rawErrorData = err.response?.data;
+      const apiMessage = String(
+        typeof rawErrorData === 'string'
+          ? rawErrorData
+          : rawErrorData?.message || ''
+      ).trim();
+      const isDisabledAccount =
+        apiMessage.toLowerCase().includes('account is disabled') ||
+        apiMessage.toLowerCase().includes('account disabled');
+      setError(
+        isDisabledAccount
+          ? 'Your account is disabled. Please contact support.'
+          : apiMessage || 'Incorrect email or password.'
+      );
     } finally {
       setLoading(false);
     }

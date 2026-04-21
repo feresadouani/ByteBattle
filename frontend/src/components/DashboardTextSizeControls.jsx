@@ -126,7 +126,7 @@ export default function DashboardTextSizeControls({ variant = "topbar" }) {
             A
           </span>
         </div>
-        <p className="dashboard-text-size-legend small text-muted mb-0 mt-2">
+        <p className="dashboard-text-size-legend small mb-0 mt-2">
           Petit · Moyen · Grand
         </p>
         <span className="visually-hidden" aria-live="polite">
