@@ -419,6 +419,18 @@ export default function DashboardLayout() {
     loadNext();
   }, [scriptsLoaded]);
 
+  // Disable legacy template preloader if injected by backoffice scripts.
+  useEffect(() => {
+    if (!scriptsLoaded) return;
+    const removeLegacyPreloader = () => {
+      document.getElementById("preloader")?.remove();
+      document.getElementById("status")?.remove();
+    };
+    removeLegacyPreloader();
+    const timer = window.setInterval(removeLegacyPreloader, 250);
+    return () => window.clearInterval(timer);
+  }, [scriptsLoaded]);
+
   // Load dashboard-projects.js only on Projects page (once)
   useEffect(() => {
     const isProjectsPage =
@@ -433,16 +445,7 @@ export default function DashboardLayout() {
   }, [scriptsLoaded, location.pathname]);
 
   if (!assetsReady) {
-    return (
-      <div
-        className="d-flex justify-content-center align-items-center min-vh-100"
-        style={{ background: "#f3f6f9" }}
-      >
-        <div className="spinner-border text-primary" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   return (
