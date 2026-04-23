@@ -13,12 +13,21 @@ export default function Header() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    let rafId = null;
     const onScroll = () => {
-      setIsFixed(window.scrollY > 50);
+      if (rafId != null) return;
+      rafId = window.requestAnimationFrame(() => {
+        const nextFixed = window.scrollY > 50;
+        setIsFixed((prev) => (prev === nextFixed ? prev : nextFixed));
+        rafId = null;
+      });
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId != null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const handleLogout = async () => {
