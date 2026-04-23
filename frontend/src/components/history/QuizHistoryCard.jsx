@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FaChevronDown, FaChevronUp } from 'react-icons/fa';
 import './HistoryCard.css';
 
 export default function QuizHistoryCard({ result }) {
@@ -41,7 +42,11 @@ export default function QuizHistoryCard({ result }) {
                 <div className={`percentage-badge ${getScoreColor()}`}>
                     {percentage}%
                 </div>
-                <i className={`fas fa-chevron-${isExpanded ? 'up' : 'down'} expand-icon`} />
+                {isExpanded ? (
+                    <FaChevronUp className="expand-icon" aria-hidden="true" />
+                ) : (
+                    <FaChevronDown className="expand-icon" aria-hidden="true" />
+                )}
             </div>
             
             {isExpanded && (

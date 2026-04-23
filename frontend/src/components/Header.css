@@ -118,6 +118,14 @@
   outline-offset: -2px;
 }
 
+/* Keep dropdowns usable without Bootstrap JS/jQuery */
+.main_menu .nav-item.dropdown:hover > .dropdown-menu,
+.main_menu .nav-item.dropdown:focus-within > .dropdown-menu,
+.main_menu .dropdown:hover > .dropdown-menu,
+.main_menu .dropdown:focus-within > .dropdown-menu {
+  display: block;
+}
+
 /* ----- Text size accessibility control (navbar variant) ----- */
 .header-text-size-trigger {
   display: inline-flex;

@@ -465,7 +465,7 @@ export default function DashboardLayout() {
                     src={`${BACKOFFICE}/images/logo.png`}
                     alt="logo"
                     onError={(e) => {
-                      e.target.src = "/vite.svg";
+                      e.target.src = "/src/assets/img/logo.png";
                     }}
                   />
                 </span>
@@ -474,7 +474,7 @@ export default function DashboardLayout() {
                     src={`${BACKOFFICE}/images/logo-sm.png`}
                     alt="small logo"
                     onError={(e) => {
-                      e.target.src = "/vite.svg";
+                      e.target.src = "/src/assets/img/logo.png";
                     }}
                   />
                 </span>
@@ -485,7 +485,7 @@ export default function DashboardLayout() {
                     src={`${BACKOFFICE}/images/logo-black.png`}
                     alt="dark logo"
                     onError={(e) => {
-                      e.target.src = "/vite.svg";
+                      e.target.src = "/src/assets/img/logo.png";
                     }}
                   />
                 </span>
@@ -494,7 +494,7 @@ export default function DashboardLayout() {
                     src={`${BACKOFFICE}/images/logo-sm.png`}
                     alt="small logo"
                     onError={(e) => {
-                      e.target.src = "/vite.svg";
+                      e.target.src = "/src/assets/img/logo.png";
                     }}
                   />
                 </span>
@@ -814,7 +814,7 @@ export default function DashboardLayout() {
                 src={`${BACKOFFICE}/images/logo.png`}
                 alt="logo"
                 onError={(e) => {
-                  e.target.src = "/vite.svg";
+                  e.target.src = "/src/assets/img/logo.png";
                 }}
               />
             </span>
@@ -823,7 +823,7 @@ export default function DashboardLayout() {
                 src={`${BACKOFFICE}/images/logo-sm.png`}
                 alt="small logo"
                 onError={(e) => {
-                  e.target.src = "/vite.svg";
+                  e.target.src = "/src/assets/img/logo.png";
                 }}
               />
             </span>
@@ -834,7 +834,7 @@ export default function DashboardLayout() {
                 src={`${BACKOFFICE}/images/logo-black.png`}
                 alt="dark logo"
                 onError={(e) => {
-                  e.target.src = "/vite.svg";
+                  e.target.src = "/src/assets/img/logo.png";
                 }}
               />
             </span>
@@ -843,7 +843,7 @@ export default function DashboardLayout() {
                 src={`${BACKOFFICE}/images/logo-sm.png`}
                 alt="small logo"
                 onError={(e) => {
-                  e.target.src = "/vite.svg";
+                  e.target.src = "/src/assets/img/logo.png";
                 }}
               />
             </span>

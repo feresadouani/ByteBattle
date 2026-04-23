@@ -1,5 +1,15 @@
 import { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
+import {
+  FaAward,
+  FaCrown,
+  FaExclamationCircle,
+  FaFilter,
+  FaMedal,
+  FaRedo,
+  FaTimes,
+  FaTrophy,
+} from 'react-icons/fa';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import './Leaderboard.css';
@@ -186,9 +196,9 @@ export default function Leaderboard() {
   }, [users, selectedLanguage, searchName]);
 
   const getPodiumBadge = (index) => {
-    if (index === 0) return { icon: 'fas fa-crown', label: 'Top 1', className: 'is-gold' };
-    if (index === 1) return { icon: 'fas fa-medal', label: 'Top 2', className: 'is-silver' };
-    if (index === 2) return { icon: 'fas fa-award', label: 'Top 3', className: 'is-bronze' };
+    if (index === 0) return { Icon: FaCrown, label: 'Top 1', className: 'is-gold' };
+    if (index === 1) return { Icon: FaMedal, label: 'Top 2', className: 'is-silver' };
+    if (index === 2) return { Icon: FaAward, label: 'Top 3', className: 'is-bronze' };
     return null;
   };
 
@@ -200,7 +210,7 @@ export default function Leaderboard() {
         <section className="leaderboard-hero">
           <p className="leaderboard-kicker">Competitive Ranking</p>
           <h1>
-            <i className="fas fa-trophy" aria-hidden="true" />
+            <FaTrophy aria-hidden="true" />
             Leaderboard
           </h1>
           <p className="leaderboard-subtitle">Track all users and compare their ranks across programming languages.</p>
@@ -231,7 +241,7 @@ export default function Leaderboard() {
 
         <section className="leaderboard-filters" aria-label="Filters">
           <div className="leaderboard-filters-title">
-            <i className="fas fa-filter" aria-hidden="true" />
+            <FaFilter aria-hidden="true" />
             <span>Filters</span>
           </div>
 
@@ -272,7 +282,7 @@ export default function Leaderboard() {
                   setSearchName('');
                 }}
               >
-                <i className="fas fa-redo" aria-hidden="true" />
+                <FaRedo aria-hidden="true" />
                 Clear Filters
               </button>
             )}
@@ -282,11 +292,11 @@ export default function Leaderboard() {
         {error && (
           <div className="leaderboard-status leaderboard-status-error" role="alert">
             <div>
-              <i className="fas fa-exclamation-circle" aria-hidden="true" />
+              <FaExclamationCircle aria-hidden="true" />
                 {error}
             </div>
             <button type="button" className="leaderboard-dismiss" onClick={() => setError(null)} aria-label="Dismiss error">
-              <i className="fas fa-times" aria-hidden="true" />
+              <FaTimes aria-hidden="true" />
             </button>
           </div>
         )}
@@ -313,7 +323,7 @@ export default function Leaderboard() {
                 setSearchName('');
               }}
             >
-              <i className="fas fa-redo" aria-hidden="true" />
+              <FaRedo aria-hidden="true" />
               Clear Filters
             </button>
           </div>
@@ -352,7 +362,7 @@ export default function Leaderboard() {
                             <span className="leaderboard-position">#{index + 1}</span>
                             {podium && (
                               <span className={`leaderboard-podium ${podium.className}`} title={podium.label}>
-                                <i className={podium.icon} aria-hidden="true" />
+                                <podium.Icon aria-hidden="true" />
                               </span>
                             )}
                             <img

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import logoImg from "../assets/img/logo.png";
+import { FaBars, FaHistory, FaSignOutAlt, FaTachometerAlt, FaUserCircle } from "react-icons/fa";
+import logoImg from "../assets/img/logo-optimized.webp";
 import { useAuth } from "../context/AuthContext";
 import { DEFAULT_AVATAR_URL, API_BASE_URL } from "../config/api";
 import DashboardTextSizeControls from "./DashboardTextSizeControls";
@@ -78,7 +79,7 @@ export default function Header() {
                 aria-controls="navbarSupportedContent"
               >
                 <span className="menu_icon">
-                  <i className="fas fa-bars" aria-hidden="true" />
+                  <FaBars aria-hidden="true" />
                 </span>
               </button>
 
@@ -218,7 +219,7 @@ export default function Header() {
                       data-toggle="dropdown"
                       aria-haspopup="true"
                       aria-expanded="false"
-                      aria-label={`User menu for ${displayName || user.email}`}
+                      aria-label={`${initials || user.email} - User menu for ${displayName || user.email}`}
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -255,16 +256,16 @@ export default function Header() {
                       </div>
                       <div className="dropdown-divider" />
                       <Link className="dropdown-item" to="/profile">
-                        <i className="fas fa-user-circle icon" />
+                        <FaUserCircle className="icon" aria-hidden="true" />
                         My Profile
                       </Link>
                       <Link className="dropdown-item" to="/history">
-                        <i className="fas fa-history icon" />
+                        <FaHistory className="icon" aria-hidden="true" />
                         My History
                       </Link>
                       {user.role === "ADMIN" && (
                         <Link className="dropdown-item" to="/dashboard">
-                          <i className="fas fa-tachometer-alt icon" />
+                          <FaTachometerAlt className="icon" aria-hidden="true" />
                           Dashboard
                         </Link>
                       )}
@@ -274,7 +275,7 @@ export default function Header() {
                         className="dropdown-item"
                         onClick={handleLogout}
                       >
-                        <i className="fas fa-sign-out-alt icon" />
+                        <FaSignOutAlt className="icon" aria-hidden="true" />
                         Logout
                       </button>
                     </div>
