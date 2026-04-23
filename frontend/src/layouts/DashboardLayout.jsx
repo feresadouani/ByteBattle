@@ -264,7 +264,9 @@ export default function DashboardLayout() {
     setSupportNotifMenuOpen(false);
   };
 
- 
+  if (loading || !user || user.role !== "ADMIN") {
+    return null;
+  }
 
   const handleLogout = async () => {
     await logout();
