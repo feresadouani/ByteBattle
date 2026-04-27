@@ -4,11 +4,13 @@ import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import { UnauthorizedException } from '@nestjs/common';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { UserService } from '../user/user.service';
 
 describe('AuthGuard', () => {
   let guard: AuthGuard;
   let jwtService: { verifyAsync: jest.Mock };
   let reflector: { getAllAndOverride: jest.Mock };
+  let userService: { findById: jest.Mock };
 
   beforeEach(async () => {
     jwtService = {
@@ -16,6 +18,9 @@ describe('AuthGuard', () => {
     };
     reflector = {
       getAllAndOverride: jest.fn(),
+    };
+    userService = {
+      findById: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -28,6 +33,10 @@ describe('AuthGuard', () => {
         {
           provide: Reflector,
           useValue: reflector,
+        },
+        {
+          provide: UserService,
+          useValue: userService,
         },
       ],
     }).compile();
@@ -70,6 +79,7 @@ describe('AuthGuard', () => {
     reflector.getAllAndOverride.mockReturnValue(false);
     const payload = { sub: 'user-1', email: 'test@loc.dev' };
     jwtService.verifyAsync.mockResolvedValue(payload);
+    userService.findById.mockResolvedValue(null);
 
     const request: any = { cookies: { access_token: 'valid-token' } };
     const context = {
@@ -87,6 +97,7 @@ describe('AuthGuard', () => {
     expect(jwtService.verifyAsync).toHaveBeenCalledWith('valid-token', {
       secret: process.env.JWT_SECRET,
     });
+    expect(userService.findById).toHaveBeenCalledWith('user-1');
   });
 });
 
