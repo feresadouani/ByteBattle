@@ -12,6 +12,7 @@ pipeline {
 
     environment {
         CI_NODE_IMAGE = 'node:22-bookworm'
+        SONAR_SCANNER_HOME = tool 'SonarScanner'
     }
 
     options {
@@ -61,6 +62,25 @@ pipeline {
                           -w /workspace/frontend \
                           "$CI_NODE_IMAGE" \
                           bash -ce "npm ci --no-audit --no-fund && npm run lint"
+                    '''
+                }
+            }
+        }
+
+        stage('SonarQube analysis (frontend)') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        "$SONAR_SCANNER_HOME/bin/sonar-scanner" \
+                          -Dsonar.projectKey=pi-frontend \
+                          -Dsonar.projectName=pi-frontend \
+                          -Dsonar.projectBaseDir=frontend \
+                          -Dsonar.sources=src \
+                          -Dsonar.tests=src \
+                          -Dsonar.test.inclusions=src/**/*.test.jsx,src/**/*.test.js \
+                          -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info \
+                          -Dsonar.coverageReportPaths=coverage/cobertura-coverage.xml \
+                          -Dsonar.junit.reportPaths=reports/junit.xml
                     '''
                 }
             }
