@@ -72,8 +72,8 @@ pipeline {
                 withSonarQubeEnv('SonarQube') {
                     sh '''
                         "$SONAR_SCANNER_HOME/bin/sonar-scanner" \
-                          -Dsonar.projectKey=pi-frontend \
-                          -Dsonar.projectName=pi-frontend \
+                          -Dsonar.projectKey=pi \
+                          -Dsonar.projectName=pi \
                           -Dsonar.projectBaseDir=frontend \
                           -Dsonar.sources=src \
                           -Dsonar.tests=src \
