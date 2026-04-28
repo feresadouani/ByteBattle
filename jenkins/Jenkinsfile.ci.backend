@@ -50,9 +50,7 @@ pipeline {
                           -Dsonar.sources=src \
                           -Dsonar.tests=src \
                           -Dsonar.test.inclusions=src/**/*.spec.ts \
-                          -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info \
-                          -Dsonar.coverageReportPaths=coverage/cobertura-coverage.xml \
-                          -Dsonar.junit.reportPaths=reports/junit.xml
+                          -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
                     '''
                 }
             }
