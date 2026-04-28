@@ -51,4 +51,9 @@ export class SupportController {
   async reopen(@Request() req, @Param('id') id: string) {
     return this.support.reopenTicket(id, req.user);
   }
+
+  @Post('tickets/:id/retriage')
+  async retriage(@Request() req, @Param('id') id: string) {
+    return this.support.retriageTicket(id, req.user);
+  }
 }
