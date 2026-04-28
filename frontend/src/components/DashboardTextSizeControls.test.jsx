@@ -11,26 +11,26 @@ describe("DashboardTextSizeControls", () => {
     render(<DashboardTextSizeControls variant="inline" />);
 
     const trigger = screen.getByRole("button", {
-      name: /ouvrir le réglage de taille du texte/i,
+      name: /open text size settings/i,
     });
 
     expect(
       screen.queryByRole("dialog", {
-        name: /taille du texte du tableau de bord/i,
+        name: /text size settings/i,
       }),
     ).not.toBeInTheDocument();
 
     fireEvent.click(trigger);
     expect(
       screen.getByRole("dialog", {
-        name: /taille du texte du tableau de bord/i,
+        name: /text size settings/i,
       }),
     ).toBeVisible();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(
       screen.queryByRole("dialog", {
-        name: /taille du texte du tableau de bord/i,
+        name: /text size settings/i,
       }),
     ).not.toBeInTheDocument();
   });
@@ -40,7 +40,7 @@ describe("DashboardTextSizeControls", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /ouvrir le réglage de taille du texte/i,
+        name: /open text size settings/i,
       }),
     );
 
@@ -51,6 +51,6 @@ describe("DashboardTextSizeControls", () => {
     expect(document.documentElement.getAttribute("data-dashboard-font-step")).toBe(
       "2",
     );
-    expect(range).toHaveAttribute("aria-valuetext", "Grande taille");
+    expect(range).toHaveAttribute("aria-valuetext", "Large size");
   });
 });

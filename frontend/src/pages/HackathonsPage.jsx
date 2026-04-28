@@ -67,7 +67,7 @@ export default function HackathonsPage() {
         </div>
       </section>
 
-      <section className="section_padding hackathons-section">
+      <main id="main-content" className="section_padding hackathons-section" role="main">
         <div className="container">
           <div className="row justify-content-center mb-4">
             <div className="col-lg-8 hackathons-search-block">
@@ -174,7 +174,7 @@ export default function HackathonsPage() {
             </div>
           )}
         </div>
-      </section>
+      </main>
       <Footer />
     </div>
   );

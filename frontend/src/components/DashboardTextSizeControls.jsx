@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { FaUniversalAccess } from "react-icons/fa";
 import {
   getDashboardFontStep,
   initDashboardFontStepFromStorage,
@@ -82,7 +83,7 @@ export default function DashboardTextSizeControls({ variant = "topbar" }) {
           aria-controls={`${inputId}-panel`}
           aria-label="Text size (accessibility)"
         >
-          <i className="fas fa-universal-access" style={{ fontSize: 18, lineHeight: 1 }} aria-hidden="true" />
+          <FaUniversalAccess style={{ fontSize: 18, lineHeight: 1 }} aria-hidden="true" />
         </button>
 
         {open && (

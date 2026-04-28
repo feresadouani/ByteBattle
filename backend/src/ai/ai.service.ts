@@ -22,34 +22,34 @@ export class AiService {
         statement: string;
         testCases: Array<{ input: string; expectedOutput: string }>;
     }> = [
-        {
-            difficulty: Difficulty.EASY,
-            languages: ['javascript', 'python', 'java', 'cpp'],
-            statement: 'Write a function that returns the sum of all elements in an array.',
-            testCases: [
-                { input: '[1, 2, 3]', expectedOutput: '6' },
-                { input: '[-1, 0, 1]', expectedOutput: '0' },
-            ],
-        },
-        {
-            difficulty: Difficulty.MEDIUM,
-            languages: ['javascript', 'python'],
-            statement: 'Implement a function that checks if a string is a palindrome, ignoring spaces and capitalization.',
-            testCases: [
-                { input: '"A man a plan a canal Panama"', expectedOutput: 'true' },
-                { input: '"hello"', expectedOutput: 'false' },
-            ],
-        },
-        {
-            difficulty: Difficulty.HARD,
-            languages: ['javascript', 'python'],
-            statement: 'Write an algorithm to find the longest substring without repeating characters.',
-            testCases: [
-                { input: '"abcabcbb"', expectedOutput: '3' },
-                { input: '"bbbbb"', expectedOutput: '1' },
-            ],
-        },
-    ];
+            {
+                difficulty: Difficulty.EASY,
+                languages: ['javascript', 'python', 'java', 'cpp'],
+                statement: 'Write a function that returns the sum of all elements in an array.',
+                testCases: [
+                    { input: '[1, 2, 3]', expectedOutput: '6' },
+                    { input: '[-1, 0, 1]', expectedOutput: '0' },
+                ],
+            },
+            {
+                difficulty: Difficulty.MEDIUM,
+                languages: ['javascript', 'python'],
+                statement: 'Implement a function that checks if a string is a palindrome, ignoring spaces and capitalization.',
+                testCases: [
+                    { input: '"A man a plan a canal Panama"', expectedOutput: 'true' },
+                    { input: '"hello"', expectedOutput: 'false' },
+                ],
+            },
+            {
+                difficulty: Difficulty.HARD,
+                languages: ['javascript', 'python'],
+                statement: 'Write an algorithm to find the longest substring without repeating characters.',
+                testCases: [
+                    { input: '"abcabcbb"', expectedOutput: '3' },
+                    { input: '"bbbbb"', expectedOutput: '1' },
+                ],
+            },
+        ];
 
     async generateProblem(language: string, difficulty: Difficulty): Promise<GeneratedProblem> {
         if (this.gemini) {
@@ -101,6 +101,7 @@ Reply only with the JSON object.`;
                 })),
         };
     }
+
 
     private parseJsonFromResponse(text: string): Partial<GeneratedProblem> | null {
         try {

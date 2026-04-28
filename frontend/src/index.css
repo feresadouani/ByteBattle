@@ -1,5 +1,4 @@
 /* Base reset - template (assets/css/style.css) handles the rest */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
 * {
   box-sizing: border-box;
@@ -8,7 +7,7 @@
 html,
 body,
 .body_bg {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', Roboto, Arial, sans-serif;
   margin: 0;
   padding: 0;
   min-height: 100vh;
@@ -25,7 +24,7 @@ body,
 .body_bg .btn_2,
 .body_bg p,
 .body_bg a {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
 /* Latest War / Open War challenge – Poppins */
@@ -40,5 +39,5 @@ body,
 .body_bg .Latest_War .war_date,
 .body_bg .Latest_War .war_date p,
 .body_bg .Latest_War .latest_war_list {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', Roboto, Arial, sans-serif;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FaCode, FaGamepad, FaLanguage, FaLock, FaStopwatch } from 'react-icons/fa';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -189,7 +190,7 @@ export default function SoloModePage() {
                                                     {stage.difficulty || 'EASY'}
                                                 </span>
                                                 <div className="game-card-icon">
-                                                    <i className="fas fa-code"></i>
+                                                    <FaCode aria-hidden="true" />
                                                 </div>
                                             </div>
 
@@ -197,11 +198,11 @@ export default function SoloModePage() {
 
                                             <div className="game-stats">
                                                 <div className="stat-item">
-                                                    <i className="fas fa-stopwatch"></i>
+                                                    <FaStopwatch aria-hidden="true" />
                                                     <span>{stage.timeLimit || 30} min</span>
                                                 </div>
                                                 <div className="stat-item">
-                                                    <i className="fas fa-language"></i>
+                                                    <FaLanguage aria-hidden="true" />
                                                     <span>{stage.language || 'Any'}</span>
                                                 </div>
                                             </div>
@@ -217,12 +218,12 @@ export default function SoloModePage() {
                                                 {stage.status === 'LOCKED' ? (
                                                     <button type="button" className="play-btn play-btn-disabled" disabled>
                                                         <span>Locked</span>
-                                                        <i className="fas fa-lock"></i>
+                                                        <FaLock aria-hidden="true" />
                                                     </button>
                                                 ) : (
                                                     <Link to={`/solo/stage/${stage._id}`} className="play-btn">
                                                         <span>{stage.status === 'COMPLETED' ? 'Replay' : 'Play'}</span>
-                                                        <i className="fas fa-gamepad"></i>
+                                                        <FaGamepad aria-hidden="true" />
                                                     </Link>
                                                 )}
                                             </div>

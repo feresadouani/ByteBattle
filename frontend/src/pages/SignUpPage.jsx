@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config/api';
 import './AuthGame.css';
-import logo from '../assets/img/logo.png';
+import logo from '../assets/img/logo-optimized.webp';
 
 const PARTICLES = [
   { symbol: '</>', left: '5%', duration: '20s', delay: '0s', size: 13 },
