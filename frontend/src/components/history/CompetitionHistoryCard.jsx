@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FaChevronDown, FaChevronUp } from 'react-icons/fa';
 import { API_BASE_URL, DEFAULT_AVATAR_URL } from '../../config/api';
 import './HistoryCard.css';
 
@@ -103,7 +104,11 @@ export default function CompetitionHistoryCard({ competition, currentUserId }) {
                     <div className={`result-badge ${resultText.toLowerCase().replace(' ', '-')}`}>
                         {resultText}
                     </div>
-                    <i className={`fas fa-chevron-${isExpanded ? 'up' : 'down'} expand-icon`} />
+                    {isExpanded ? (
+                        <FaChevronUp className="expand-icon" aria-hidden="true" />
+                    ) : (
+                        <FaChevronDown className="expand-icon" aria-hidden="true" />
+                    )}
                 </div>
             </div>
             

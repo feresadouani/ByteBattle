@@ -11,6 +11,7 @@ pipeline {
 
     environment {
         CI_NODE_IMAGE = 'node:22-bookworm'
+        SONAR_SCANNER_HOME = tool 'SonarScanner'
     }
 
     options {
@@ -33,8 +34,25 @@ pipeline {
                       -v "$WORKSPACE:/workspace" \
                       -w /workspace/backend \
                       "$CI_NODE_IMAGE" \
-                      bash -ce "npm ci --no-audit --no-fund && npm run build && JEST_JUNIT_OUTPUT_DIR=reports JEST_JUNIT_OUTPUT_NAME=junit.xml npm run test:ci"
+                      bash -ce "npm ci --no-audit --no-fund && npm run build && JEST_JUNIT_OUTPUT_DIR=reports JEST_JUNIT_OUTPUT_NAME=junit.xml npm run test:ci -- --silent"
                 '''
+            }
+        }
+
+        stage('SonarQube analysis (backend)') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        "$SONAR_SCANNER_HOME/bin/sonar-scanner" \
+                          -Dsonar.projectKey=pi \
+                          -Dsonar.projectName=pi \
+                          -Dsonar.projectBaseDir=backend \
+                          -Dsonar.sources=src \
+                          -Dsonar.tests=src \
+                          -Dsonar.test.inclusions=src/**/*.spec.ts \
+                          -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+                    '''
+                }
             }
         }
     }

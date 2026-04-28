@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import logoImg from '../assets/img/logo.png';
+import { FaFacebookF, FaInstagram, FaYoutube } from 'react-icons/fa';
+import { FaXTwitter } from 'react-icons/fa6';
+import logoImg from '../assets/img/logo-optimized.webp';
 
 export default function Footer() {
   return (
@@ -46,10 +48,10 @@ export default function Footer() {
               <section className="single_footer_part social_part" aria-labelledby="follow-us">
                 <h3 id="follow-us">Follow</h3>
                 <ul className="list-unstyled social_list">
-                  <li><a href="#" aria-label="Follow us on Facebook"><i className="fab fa-facebook-f" aria-hidden="true" /></a></li>
-                  <li><a href="#" aria-label="Follow us on Instagram"><i className="fab fa-instagram" aria-hidden="true" /></a></li>
-                  <li><a href="#" aria-label="Follow us on X (formerly Twitter)"><i className="fab fa-x-twitter" aria-hidden="true" /></a></li>
-                  <li><a href="#" aria-label="Follow us on YouTube"><i className="fab fa-youtube" aria-hidden="true" /></a></li>
+                  <li><a href="#" aria-label="Follow us on Facebook"><FaFacebookF aria-hidden="true" /></a></li>
+                  <li><a href="#" aria-label="Follow us on Instagram"><FaInstagram aria-hidden="true" /></a></li>
+                  <li><a href="#" aria-label="Follow us on X (formerly Twitter)"><FaXTwitter aria-hidden="true" /></a></li>
+                  <li><a href="#" aria-label="Follow us on YouTube"><FaYoutube aria-hidden="true" /></a></li>
                 </ul>
               </section>
             </div>

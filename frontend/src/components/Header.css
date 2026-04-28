@@ -1,8 +1,7 @@
 /* Header : fond transparent en haut, transition au scroll */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
 .main_menu {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', Roboto, Arial, sans-serif;
   background-color: transparent;
   transition: background-color 0.35s ease, box-shadow 0.35s ease;
   position: -webkit-sticky;
@@ -14,7 +13,7 @@
 .main_menu .nav-link,
 .main_menu .btn_1,
 .main_menu .btn_2 {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
 /* Au scroll : tonalité alignée au thème (cyan / violet) */
@@ -117,6 +116,14 @@
 .main_menu .dropdown .dropdown-menu .dropdown-item:focus-visible {
   outline: 2px solid var(--loc-cyan, #00cfd5);
   outline-offset: -2px;
+}
+
+/* Keep dropdowns usable without Bootstrap JS/jQuery */
+.main_menu .nav-item.dropdown:hover > .dropdown-menu,
+.main_menu .nav-item.dropdown:focus-within > .dropdown-menu,
+.main_menu .dropdown:hover > .dropdown-menu,
+.main_menu .dropdown:focus-within > .dropdown-menu {
+  display: block;
 }
 
 /* ----- Text size accessibility control (navbar variant) ----- */
