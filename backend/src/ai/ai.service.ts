@@ -3,6 +3,7 @@ import { Difficulty } from '../competition/competition.entity';
 import { GoogleGenAI } from '@google/genai';
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
+const OPENROUTER_SUPPORT_TRIAGE_MODEL = 'google/gemma-4-31b-it:free';
 
 export interface GeneratedProblem {
     name: string;
@@ -15,6 +16,9 @@ export class AiService {
     private readonly gemini = process.env.GEMINI_API_KEY
         ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
         : null;
+    private readonly supportTriageOpenRouterApiKey = (process.env.OPENROUTER_SUPPORT_TRIAGE_API_KEY ?? '').trim();
+    private readonly supportTriageOpenRouterModel =
+        process.env.OPENROUTER_SUPPORT_TRIAGE_MODEL?.trim() || OPENROUTER_SUPPORT_TRIAGE_MODEL;
 
     private readonly fallbackProblems: Array<{
         difficulty: Difficulty;
@@ -184,7 +188,7 @@ Rules:
                 technicalReport: parsed.technicalReport || "Technical analysis complete.",
             };
         } catch (err) {
-            console.warn('[AiService] Gemini project evaluation error:', err.message);
+            console.warn('[AiService] Gemini project evaluation error:', (err as Error).message);
             const criteriaScores: Record<string, number> = {};
             gradingCriteria.forEach(c => criteriaScores[c.name] = 50);
             return {
@@ -417,5 +421,172 @@ Reply with only 1-2 sentences: a hint that points in the right direction (e.g. w
         }
 
         return { winnerId, verdict };
+    }
+
+    /**
+     * Triage a support ticket: classify category and suggest an admin reply.
+     */
+    async triageTicket(
+        subject: string,
+        messages: Array<{ senderRole: 'USER' | 'ADMIN'; senderName: string; message: string }>,
+    ): Promise<{ category: string; suggestedReply: string }> {
+        if (this.gemini) {
+            try {
+                const result = await this.triageWithGemini(subject, messages);
+                if (result) return result;
+            } catch (err) {
+                console.warn('[AiService] Gemini triage error, using fallback:', (err as Error).message);
+            }
+        }
+
+        try {
+            const result = await this.triageWithOpenRouter(subject, messages);
+            if (result) return result;
+        } catch (err) {
+            console.warn('[AiService] OpenRouter triage error, using fallback:', (err as Error).message);
+        }
+
+        return this.triageFallback(subject, messages);
+    }
+
+    private buildConversationContext(messages: Array<{ senderRole: 'USER' | 'ADMIN'; senderName: string; message: string }>): string {
+        if (!Array.isArray(messages) || messages.length === 0) return '';
+        return messages
+            .map((msg) => `[${msg.senderRole === 'ADMIN' ? 'Admin' : 'User'} - ${msg.senderName}]: ${msg.message}`)
+            .join('\n\n');
+    }
+
+    private async triageWithGemini(
+        subject: string,
+        messages: Array<{ senderRole: 'USER' | 'ADMIN'; senderName: string; message: string }>,
+    ): Promise<{ category: string; suggestedReply: string } | null> {
+        const conversationContext = this.buildConversationContext(messages);
+        const prompt = `You are a support triage assistant for a coding education platform called "League of Code".
+A user submitted the following support ticket:
+
+Subject: ${subject}
+
+Conversation:
+${conversationContext}
+
+Your tasks:
+1. Classify the ticket into EXACTLY ONE of these categories: "Bug", "Feature Request", "Question", "Other"
+2. Write a professional, friendly suggested reply for the admin to send to the user (2-4 sentences). Address the user directly, acknowledge their issue, and offer a helpful next step.
+
+Reply with ONLY a valid JSON object (no markdown, no code block):
+{"category":"Bug|Feature Request|Question|Other","suggestedReply":"Your suggested reply here."}`;
+
+        const response = await this.gemini!.models.generateContent({
+            model: GEMINI_MODEL,
+            contents: prompt,
+        });
+
+        const text = response?.text?.trim();
+        if (!text) return null;
+
+        const parsed = this.parseJsonFromResponse(text) as Partial<{ category: string; suggestedReply: string }> | null;
+        if (!parsed || !parsed.category || !parsed.suggestedReply) return null;
+
+        const validCategories = ['Bug', 'Feature Request', 'Question', 'Other'];
+        const category = validCategories.includes(parsed.category) ? parsed.category : 'Other';
+
+        return {
+            category,
+            suggestedReply: String(parsed.suggestedReply).trim(),
+        };
+    }
+
+    private async triageWithOpenRouter(
+        subject: string,
+        messages: Array<{ senderRole: 'USER' | 'ADMIN'; senderName: string; message: string }>,
+    ): Promise<{ category: string; suggestedReply: string } | null> {
+        if (!this.supportTriageOpenRouterApiKey) return null;
+
+        const conversationContext = this.buildConversationContext(messages);
+        const prompt = `You are a support triage assistant for a coding education platform called "League of Code".
+A user submitted the following support ticket:
+
+Subject: ${subject}
+
+Conversation:
+${conversationContext}
+
+Your tasks:
+1. Classify the ticket into EXACTLY ONE of these categories: "Bug", "Feature Request", "Question", "Other"
+2. Write a professional, friendly suggested reply for the admin to send to the user (2-4 sentences). Address the user directly, acknowledge their issue, and offer a helpful next step.
+
+Reply with ONLY a valid JSON object (no markdown, no code block):
+{"category":"Bug|Feature Request|Question|Other","suggestedReply":"Your suggested reply here."}`;
+
+        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${this.supportTriageOpenRouterApiKey}`,
+                'Content-Type': 'application/json',
+                'HTTP-Referer': process.env.OPENROUTER_HTTP_REFERER?.trim() || 'http://localhost',
+                'X-Title': 'League of Code',
+            },
+            body: JSON.stringify({
+                model: this.supportTriageOpenRouterModel,
+                messages: [{ role: 'user', content: prompt }],
+                temperature: 0.2,
+            }),
+        });
+
+        const raw = await response.text();
+        if (!response.ok) {
+            throw new Error(`OpenRouter request failed with ${response.status}: ${raw.slice(0, 200)}`);
+        }
+
+        let data: any;
+        try {
+            data = JSON.parse(raw);
+        } catch {
+            throw new Error('OpenRouter returned invalid JSON');
+        }
+
+        const content = data?.choices?.[0]?.message?.content;
+        const text = typeof content === 'string'
+            ? content.trim()
+            : Array.isArray(content)
+                ? content.map((part: { text?: string }) => part?.text ?? '').join('').trim()
+                : '';
+
+        if (!text) return null;
+
+        const parsed = this.parseJsonFromResponse(text) as Partial<{ category: string; suggestedReply: string }> | null;
+        if (!parsed || !parsed.category || !parsed.suggestedReply) return null;
+
+        const validCategories = ['Bug', 'Feature Request', 'Question', 'Other'];
+        const category = validCategories.includes(parsed.category) ? parsed.category : 'Other';
+
+        return {
+            category,
+            suggestedReply: String(parsed.suggestedReply).trim(),
+        };
+    }
+
+    private triageFallback(subject: string, messages: Array<{ senderRole: 'USER' | 'ADMIN'; senderName: string; message: string }>): { category: string; suggestedReply: string } {
+        const lower = subject.toLowerCase();
+        let category = 'Other';
+        if (lower.includes('bug') || lower.includes('error') || lower.includes('crash') || lower.includes('broken') || lower.includes('fail')) {
+            category = 'Bug';
+        } else if (lower.includes('feature') || lower.includes('request') || lower.includes('suggestion') || lower.includes('add') || lower.includes('improve')) {
+            category = 'Feature Request';
+        } else if (lower.includes('how') || lower.includes('what') || lower.includes('why') || lower.includes('when') || lower.includes('?')) {
+            category = 'Question';
+        }
+
+        const replies: Record<string, string> = {
+            Bug: 'Thank you for reporting this issue. We have received your report and our team will investigate it shortly. We will keep you updated on the progress.',
+            'Feature Request': 'Thank you for your suggestion! We appreciate your feedback and will consider this for a future update. Stay tuned for our upcoming releases.',
+            Question: 'Thank you for reaching out! We will look into your question and get back to you with a detailed answer as soon as possible.',
+            Other: 'Thank you for contacting us. We have received your message and a member of our team will respond to you shortly.',
+        };
+
+        return {
+            category,
+            suggestedReply: replies[category],
+        };
     }
 }

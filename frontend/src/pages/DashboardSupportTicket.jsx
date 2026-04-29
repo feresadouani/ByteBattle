@@ -45,6 +45,7 @@ export default function DashboardSupportTicket() {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [retriaging, setRetriaging] = useState(false);
   const threadRef = useRef(null);
   const shouldScrollRef = useRef(false);
   const socketRef = useRef(null);
@@ -139,6 +140,7 @@ export default function DashboardSupportTicket() {
   const claimedByMe = claimed && String(ticket.assignedAdminId) === myId;
   const isClosed = ticket?.status === 'CLOSED';
   const canReply = !isClosed && (!claimed || claimedByMe);
+  const isAdmin = String(user?.role) === 'ADMIN';
 
   const claim = async () => {
     try {
@@ -195,6 +197,27 @@ export default function DashboardSupportTicket() {
       await fetchTicket(false);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reopen ticket');
+    }
+  };
+
+  const retriage = async () => {
+    setRetriaging(true);
+    try {
+      const { data } = await axios.post(`${API}/support/tickets/${id}/retriage`, {}, { withCredentials: true });
+      setTicket(data);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Re-triage failed');
+    } finally {
+      setRetriaging(false);
+    }
+  };
+
+  const triageCategoryMeta = (category) => {
+    switch (category) {
+      case 'Bug':             return { icon: '🐛', color: '#dc3545', bg: 'rgba(220,53,69,0.1)',   label: 'Bug' };
+      case 'Feature Request': return { icon: '✨', color: '#0d6efd', bg: 'rgba(13,110,253,0.1)', label: 'Feature Request' };
+      case 'Question':        return { icon: '❓', color: '#fd7e14', bg: 'rgba(253,126,20,0.1)',  label: 'Question' };
+      default:                return { icon: '⚙️', color: '#6c757d', bg: 'rgba(108,117,125,0.1)',label: 'Other' };
     }
   };
 
@@ -321,6 +344,94 @@ export default function DashboardSupportTicket() {
                           disabled={sending || !canReply}
                         />
                       </div>
+
+                      {/* ── AI Triage Panel (admin only) ── */}
+                      {isAdmin && (
+                        <div
+                          style={{
+                            border: '1px solid rgba(99,102,241,0.3)',
+                            borderRadius: 12,
+                            background: 'linear-gradient(135deg, rgba(99,102,241,0.06) 0%, rgba(139,92,246,0.06) 100%)',
+                            padding: '14px 16px',
+                            marginBottom: 14,
+                          }}
+                        >
+                          {/* Header row */}
+                          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <div className="d-flex align-items-center gap-2">
+                              <span style={{ fontSize: 15, fontWeight: 700, color: '#7c3aed' }}>🤖 AI Triage</span>
+                              {ticket.triageCategory ? (() => {
+                                const meta = triageCategoryMeta(ticket.triageCategory);
+                                return (
+                                  <span
+                                    style={{
+                                      display: 'inline-flex', alignItems: 'center', gap: 5,
+                                      padding: '2px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                                      color: meta.color, background: meta.bg, border: `1px solid ${meta.color}`,
+                                    }}
+                                  >
+                                    {meta.icon} {meta.label}
+                                  </span>
+                                );
+                              })() : (
+                                <span className="text-muted" style={{ fontSize: 12 }}>Analyzing…</span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{
+                                fontSize: 12, padding: '3px 12px',
+                                border: '1px solid rgba(99,102,241,0.4)',
+                                color: '#7c3aed', background: 'transparent',
+                                borderRadius: 8,
+                              }}
+                              onClick={retriage}
+                              disabled={retriaging}
+                            >
+                              {retriaging ? (
+                                <><span className="spinner-border spinner-border-sm me-1" role="status" /> Re-analyzing…</>
+                              ) : '↻ Re-triage'}
+                            </button>
+                          </div>
+
+                          {/* Suggested reply */}
+                          {ticket.triageSuggestedReply ? (
+                            <>
+                              <div
+                                style={{
+                                  fontSize: 13, color: 'var(--bs-body-color, #212529)',
+                                  background: 'var(--bs-body-bg, #fff)',
+                                  border: '1px solid rgba(99,102,241,0.2)',
+                                  borderRadius: 8, padding: '10px 12px',
+                                  whiteSpace: 'pre-wrap', lineHeight: 1.55,
+                                  marginBottom: 8,
+                                }}
+                              >
+                                {ticket.triageSuggestedReply}
+                              </div>
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                style={{
+                                  fontSize: 12, padding: '4px 14px',
+                                  background: 'linear-gradient(135deg,#7c3aed,#4f46e5)',
+                                  color: '#fff', border: 'none', borderRadius: 8,
+                                }}
+                                onClick={() => setMessage(ticket.triageSuggestedReply)}
+                                disabled={!canReply}
+                              >
+                                📋 Use this reply
+                              </button>
+                            </>
+                          ) : (
+                            <div className="text-muted" style={{ fontSize: 12 }}>
+                              {retriaging ? 'Generating suggested reply…' : 'Suggested reply will appear here once analysis is complete.'}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <button className="btn btn-primary" type="submit" disabled={sending || !canReply}>
                         {sending ? 'Sending...' : 'Send'}
                       </button>
