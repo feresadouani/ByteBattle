@@ -41,6 +41,7 @@ import { AdminModule } from './admin/admin.module';
 import { SoloStageModule } from './solo-stage/solo-stage.module';
 import { SoloStage } from './solo-stage/solo-stage.entity';
 import { SoloStageProgress } from './solo-stage/solo-stage-progress.entity';
+import { MlModule } from './ml/ml.module';
 
 @Module({
   imports: [
@@ -92,6 +93,7 @@ import { SoloStageProgress } from './solo-stage/solo-stage-progress.entity';
     HackathonModule,
     AdminModule,
     SoloStageModule,
+    MlModule,
   ],
   controllers: [AppController],
   providers: [
