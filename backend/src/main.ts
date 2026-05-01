@@ -14,6 +14,7 @@ function collectCorsOrigins(): string[] {
   const origins = new Set<string>([
     'https://leagueofcode.vercel.app',
     'http://localhost:5173',
+    'http://192.168.1.194:30008',
     'http://192.168.1.195:30008',
   ]);
 
@@ -22,7 +23,6 @@ function collectCorsOrigins(): string[] {
     origins.add('http://127.0.0.1:5173');
     origins.add('http://localhost:3000');
     origins.add('http://127.0.0.1:3000');
-    origins.add('http://192.168.1.195:30008');
   }
 
   const single = process.env.FRONTEND_URL?.trim();
