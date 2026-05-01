@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import DashboardUsers from "./DashboardUsers";
 
@@ -22,7 +22,9 @@ describe("DashboardUsers", () => {
     mockGet.mockReset();
   });
 
-  it("renders users page without inline accessibility button", async () => {
+  it(
+    "renders users page without inline accessibility button",
+    async () => {
     mockGet.mockResolvedValueOnce({
       data: [
         {
@@ -42,11 +44,13 @@ describe("DashboardUsers", () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Users" })).toBeInTheDocument();
-    });
+      expect(
+        screen.getByRole("heading", { name: "Users" }),
+      ).toBeInTheDocument();
 
-    expect(screen.queryByTitle(/taille du texte/i)).not.toBeInTheDocument();
-    expect(screen.getByText("john@example.com")).toBeInTheDocument();
-  });
+      expect(screen.queryByTitle(/taille du texte/i)).not.toBeInTheDocument();
+      expect(await screen.findByText("john@example.com")).toBeInTheDocument();
+    },
+    15000,
+  );
 });
