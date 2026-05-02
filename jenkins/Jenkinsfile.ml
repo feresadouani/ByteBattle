@@ -1,6 +1,6 @@
 /**
  * CI + CD — Service ML (Python / FastAPI) dans un seul pipeline.
- * - CI : conteneur Python, dépendances, compileall, pytest + couverture Cobertura.
+ * - CI : conteneur Python, dépendances, compileall, pytest + couverture (XML compatible plugin Cobertura).
  * - CD : build image Docker, push Docker Hub, apply k8s + rollout ml-api.
  *
  * Prérequis Jenkins : Docker, credentials dockerhub + kubeconfig (comme les autres CD).
@@ -36,7 +36,7 @@ pipeline {
                       -v "$WORKSPACE:/workspace" \
                       -w /workspace/ml_service \
                       "$CI_PYTHON_IMAGE" \
-                      bash -ce "pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt && mkdir -p reports coverage && python -m compileall -q . && pytest --tb=short -q --junitxml=reports/junit.xml --cov=. --cov-report=term --cov-report=cobertura:coverage/cobertura.xml"
+                      bash -ce "pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt && mkdir -p reports coverage && python -m compileall -q . && pytest --tb=short -q --junitxml=reports/junit.xml --cov=. --cov-report=term --cov-report=xml:coverage/coverage.xml"
                 '''
             }
         }
@@ -90,7 +90,7 @@ pipeline {
             junit allowEmptyResults: true, testResults: 'ml_service/reports/junit.xml'
             archiveArtifacts allowEmptyArchive: true, artifacts: 'ml_service/coverage/**'
             recordCoverage(
-                tools: [[parser: 'COBERTURA', pattern: 'ml_service/coverage/cobertura.xml']],
+                tools: [[parser: 'COBERTURA', pattern: 'ml_service/coverage/coverage.xml']],
                 sourceCodeRetention: 'EVERY_BUILD'
             )
         }
