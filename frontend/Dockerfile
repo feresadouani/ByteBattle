@@ -11,9 +11,10 @@ ENV BACKEND_URL=${BACKEND_URL}
 RUN npm run build
 
 
-# Production avec nginx
+# Production avec nginx (try_files pour React Router — évite 404 au refresh)
 FROM nginx:alpine
 
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
