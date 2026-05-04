@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -300,7 +300,6 @@ export default function AssistantChatPage() {
   };
 
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
 
   return (
     <div className="body_bg">

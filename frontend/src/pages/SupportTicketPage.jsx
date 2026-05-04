@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import Header from '../components/Header';
@@ -115,7 +115,6 @@ export default function SupportTicketPage() {
   const messages = useMemo(() => (Array.isArray(ticket?.messages) ? ticket.messages : []), [ticket]);
 
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
 
   const send = async (e) => {
     e.preventDefault();

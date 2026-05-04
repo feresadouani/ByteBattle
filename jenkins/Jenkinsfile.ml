@@ -71,7 +71,7 @@ pipeline {
             }
         }
 
-      /*  stage('CD — Déploiement Kubernetes') {
+        stage('CD — Déploiement Kubernetes') {
             steps {
                 withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
                     sh '''
@@ -82,7 +82,7 @@ pipeline {
                     '''
                 }
             }
-        }*/
+        }
     }
 
     post {

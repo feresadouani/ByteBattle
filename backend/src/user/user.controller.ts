@@ -17,6 +17,12 @@ export class UserController {
     }
 
     @Public()
+    @Get('/leaderboard')
+    async getLeaderboardUsers() {
+        return this.userService.findAllForLeaderboard();
+    }
+
+    @Public()
     @Get("/by-email/:email")
     async getUserByEmail(@Param('email') email: string) {
         const user = await this.userService.findByEmail(email);

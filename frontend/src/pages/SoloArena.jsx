@@ -150,18 +150,6 @@ export default function SoloArena() {
         }
     };
 
-    if (!user) {
-        return (
-            <div className="body_bg">
-                <Header />
-                <main className="container py-5 mt-5 text-center text-white" id="main-content">
-                    <h1 className="h3">Please log in to access solo challenges</h1>
-                </main>
-                <Footer />
-            </div>
-        );
-    }
-
     if (loading) {
         return (
             <div className="body_bg">

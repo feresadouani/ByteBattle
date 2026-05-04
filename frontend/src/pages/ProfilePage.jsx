@@ -104,10 +104,6 @@ export default function ProfilePage() {
   const levelProgress = xpToNextLevel ? Math.min(100, Math.round((currentLevelXp / xpToNextLevel) * 100)) : 0;
 
   useEffect(() => {
-    if (!authLoading && !user) navigate('/login', { replace: true });
-  }, [user, authLoading, navigate]);
-
-  useEffect(() => {
     if (user) {
       setProfileForm({
         firstname: user.firstname || '',

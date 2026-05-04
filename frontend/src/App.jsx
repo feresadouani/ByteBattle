@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import ActiveCompetitionGuard from './components/ActiveCompetitionGuard';
+import RequireAuth from './components/RequireAuth';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -21,7 +22,6 @@ const SupportTicketPage = lazy(() => import('./pages/SupportTicketPage'));
 const SupportIncomingTicketsPage = lazy(() => import('./pages/SupportIncomingTicketsPage'));
 const ProjectReviewPage = lazy(() => import('./pages/ProjectReviewPage'));
 const HackathonsPage = lazy(() => import('./pages/HackathonsPage'));
-const HackathonDetailPage = lazy(() => import('./pages/HackathonDetailPage'));
 const DashboardHackathons = lazy(() => import('./pages/DashboardHackathons'));
 const DashboardHackathonSubmissions = lazy(() => import('./pages/DashboardHackathonSubmissions'));
 const AssistantChatPage = lazy(() => import('./pages/AssistantChatPage'));
@@ -50,6 +50,11 @@ const PageFallback = () => (
   </div>
 );
 
+function RedirectHackatonsDetail() {
+  const { id } = useParams();
+  return <Navigate to={`/hackathons/${id}`} replace />;
+}
+
 function App() {
   useEffect(() => {
     void import('./assets/css/style.css');
@@ -63,50 +68,55 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />
-          <Route path="/competitions" element={<CompetitionPage />} />
-          <Route path="/battle/:id" element={<BattleArena />} />
-          <Route path="/solo/:id" element={<SoloArena />} />
-          <Route path="/solo/stage/:id" element={<SoloStageArena />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/mode/solo" element={<SoloModePage />} />
-          <Route path="/challenges" element={<ChallengesPathPage />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
-          <Route path="/mode/queue" element={<QueueModePage />} />
-          <Route path="/quiz" element={<QuizSetupPage />} />
-          <Route path="/quiz/results/:resultId" element={<QuizResultsPage />} />
-          <Route path="/quiz/:quizId" element={<QuizPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/support" element={<SupportPage />} />
-          <Route path="/support/new" element={<SupportCreateTicketPage />} />
-          <Route path="/support/my" element={<SupportMyTicketsPage />} />
-          <Route path="/support/tickets/:id" element={<SupportTicketPage />} />
-          <Route path="/support/incoming" element={<SupportIncomingTicketsPage />} />
-          <Route path="/project-review" element={<ProjectReviewPage />} />
           <Route path="/hackathons" element={<HackathonsPage />} />
-          <Route path="/hackathons/:id" element={<HackathonDetailPage />} />
+          <Route path="/hackathons/:id" element={<HackathonsPage />} />
           <Route path="/hackatons" element={<Navigate to="/hackathons" replace />} />
-          <Route path="/assistant" element={<AssistantChatPage />} />
-          <Route path="/dashboard" element={<DashboardLayout />}>
-            <Route index element={<DashboardProjects />} />
-            <Route path="projects" element={<DashboardProjects />} />
-            <Route path="users" element={<DashboardUsers />} />
-            <Route path="challenges" element={<DashboardChallenges />} />
-            <Route path="solo-stages" element={<DashboardSoloStages />} />
-            <Route path="languages" element={<DashboardLanguages />} />
-            <Route path="ranks" element={<DashboardRanks />} />
-            <Route path="support" element={<DashboardSupport />} />
-            <Route
-              path="hackathons/:hackathonId/submissions"
-              element={<DashboardHackathonSubmissions />}
-            />
-            <Route path="hackathons" element={<DashboardHackathons />} />
-            <Route path="project-reviews" element={<DashboardProjectReviews />} />
-            <Route path="project-reviews/:id" element={<DashboardProjectReviewDetail />} />
-            <Route path="support/:id" element={<DashboardSupportTicket />} />
-            <Route path="path-levels" element={<DashboardPathLevels />} />
-            <Route path="badges" element={<DashboardBadges />} />
-            <Route path="analytics" element={<DashboardAnalytics />} />
+          <Route path="/hackatons/:id" element={<RedirectHackatonsDetail />} />
+
+          <Route element={<RequireAuth />}>
+            <Route path="/competitions" element={<CompetitionPage />} />
+            <Route path="/battle/:id" element={<BattleArena />} />
+            <Route path="/solo/:id" element={<SoloArena />} />
+            <Route path="/solo/stage/:id" element={<SoloStageArena />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/mode/solo" element={<SoloModePage />} />
+            <Route path="/challenges" element={<ChallengesPathPage />} />
+            <Route path="/mode/queue" element={<QueueModePage />} />
+            <Route path="/quiz" element={<QuizSetupPage />} />
+            <Route path="/quiz/results/:resultId" element={<QuizResultsPage />} />
+            <Route path="/quiz/:quizId" element={<QuizPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/support" element={<SupportPage />} />
+            <Route path="/support/new" element={<SupportCreateTicketPage />} />
+            <Route path="/support/my" element={<SupportMyTicketsPage />} />
+            <Route path="/support/tickets/:id" element={<SupportTicketPage />} />
+            <Route path="/support/incoming" element={<SupportIncomingTicketsPage />} />
+            <Route path="/project-review" element={<ProjectReviewPage />} />
+            <Route path="/assistant" element={<AssistantChatPage />} />
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<DashboardProjects />} />
+              <Route path="projects" element={<DashboardProjects />} />
+              <Route path="users" element={<DashboardUsers />} />
+              <Route path="challenges" element={<DashboardChallenges />} />
+              <Route path="solo-stages" element={<DashboardSoloStages />} />
+              <Route path="languages" element={<DashboardLanguages />} />
+              <Route path="ranks" element={<DashboardRanks />} />
+              <Route path="support" element={<DashboardSupport />} />
+              <Route
+                path="hackathons/:hackathonId/submissions"
+                element={<DashboardHackathonSubmissions />}
+              />
+              <Route path="hackathons" element={<DashboardHackathons />} />
+              <Route path="project-reviews" element={<DashboardProjectReviews />} />
+              <Route path="project-reviews/:id" element={<DashboardProjectReviewDetail />} />
+              <Route path="support/:id" element={<DashboardSupportTicket />} />
+              <Route path="path-levels" element={<DashboardPathLevels />} />
+              <Route path="badges" element={<DashboardBadges />} />
+              <Route path="analytics" element={<DashboardAnalytics />} />
+            </Route>
           </Route>
+
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

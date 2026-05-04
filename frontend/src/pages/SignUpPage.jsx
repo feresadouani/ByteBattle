@@ -1,8 +1,9 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config/api';
+import { resolvePostLoginRedirect } from '../utils/postLoginRedirect';
 import './AuthGame.css';
 import logo from '../assets/img/logo-optimized.webp';
 
@@ -23,6 +24,7 @@ const API = API_BASE_URL;
 
 export default function SignUpPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refetch } = useAuth();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -141,7 +143,8 @@ export default function SignUpPage() {
         { withCredentials: true }
       );
       await refetch();
-      navigate('/');
+      const { data: me } = await axios.get(`${API}/auth/me`, { withCredentials: true });
+      navigate(resolvePostLoginRedirect(me, location.state?.from), { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid or expired code.');
     } finally {
@@ -348,7 +351,14 @@ export default function SignUpPage() {
                 <div className="game-auth-or-line" />
               </div>
               <p className="game-auth-footer">
-                Already have an account? <Link to="/login" id="signup-login-link">Sign in →</Link>
+                Already have an account?{' '}
+                <Link
+                  to="/login"
+                  id="signup-login-link"
+                  state={location.state?.from ? { from: location.state.from } : undefined}
+                >
+                  Sign in →
+                </Link>
               </p>
             </div>
           )}
