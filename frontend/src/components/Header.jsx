@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { FaBars, FaHistory, FaSignOutAlt, FaTachometerAlt, FaUserCircle } from "react-icons/fa";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { FaBars, FaHistory, FaSignOutAlt, FaTachometerAlt, FaUserCircle, FaUser, FaGamepad, FaTrophy, FaCode, FaBrain, FaTicketAlt, FaInbox, FaListUl, FaRobot } from "react-icons/fa";
+import { GiPathDistance } from "react-icons/gi";
 import logoImg from "../assets/img/logo-optimized.webp";
 import { useAuth } from "../context/AuthContext";
 import { DEFAULT_AVATAR_URL, API_BASE_URL } from "../config/api";
@@ -61,8 +62,6 @@ export default function Header() {
                   src={logoImg}
                   alt="ByteBattle Logo"
                   className="header-logo"
-                  width={260}
-                  height={56}
                   fetchPriority="high"
                   decoding="async"
                 />
@@ -86,14 +85,14 @@ export default function Header() {
               >
                 <ul className="navbar-nav">
                   <li className="nav-item">
-                    <Link className="nav-link" to="/">
+                    <NavLink className="nav-link" to="/" end>
                       Home
-                    </Link>
+                    </NavLink>
                   </li>
                   <li className="nav-item">
-                    <Link className="nav-link" to="/competitions">
+                    <NavLink className="nav-link" to="/competitions">
                       Competitions
-                    </Link>
+                    </NavLink>
                   </li>
                   <li className="nav-item dropdown">
                     <a
@@ -111,29 +110,33 @@ export default function Header() {
                       className="dropdown-menu"
                       aria-labelledby="navbarDropdown"
                     >
-                      <Link className="dropdown-item" to="/mode/solo">
+                      <NavLink className="dropdown-item" to="/mode/solo">
+                        <FaUser className="icon" aria-hidden="true" />
                         Solo
-                      </Link>
-                      <Link className="dropdown-item" to="/challenges">
+                      </NavLink>
+                      <NavLink className="dropdown-item" to="/challenges">
+                        <GiPathDistance className="icon" aria-hidden="true" />
                         Challenge Path
-                      </Link>
-                      <Link className="dropdown-item" to="/mode/queue">
+                      </NavLink>
+                      <NavLink className="dropdown-item" to="/mode/queue">
+                        <FaGamepad className="icon" aria-hidden="true" />
                         Queue
-                      </Link>
-    
-                      <Link className="dropdown-item" to="/hackathons">
+                      </NavLink>
+                      <NavLink className="dropdown-item" to="/hackathons">
+                        <FaCode className="icon" aria-hidden="true" />
                         Hackathons
-                      </Link>
+                      </NavLink>
                       <div className="dropdown-divider" />
-                      <Link className="dropdown-item" to="/quiz">
+                      <NavLink className="dropdown-item" to="/quiz">
+                        <FaBrain className="icon" aria-hidden="true" />
                         Quiz
-                      </Link>
+                      </NavLink>
                     </div>
                   </li>
                   <li className="nav-item">
-                    <Link className="nav-link" to="/leaderboard">
+                    <NavLink className="nav-link" to="/leaderboard">
                       LeaderBoard
-                    </Link>
+                    </NavLink>
                   </li>
                   <li className="nav-item dropdown">
                     <a
@@ -152,43 +155,46 @@ export default function Header() {
                       aria-labelledby="supportDropdown"
                     >
                       <li>
-                        <Link className="dropdown-item" to="/support/new">
+                        <NavLink className="dropdown-item" to="/support/new">
+                          <FaTicketAlt className="icon" aria-hidden="true" />
                           Create Ticket
-                        </Link>
+                        </NavLink>
                       </li>
                       <li>
-                        <Link className="dropdown-item" to="/support/my">
+                        <NavLink className="dropdown-item" to="/support/my">
+                          <FaListUl className="icon" aria-hidden="true" />
                           View My Tickets
-                        </Link>
+                        </NavLink>
                       </li>
                       {user?.role === "ADMIN" && (
                         <li>
-                          <Link
+                          <NavLink
                             className="dropdown-item"
                             to="/support/incoming"
                           >
+                            <FaInbox className="icon" aria-hidden="true" />
                             Incoming Tickets
-                          </Link>
+                          </NavLink>
                         </li>
                       )}
                     </ul>
                   </li>
                   <li className="nav-item">
-                    <Link className="nav-link" to="/assistant">
+                    <NavLink className="nav-link" to="/assistant">
                       Assistant
-                    </Link>
+                    </NavLink>
                   </li>
                   {!user && (
                     <>
                       <li className="nav-item d-sm-none">
-                        <Link className="nav-link" to="/login">
+                        <NavLink className="nav-link" to="/login">
                           Login
-                        </Link>
+                        </NavLink>
                       </li>
                       <li className="nav-item d-sm-none">
-                        <Link className="nav-link" to="/signup">
+                        <NavLink className="nav-link" to="/signup">
                           Sign up
-                        </Link>
+                        </NavLink>
                       </li>
                     </>
                   )}
@@ -218,6 +224,7 @@ export default function Header() {
                         display: "flex",
                         alignItems: "center",
                         gap: "8px",
+                        borderRadius: "50px"
                       }}
                     >
                       <img

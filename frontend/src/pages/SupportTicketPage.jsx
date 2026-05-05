@@ -292,7 +292,7 @@ export default function SupportTicketPage() {
                             placeholder={isClosed ? 'Ticket is closed. Reopen to continue.' : 'Write a reply...'}
                             disabled={sending || isClosed}
                           />
-                          <button className="btn_1" type="submit" disabled={sending || isClosed}>
+                          <button className="btn_1 support-send-btn" type="submit" disabled={sending || isClosed}>
                             {sending ? 'Sending...' : 'Send'}
                           </button>
                         </div>

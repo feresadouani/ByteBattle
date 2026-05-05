@@ -38,3 +38,127 @@
   max-height: 140px;
 }
 
+/* ── Shared size token for all footer buttons ── */
+.solo-stage-footer .btn_1,
+.solo-stage-footer .btn-success,
+.solo-stage-footer .btn-outline-light {
+  height: 46px;
+  min-width: 140px;
+  padding: 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Aclonica", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: 0.4px;
+  border-radius: 0;
+  text-transform: capitalize;
+  transition: background-position 0.4s ease-in-out, background-color 0.3s ease,
+    box-shadow 0.3s ease, transform 0.2s ease, color 0.2s ease;
+}
+
+/* Submit Solution - site's signature red→magenta gradient */
+.solo-stage-footer .btn_1 {
+  background-image: linear-gradient(to left, #ff0000 0%, #c6019a 51%, #ff0000 100%);
+  background-size: 200% auto;
+  border: 1px solid transparent;
+  color: #fff !important;
+  box-shadow: 0 4px 18px rgba(198, 1, 154, 0.3);
+}
+
+.solo-stage-footer .btn_1:hover {
+  background-position: right center;
+  color: #fff !important;
+  box-shadow: 0 6px 28px rgba(198, 1, 154, 0.5);
+  transform: translateY(-2px);
+}
+
+.solo-stage-footer .btn_1:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 10px rgba(198, 1, 154, 0.4);
+}
+
+.solo-stage-footer .btn_1:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+
+/* Run Button - site cyan accent */
+.solo-stage-footer .btn-success {
+  background: transparent;
+  border: 2px solid #00cfd5;
+  color: #00cfd5;
+}
+
+.solo-stage-footer .btn-success:hover {
+  background: #00cfd5;
+  color: #0a0a0f !important;
+  box-shadow: 0 0 18px rgba(0, 207, 213, 0.45);
+  transform: translateY(-2px);
+}
+
+.solo-stage-footer .btn-success:active {
+  transform: translateY(0);
+}
+
+.solo-stage-footer .btn-success:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Back to Stages Button - muted outline */
+.solo-stage-footer .btn-outline-light {
+  background: transparent;
+  border: 1px solid rgba(200, 205, 220, 0.3);
+  color: rgba(200, 205, 220, 0.75);
+}
+
+.solo-stage-footer .btn-outline-light:hover {
+  border-color: rgba(200, 205, 220, 0.65);
+  color: #fff;
+  background: rgba(200, 205, 220, 0.08);
+  transform: translateY(-2px);
+}
+
+.solo-stage-footer .btn-outline-light:active {
+  transform: translateY(0);
+}
+
+/* Button Container Layout */
+.solo-stage-footer .d-flex.justify-content-between {
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.solo-stage-footer .d-flex.align-items-center.gap-4 {
+  gap: 20px !important;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .solo-stage-footer .btn_1,
+  .solo-stage-footer .btn-success,
+  .solo-stage-footer .btn-outline-light {
+    padding: 10px 20px;
+    font-size: 13px;
+    width: 100%;
+  }
+
+  .solo-stage-footer .d-flex.justify-content-between {
+    flex-direction: column;
+  }
+
+  .solo-stage-footer .d-flex.align-items-center {
+    width: 100%;
+  }
+
+  .solo-stage-footer .d-flex.align-items-center > * {
+    flex: 1;
+  }
+}
+
