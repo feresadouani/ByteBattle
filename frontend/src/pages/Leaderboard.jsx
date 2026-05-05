@@ -35,7 +35,7 @@ export default function Leaderboard() {
 
         // Fetch users and languages in parallel
         const [usersRes, langsRes] = await Promise.all([
-          axios.get(`${API}/user/all`, { withCredentials: true }),
+          axios.get(`${API}/user/leaderboard`, { withCredentials: true }),
           axios.get(`${API}/languages`, { withCredentials: true }),
         ]);
 

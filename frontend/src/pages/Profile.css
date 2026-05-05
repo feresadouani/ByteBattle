@@ -1087,3 +1087,170 @@
     border-color: rgba(230, 0, 38, 0.35);
     color: #fff;
 }
+
+/* ── Coder Type card ─────────────────────────────────────────────── */
+.coder-type-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.coder-type-badge {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 20px;
+    border: 2px solid;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.coder-type-icon {
+    font-size: 2.4rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.coder-type-label {
+    display: block;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+}
+
+.coder-type-desc {
+    margin: 0;
+    font-size: 0.875rem;
+    color: rgba(255, 255, 255, 0.65);
+    line-height: 1.5;
+}
+
+.coder-type-stats {
+    display: flex;
+    gap: 12px;
+}
+
+.coder-type-stat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    gap: 4px;
+}
+
+.coder-type-stat-val {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.coder-type-stat-lbl {
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.45);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: center;
+}
+
+.coder-type-tip {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border-left: 3px solid rgba(230, 0, 38, 0.6);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.7);
+    line-height: 1.5;
+}
+
+.coder-type-tip-label {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(230, 0, 38, 0.85);
+    flex-shrink: 0;
+    padding-top: 2px;
+}
+
+.profile-hint--warn {
+    color: rgba(230, 160, 0, 0.8);
+}
+
+/* ── Coder Type — locked state ───────────────────────────────────── */
+.coder-type-locked {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 28px 16px;
+    text-align: center;
+}
+
+.coder-type-lock-icon {
+    font-size: 2.2rem;
+    filter: grayscale(1) opacity(0.5);
+}
+
+.coder-type-lock-title {
+    margin: 0;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.5);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.coder-type-lock-sub {
+    margin: 0;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.45);
+    line-height: 1.5;
+}
+
+.coder-type-lock-sub strong {
+    color: rgba(230, 0, 38, 0.8);
+}
+
+.coder-type-lock-bar-wrap {
+    width: 100%;
+    max-width: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.coder-type-lock-bar {
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 99px;
+    overflow: hidden;
+}
+
+.coder-type-lock-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #c00020, #e05f3f);
+    border-radius: 99px;
+    transition: width 0.6s ease;
+    min-width: 4px;
+}
+
+.coder-type-lock-count {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.3);
+    letter-spacing: 0.06em;
+}

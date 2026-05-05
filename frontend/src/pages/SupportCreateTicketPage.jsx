@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -22,7 +22,6 @@ export default function SupportCreateTicketPage() {
   const [error, setError] = useState(null);
 
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
 
   const submit = async (e) => {
     e.preventDefault();

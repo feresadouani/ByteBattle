@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, Patch } from '@nestjs/common';
 import { LanguageService } from './language.service';
 import { AuthGuard } from '../auth/auth.guard';
+import { Public } from '../auth/public.decorator';
 import { CreateLanguageDto } from './dto/create-language.dto';
 import { UpdateLanguageDto } from './dto/update-language.dto';
 
@@ -9,9 +10,9 @@ export class LanguageController {
     constructor(private languageService: LanguageService) { }
 
     /**
-     * Get all languages - Available to all authenticated users
+     * Get all languages — public (e.g. leaderboard filters without login)
      */
-    @UseGuards(AuthGuard)
+    @Public()
     @Get()
     async getAllLanguages() {
         return this.languageService.findAll();

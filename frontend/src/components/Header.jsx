@@ -52,9 +52,6 @@ export default function Header() {
 
   return (
     <header className={headerClass}>
-      <a href="#main-content" className="sr-only sr-only-focusable skip-link">
-        Skip to main content
-      </a>
       <div className="container">
         <div className="row align-items-center">
           <div className="col-lg-12">
@@ -138,52 +135,49 @@ export default function Header() {
                       LeaderBoard
                     </Link>
                   </li>
-                  {user && (
-                    <li className="nav-item dropdown">
-                      <a
-                        className="nav-link dropdown-toggle"
-                        href="#"
-                        id="supportDropdown"
-                        role="button"
-                        data-bs-toggle="dropdown"
-                        aria-expanded="false"
-                      >
-                        Support
-                      </a>
-                      <ul
-                        className="dropdown-menu"
-                        aria-labelledby="supportDropdown"
-                      >
+                  <li className="nav-item dropdown">
+                    <a
+                      className="nav-link dropdown-toggle"
+                      href="#"
+                      id="supportDropdown"
+                      role="button"
+                      data-toggle="dropdown"
+                      aria-haspopup="true"
+                      aria-expanded="false"
+                    >
+                      Support
+                    </a>
+                    <ul
+                      className="dropdown-menu"
+                      aria-labelledby="supportDropdown"
+                    >
+                      <li>
+                        <Link className="dropdown-item" to="/support/new">
+                          Create Ticket
+                        </Link>
+                      </li>
+                      <li>
+                        <Link className="dropdown-item" to="/support/my">
+                          View My Tickets
+                        </Link>
+                      </li>
+                      {user?.role === "ADMIN" && (
                         <li>
-                          <Link className="dropdown-item" to="/support/new">
-                            Create Ticket
+                          <Link
+                            className="dropdown-item"
+                            to="/support/incoming"
+                          >
+                            Incoming Tickets
                           </Link>
                         </li>
-                        <li>
-                          <Link className="dropdown-item" to="/support/my">
-                            View My Tickets
-                          </Link>
-                        </li>
-                        {user?.role === "ADMIN" && (
-                          <li>
-                            <Link
-                              className="dropdown-item"
-                              to="/support/incoming"
-                            >
-                              Incoming Tickets
-                            </Link>
-                          </li>
-                        )}
-                      </ul>
-                    </li>
-                  )}
-                  {user && (
-                    <li className="nav-item">
-                      <Link className="nav-link" to="/assistant">
-                        Assistant
-                      </Link>
-                    </li>
-                  )}
+                      )}
+                    </ul>
+                  </li>
+                  <li className="nav-item">
+                    <Link className="nav-link" to="/assistant">
+                      Assistant
+                    </Link>
+                  </li>
                   {!user && (
                     <>
                       <li className="nav-item d-sm-none">

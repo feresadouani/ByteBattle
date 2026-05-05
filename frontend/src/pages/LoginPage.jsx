@@ -1,8 +1,9 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config/api';
+import { resolvePostLoginRedirect } from '../utils/postLoginRedirect';
 import './AuthGame.css';
 import logo from '../assets/img/logo-optimized.webp';
 
@@ -24,6 +25,7 @@ const API = API_BASE_URL;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refetch } = useAuth();
 
   // ── Login state ──
@@ -99,8 +101,7 @@ export default function LoginPage() {
 
       await refetch();
       const { data: me } = await axios.get(`${API}/auth/me`, { withCredentials: true });
-      if (me?.role === 'ADMIN') navigate('/dashboard');
-      else navigate('/');
+      navigate(resolvePostLoginRedirect(me, location.state?.from), { replace: true });
     } catch (err) {
       const rawErrorData = err.response?.data;
       const apiMessage = String(
@@ -185,8 +186,7 @@ export default function LoginPage() {
       );
       await refetch();
       const { data } = await axios.get(`${API}/auth/me`, { withCredentials: true });
-      if (data?.role === 'ADMIN') navigate('/dashboard');
-      else navigate('/');
+      navigate(resolvePostLoginRedirect(data, location.state?.from), { replace: true });
     } catch (err) {
       setTwoFaError(err.response?.data?.message || 'Invalid or expired code.');
       if (useBackupCode) {
@@ -547,7 +547,13 @@ export default function LoginPage() {
 
                 <p className="game-auth-footer">
                   Don't have an account?{' '}
-                  <Link to="/signup" id="login-signup-link">Create one →</Link>
+                  <Link
+                    to="/signup"
+                    id="login-signup-link"
+                    state={location.state?.from ? { from: location.state.from } : undefined}
+                  >
+                    Create one →
+                  </Link>
                 </p>
               </>
             )}

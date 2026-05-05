@@ -43,7 +43,6 @@ export default function SupportIncomingTicketsPage() {
   const rows = useMemo(() => (Array.isArray(tickets) ? tickets : []), [tickets]);
 
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
   if (!isAdmin) return <Navigate to="/support" replace />;
 
   const claim = async (ticketId) => {

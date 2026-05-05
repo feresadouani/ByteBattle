@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { GoogleGenAI } from '@google/genai';
+import { CodeRunnerService } from '../code-runner/code-runner.service';
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
 
@@ -8,6 +9,8 @@ export class SoloStageAiService {
   private readonly gemini = process.env.GEMINI_API_KEY
     ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
     : null;
+
+  constructor(private readonly codeRunner: CodeRunnerService) {}
 
   async evaluateAndCoach(params: {
     title: string;
@@ -79,7 +82,48 @@ ${params.solution}`;
     }
   }
 
-  private fallback(params: { testCases: Array<{ expectedOutput: string }>; solution: string }) {
+  private async fallback(params: {
+    title: string;
+    problemStatement: string;
+    testCases: Array<{ input: string; expectedOutput: string }>;
+    language: string;
+    solution: string;
+  }) {
+    const supported = ['javascript', 'js', 'node', 'python', 'py'];
+    const language = String(params.language || 'javascript').toLowerCase();
+
+    if (supported.includes(language) && params.testCases.length > 0) {
+      const results = await Promise.all(
+        params.testCases.map(async (tc) => {
+          const runResult = await this.codeRunner.run(language, params.solution, tc.input);
+          const actual = String(runResult.stdout || '').replace(/\r\n/g, '\n').trim();
+          const expected = String(tc.expectedOutput || '').replace(/\r\n/g, '\n').trim();
+          const passed = runResult.error == null && runResult.exitCode === 0 && actual === expected;
+          return {
+            passed,
+            error: runResult.error,
+            exitCode: runResult.exitCode,
+            expected,
+            actual,
+            input: tc.input,
+          };
+        }),
+      );
+
+      const passedCount = results.filter((r) => r.passed).length;
+      const total = results.length;
+      const accuracy = total > 0 ? Math.round((passedCount / total) * 100) : 0;
+      const isCorrect = total > 0 && passedCount === total;
+      const firstFailure = results.find((r) => !r.passed);
+      const feedback = isCorrect
+        ? 'All test cases passed. Great job!'
+        : firstFailure?.error
+          ? `Your code failed on one or more test cases. Error: ${firstFailure.error}`
+          : `Your output did not match the expected value for input ${JSON.stringify(firstFailure?.input)}. Expected ${JSON.stringify(firstFailure?.expected)} but got ${JSON.stringify(firstFailure?.actual)}.`;
+
+      return { isCorrect, accuracy, feedback };
+    }
+
     let passed = 0;
     for (const tc of params.testCases || []) {
       const expected = (tc.expectedOutput || '').toLowerCase().trim();

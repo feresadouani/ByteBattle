@@ -14,6 +14,8 @@ function collectCorsOrigins(): string[] {
   const origins = new Set<string>([
     'https://leagueofcode.vercel.app',
     'http://localhost:5173',
+    'http://192.168.1.194:30008',
+    'http://192.168.1.195:30008',
   ]);
 
   if (process.env.NODE_ENV !== 'production') {
@@ -58,7 +60,7 @@ async function bootstrap() {
     });
   }
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 
   console.log(`Application is running on: ${await app.getUrl()}`);
 }

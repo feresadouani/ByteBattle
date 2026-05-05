@@ -113,17 +113,44 @@
   color: #e0e0e0;
 }
 
-.main_menu .dropdown .dropdown-menu .dropdown-item:focus-visible {
-  outline: 2px solid var(--loc-cyan, #00cfd5);
+.main_menu .dropdown .dropdown-menu .dropdown-item:focus-visible,
+.main_menu .dropdown .dropdown-menu button.dropdown-item:focus-visible {
+  outline: 2px solid #ffffff;
   outline-offset: -2px;
 }
 
-/* Keep dropdowns usable without Bootstrap JS/jQuery */
+/*
+ * Dropdowns: template (style.css) hides menus with transform: scale(1, 0) until :hover.
+ * On keyboard (Tab), :focus-within must apply the same “open” state so items stay visible.
+ */
 .main_menu .nav-item.dropdown:hover > .dropdown-menu,
 .main_menu .nav-item.dropdown:focus-within > .dropdown-menu,
 .main_menu .dropdown:hover > .dropdown-menu,
 .main_menu .dropdown:focus-within > .dropdown-menu {
-  display: block;
+  display: block !important;
+  transform: scale(1) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  overflow: visible !important;
+  pointer-events: auto;
+}
+
+@media (max-width: 991px) {
+  .main_menu .nav-item.dropdown:focus-within > .dropdown-menu,
+  .main_menu .dropdown:focus-within > .dropdown-menu {
+    display: block !important;
+    transform: scale(1) !important;
+  }
+}
+
+/* Tab navigation: white focus indicator on main navbar controls */
+.main_menu .navbar-brand:focus-visible,
+.main_menu .nav-link:focus-visible,
+.main_menu .navbar-toggler:focus-visible,
+.main_menu .btn_1:focus-visible,
+.main_menu .btn_2:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
 /* ----- Text size accessibility control (navbar variant) ----- */
@@ -154,6 +181,10 @@
 .header-text-size-trigger:focus-visible {
   outline: 2px solid var(--loc-cyan, #00cfd5);
   outline-offset: 2px;
+}
+
+.main_menu .header-text-size-trigger:focus-visible {
+  outline-color: #ffffff;
 }
 
 /* Dropdown panel */
@@ -236,6 +267,10 @@
   outline: 2px solid #6c63ff;
   outline-offset: 4px;
   border-radius: 4px;
+}
+
+.main_menu .header-textsize-range:focus-visible {
+  outline-color: #ffffff;
 }
 
 .header-textsize-range::-webkit-slider-runnable-track {
