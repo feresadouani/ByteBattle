@@ -16,6 +16,78 @@
   font-family: 'Poppins', 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
+/* ── Nav link hover & active indicator ── */
+.main_menu .main-menu-item .nav-item .nav-link {
+  position: relative;
+  color: rgba(220, 225, 240, 0.85);
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  padding: 6px 14px;
+  border-radius: 6px;
+  transition:
+    color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+/* Gradient underline bar */
+.main_menu .main-menu-item .nav-item .nav-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #ff0000, #c6019a);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Hover state */
+.main_menu .main-menu-item .nav-item .nav-link:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.07);
+  text-decoration: none !important;
+}
+
+.main_menu .main-menu-item .nav-item .nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* Active state — stays lit while on that page */
+.main_menu .main-menu-item .nav-item .nav-link.active {
+  color: #ffffff !important;
+  background-color: rgba(198, 1, 154, 0.12) !important;
+  text-decoration: none !important;
+}
+
+.main_menu .main-menu-item .nav-item .nav-link.active::after {
+  transform: scaleX(1);
+}
+
+/* Dropdown toggle — same hover, no underline bar */
+.main_menu .main-menu-item .nav-item.dropdown .nav-link.dropdown-toggle::after {
+  display: none;
+}
+
+.main_menu .main-menu-item .nav-item.dropdown .nav-link.dropdown-toggle {
+  color: rgba(220, 225, 240, 0.85);
+  font-size: 1.1rem;
+  padding: 6px 14px;
+  border-radius: 6px;
+  transition: color 0.25s ease, background-color 0.25s ease;
+}
+
+.main_menu .main-menu-item .nav-item.dropdown:hover .nav-link.dropdown-toggle,
+.main_menu .main-menu-item .nav-item.dropdown:focus-within .nav-link.dropdown-toggle {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+
+
 /* Au scroll : tonalité alignée au thème (cyan / violet) */
 .menu_fixed {
   background-color: var(--loc-header-scrolled, rgba(26, 26, 26, 0.96)) !important;
@@ -42,7 +114,7 @@
 /* Logo: larger size for better visibility */
 .main_menu .navbar-brand .header-logo,
 .main_menu .navbar-brand img {
-  max-height: 56px;
+  max-height: 130px;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -69,61 +141,134 @@
   align-items: center;
 }
 .dropdown-menu .icon {
-  margin-right: 8px;
+  margin-right: 10px;
   min-width: 18px;
   text-align: center;
-  opacity: 0.95;
+  opacity: 0.9;
+  flex-shrink: 0;
 }
 /* Ensure the top name in dropdown is white for readability */
 .dropdown-menu .dropdown-item-text.fw-bold {
   color: #ffffff;
 }
 
-/* WCAG: replace red dropdown with dark theme (white on red fails contrast) */
+/* ── Premium dropdown panel ── */
 .main_menu .dropdown .dropdown-menu {
-  background-color: var(--loc-dropdown-bg, #252532) !important;
-  border: 1px solid var(--loc-dropdown-border, #4a4a5e);
-  border-radius: var(--loc-radius-sm, 8px);
+  background: rgba(14, 14, 24, 0.96) !important;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-top: 2px solid transparent !important;
+  border-radius: 12px !important;
   box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.45),
-    0 0 0 1px rgba(0, 207, 213, 0.06);
+    0 20px 60px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(198, 1, 154, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  padding: 6px !important;
+  min-width: 210px;
+  /* Use background-image for the top gradient accent line — no position:relative needed */
+  background-image: linear-gradient(to right, #ff0000, #c6019a) !important;
+  background-size: 100% 2px !important;
+  background-repeat: no-repeat !important;
+  background-position: top !important;
 }
 
+/* Individual items */
 .main_menu .dropdown .dropdown-menu .dropdown-item,
 .main_menu .dropdown .dropdown-menu .dropdown-item-text {
-  color: #ffffff !important;
+  color: rgba(210, 215, 235, 0.85) !important;
   background-color: transparent !important;
+  border-radius: 8px;
+  padding: 9px 14px !important;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border-left: 2px solid transparent;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, padding-left 0.2s ease;
 }
 
 .main_menu .dropdown .dropdown-menu .dropdown-item:hover,
 .main_menu .dropdown .dropdown-menu .dropdown-item:focus {
-  background-color: var(--loc-dropdown-hover, #36364a) !important;
+  background: rgba(198, 1, 154, 0.13) !important;
   color: #ffffff !important;
+  border-left-color: #c6019a !important;
+  padding-left: 18px !important;
 }
 
+/* Active item (current page) */
+.main_menu .dropdown .dropdown-menu .dropdown-item.active {
+  background: rgba(198, 1, 154, 0.2) !important;
+  color: #ffffff !important;
+  border-left-color: #ff0000 !important;
+  padding-left: 18px !important;
+}
+
+
+
 .main_menu .dropdown .dropdown-menu .dropdown-divider {
-  border-top-color: var(--loc-dropdown-border, #4a4a5e);
-  /* Bootstrap default .5rem top/bottom — tighter so la barre colle au texte */
-  margin: 2px 0;
-  height: 0;
+  border: none;
+  height: 1px;
+  background: linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent);
+  margin: 6px 8px;
   opacity: 1;
 }
 
 .main_menu .dropdown .dropdown-menu .icon {
-  color: #e0e0e0;
+  color: rgba(198, 1, 154, 0.85);
+  font-size: 0.85rem;
+  transition: color 0.2s ease;
 }
 
-.main_menu .dropdown .dropdown-menu .dropdown-item:focus-visible {
-  outline: 2px solid var(--loc-cyan, #00cfd5);
+.main_menu .dropdown .dropdown-menu .dropdown-item:hover .icon,
+.main_menu .dropdown .dropdown-menu .dropdown-item:focus .icon,
+.main_menu .dropdown .dropdown-menu .dropdown-item.active .icon {
+  color: #ff6ec7;
+}
+
+.main_menu .dropdown .dropdown-menu .dropdown-item:focus-visible,
+.main_menu .dropdown .dropdown-menu button.dropdown-item:focus-visible {
+  outline: 2px solid #ffffff;
   outline-offset: -2px;
 }
 
-/* Keep dropdowns usable without Bootstrap JS/jQuery */
+/*
+ * Dropdowns: template (style.css) hides menus with transform: scale(1, 0) until :hover.
+ * On keyboard (Tab), :focus-within must apply the same “open” state so items stay visible.
+ */
 .main_menu .nav-item.dropdown:hover > .dropdown-menu,
 .main_menu .nav-item.dropdown:focus-within > .dropdown-menu,
 .main_menu .dropdown:hover > .dropdown-menu,
 .main_menu .dropdown:focus-within > .dropdown-menu {
-  display: block;
+  display: block !important;
+  transform: scale(1) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  overflow: visible !important;
+  pointer-events: auto;
+}
+
+/* Neutralise the old template's ::before underline so it doesn't conflict */
+.main_menu .main-menu-item .nav-item a::before {
+  display: none !important;
+}
+
+
+@media (max-width: 991px) {
+  .main_menu .nav-item.dropdown:focus-within > .dropdown-menu,
+  .main_menu .dropdown:focus-within > .dropdown-menu {
+    display: block !important;
+    transform: scale(1) !important;
+  }
+}
+
+/* Tab navigation: white focus indicator on main navbar controls */
+.main_menu .navbar-brand:focus-visible,
+.main_menu .nav-link:focus-visible,
+.main_menu .navbar-toggler:focus-visible,
+.main_menu .btn_1:focus-visible,
+.main_menu .btn_2:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
 /* ----- Text size accessibility control (navbar variant) ----- */
@@ -154,6 +299,10 @@
 .header-text-size-trigger:focus-visible {
   outline: 2px solid var(--loc-cyan, #00cfd5);
   outline-offset: 2px;
+}
+
+.main_menu .header-text-size-trigger:focus-visible {
+  outline-color: #ffffff;
 }
 
 /* Dropdown panel */
@@ -236,6 +385,10 @@
   outline: 2px solid #6c63ff;
   outline-offset: 4px;
   border-radius: 4px;
+}
+
+.main_menu .header-textsize-range:focus-visible {
+  outline-color: #ffffff;
 }
 
 .header-textsize-range::-webkit-slider-runnable-track {

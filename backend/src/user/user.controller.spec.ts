@@ -6,6 +6,7 @@ describe('UserController', () => {
   let controller: UserController;
   let userService: {
     findAll: jest.Mock;
+    findAllForLeaderboard: jest.Mock;
     findByEmail: jest.Mock;
     addRankToUser: jest.Mock;
     getUserRanks: jest.Mock;
@@ -21,6 +22,7 @@ describe('UserController', () => {
   beforeEach(async () => {
     userService = {
       findAll: jest.fn(),
+      findAllForLeaderboard: jest.fn(),
       findByEmail: jest.fn(),
       addRankToUser: jest.fn(),
       getUserRanks: jest.fn(),
@@ -53,6 +55,16 @@ describe('UserController', () => {
 
     expect(userService.findAll).toHaveBeenCalledTimes(1);
     expect(result).toEqual(users);
+  });
+
+  it('returns public leaderboard users from service', async () => {
+    const publicUsers = [{ email: 'a@loc.dev', firstname: 'A' }];
+    userService.findAllForLeaderboard.mockResolvedValue(publicUsers);
+
+    const result = await controller.getLeaderboardUsers();
+
+    expect(userService.findAllForLeaderboard).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(publicUsers);
   });
 
   it('getUserByEmail strips password field', async () => {

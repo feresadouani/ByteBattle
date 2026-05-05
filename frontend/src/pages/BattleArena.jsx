@@ -51,6 +51,7 @@ export default function BattleArena() {
     const [runInput, setRunInput] = useState('');
     const [runOutput, setRunOutput] = useState(null);
     const [runLoading, setRunLoading] = useState(false);
+    const [showGiveUpModal, setShowGiveUpModal] = useState(false);
 
     const socketRef = useRef(null);
     const editorContainerRef = useRef(null);
@@ -221,7 +222,7 @@ export default function BattleArena() {
         const compId = id;
         return () => {
             if (inProgressRef.current && !gaveUpRef.current && compId) {
-                axios.post(`${API}/competitions/${compId}/give-up`, {}, { withCredentials: true }).catch(() => {});
+                axios.post(`${API}/competitions/${compId}/give-up`, {}, { withCredentials: true }).catch(() => { });
             }
         };
     }, [id]);
@@ -402,8 +403,11 @@ export default function BattleArena() {
     };
 
     const handleGiveUp = async () => {
-        if (!window.confirm('Are you sure you want to give up? Your opponent will win.')) return;
+        setShowGiveUpModal(true);
+    };
 
+    const confirmGiveUp = async () => {
+        setShowGiveUpModal(false);
         try {
             gaveUpRef.current = true;
             const { data } = await axios.post(
@@ -572,6 +576,80 @@ export default function BattleArena() {
         <div className="body_bg">
             <Header />
 
+            {/* Give Up confirmation modal */}
+            {showGiveUpModal && (
+                <div
+                    className="cheat-alert-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="giveup-modal-title"
+                    onClick={(e) => { if (e.target === e.currentTarget) setShowGiveUpModal(false); }}
+                >
+                    <div className="cheat-alert-card" style={{ maxWidth: 420 }}>
+                        <div className="cheat-alert-icon" aria-hidden="true" style={{ color: '#f59e0b' }}>
+                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                                <line x1="12" y1="9" x2="12" y2="13" />
+                                <line x1="12" y1="17" x2="12.01" y2="17" />
+                            </svg>
+                        </div>
+                        <h2 id="giveup-modal-title" className="cheat-alert-title" style={{ color: '#f59e0b' }}>Give Up?</h2>
+                        <p className="cheat-alert-verdict" style={{ marginBottom: '8px' }}>
+                            Are you sure you want to give up?
+                        </p>
+                        <p className="cheat-alert-verdict" style={{ fontSize: '0.9rem', color: 'rgba(200,205,220,0.7)', marginBottom: '28px' }}>
+                            Your opponent will win by forfeit and you may lose ranking points.
+                        </p>
+                        <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+                            <button
+                                type="button"
+                                onClick={() => setShowGiveUpModal(false)}
+                                style={{
+                                    padding: '10px 28px',
+                                    background: 'rgba(255,255,255,0.08)',
+                                    border: '1px solid rgba(255,255,255,0.18)',
+                                    color: '#e9effa',
+                                    borderRadius: 0,
+                                    fontFamily: '"Aclonica", sans-serif',
+                                    fontWeight: 500,
+                                    fontSize: 14,
+                                    cursor: 'pointer',
+                                    transition: 'background 0.2s',
+                                    minWidth: 120,
+                                }}
+                                onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.14)'}
+                                onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={confirmGiveUp}
+                                style={{
+                                    padding: '10px 28px',
+                                    backgroundImage: 'linear-gradient(to left, #ff0000 0%, #c6019a 51%, #ff0000 100%)',
+                                    backgroundSize: '200% auto',
+                                    border: 'none',
+                                    color: '#fff',
+                                    borderRadius: 0,
+                                    fontFamily: '"Aclonica", sans-serif',
+                                    fontWeight: 500,
+                                    fontSize: 14,
+                                    cursor: 'pointer',
+                                    transition: 'background-position 0.4s ease, box-shadow 0.2s',
+                                    boxShadow: '0 4px 18px rgba(198,1,154,0.35)',
+                                    minWidth: 120,
+                                }}
+                                onMouseOver={e => { e.currentTarget.style.backgroundPosition = 'right center'; e.currentTarget.style.boxShadow = '0 6px 28px rgba(198,1,154,0.55)'; }}
+                                onMouseOut={e => { e.currentTarget.style.backgroundPosition = ''; e.currentTarget.style.boxShadow = '0 4px 18px rgba(198,1,154,0.35)'; }}
+                            >
+                                Yes, Give Up
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Custom cheat alert modal */}
             {cheatAlert && (
                 <div className="cheat-alert-overlay" role="alertdialog" aria-modal="true" aria-labelledby="cheat-alert-title" aria-describedby="cheat-alert-desc">
@@ -686,10 +764,10 @@ export default function BattleArena() {
                                         {isFinished ? (
                                             <span className="badge badge-success battle-status-badge" style={{ fontSize: '16px' }} role="status">
                                                 {!competition.winnerId
-                                                    ? 'Match nul'
+                                                    ? 'Draw'
                                                     : String(competition.winnerId) === myUserId
-                                                      ? 'Victoire !'
-                                                      : `Victoire de ${winnerFirstNameOrLabel() || 'l’adversaire'}`}
+                                                        ? 'Victory !'
+                                                        : `Victory of ${winnerFirstNameOrLabel() || 'the opponent'}`}
                                             </span>
                                         ) : (
                                             <span className="badge badge-warning battle-status-badge" style={{ fontSize: '16px' }} role="status">
@@ -867,7 +945,7 @@ export default function BattleArena() {
                                             }}>
                                                 {getMyRankResult().rankChanged === 'up' && 'PROMOTED '}
                                                 {getMyRankResult().rankChanged === 'down' && 'DEMOTED '}
-                                                
+
                                                 {getMyRankResult().rankChanged === 'up' && ' '}
                                             </h3>
                                             <p className="mb-3 small text-muted">{getMyRankResult().language}</p>
@@ -967,7 +1045,7 @@ export default function BattleArena() {
                                 )}
 
                                 <div className="mt-3 d-flex justify-content-between flex-wrap gap-2 battle-footer-actions">
-                                    <div className="d-flex flex-wrap align-items-center gap-2">
+                                    <div className="battle-action-btn-group">
                                         {!isFinished && (
                                             <>
                                                 <button
@@ -1006,28 +1084,28 @@ export default function BattleArena() {
                                                 >
                                                     Give Up
                                                 </button>
+                                                {isHost && (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-danger battle-action-btn"
+                                                        onClick={handleEnd}
+                                                        aria-label="End the competition as host"
+                                                    >
+                                                        End Competition
+                                                    </button>
+                                                )}
                                             </>
                                         )}
+                                        {isFinished && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline-light battle-action-btn"
+                                                onClick={() => navigate('/competitions')}
+                                            >
+                                                Back to Competitions
+                                            </button>
+                                        )}
                                     </div>
-                                    {isHost && !isFinished && (
-                                        <button
-                                            type="button"
-                                            className="btn btn-danger battle-action-btn"
-                                            onClick={handleEnd}
-                                            aria-label="End the competition as host"
-                                        >
-                                            End Competition
-                                        </button>
-                                    )}
-                                    {isFinished && (
-                                        <button
-                                            type="button"
-                                            className="btn btn-outline-light battle-action-btn"
-                                            onClick={() => navigate('/competitions')}
-                                        >
-                                            Back to Competitions
-                                        </button>
-                                    )}
                                 </div>
 
                             </div>

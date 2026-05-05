@@ -7,6 +7,7 @@ import { SupportTicket, SupportTicketStatus } from './support-ticket.entity';
 import { UserService } from '../user/user.service';
 import { SupportRealtimeService } from './support-realtime.service';
 import { UserRole } from '../user/User.entity';
+import { AiService } from '../ai/ai.service';
 
 describe('SupportService', () => {
   let service: SupportService;
@@ -22,6 +23,9 @@ describe('SupportService', () => {
     emitTicketUpdated: jest.Mock;
     emitNewIncomingTicket: jest.Mock;
   };
+  let aiService: {
+    triageTicket: jest.Mock;
+  };
 
   beforeEach(async () => {
     ticketRepo = {
@@ -36,6 +40,9 @@ describe('SupportService', () => {
       emitTicketUpdated: jest.fn(),
       emitNewIncomingTicket: jest.fn(),
     };
+    aiService = {
+      triageTicket: jest.fn().mockResolvedValue({ category: 'general', suggestedReply: '' }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -43,6 +50,7 @@ describe('SupportService', () => {
         { provide: getRepositoryToken(SupportTicket), useValue: ticketRepo },
         { provide: UserService, useValue: userService },
         { provide: SupportRealtimeService, useValue: realtime },
+        { provide: AiService, useValue: aiService },
       ],
     }).compile();
 

@@ -450,10 +450,6 @@ export default function DashboardLayout() {
 
   return (
     <div className={`wrapper ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
-      {/* Accessibility: skip link for keyboard users */}
-      <a href="#dashboard-main" className="visually-hidden-focusable">
-        Skip to main content
-      </a>
       {/* Topbar */}
       <header className="app-topbar" role="banner">
         <div className="container-fluid topbar-menu d-flex justify-content-between align-items-center flex-wrap">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -39,7 +39,6 @@ export default function SupportMyTicketsPage() {
   const rows = useMemo(() => (Array.isArray(tickets) ? tickets : []), [tickets]);
 
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
 
   return (
     <div className="body_bg">

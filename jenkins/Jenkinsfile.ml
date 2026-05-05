@@ -1,0 +1,104 @@
+/**
+ * CI + CD — Service ML (Python / FastAPI) dans un seul pipeline.
+ * - CI : conteneur Python, dépendances, compileall, pytest + couverture (XML compatible plugin Cobertura).
+ * - CD : build image Docker, push Docker Hub, apply k8s + rollout ml-api.
+ *
+ * Prérequis Jenkins : Docker, credentials dockerhub + kubeconfig (comme les autres CD).
+ * Adapter DOCKERHUB_REPO si besoin.
+ */
+pipeline {
+    agent any
+
+    environment {
+        CI_PYTHON_IMAGE = 'python:3.12-bookworm'
+        DOCKERHUB_REPO = 'feresadouani/ml-service'
+        IMAGE_TAG = "${env.BUILD_NUMBER}"
+        DOCKERHUB_CRED_ID = 'dockerhub'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds(abortPrevious: true)
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('CI — Python (tests & couverture)') {
+            steps {
+                sh '''
+                    set -e
+                    docker run --rm \
+                      -v "$WORKSPACE:/workspace" \
+                      -w /workspace/ml_service \
+                      "$CI_PYTHON_IMAGE" \
+                      bash -ce "pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt && mkdir -p reports coverage && python -m compileall -q . && pytest --tb=short -q --junitxml=reports/junit.xml --cov=. --cov-report=term --cov-report=xml:coverage/coverage.xml"
+                '''
+            }
+        }
+
+        stage('CD — Image Docker') {
+            steps {
+                dir('ml_service') {
+                    sh "docker build -t ${DOCKERHUB_REPO}:${IMAGE_TAG} ."
+                }
+            }
+        }
+
+        stage('CD — Login Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: "${DOCKERHUB_CRED_ID}",
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
+                }
+            }
+        }
+
+        stage('CD — Push image') {
+            steps {
+                sh "docker push ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+                sh "docker tag ${DOCKERHUB_REPO}:${IMAGE_TAG} ${DOCKERHUB_REPO}:latest"
+                sh "docker push ${DOCKERHUB_REPO}:latest"
+            }
+        }
+
+        stage('CD — Déploiement Kubernetes') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                    sh '''
+                        kubectl apply -f k8s/ml-deployment.yaml
+                        kubectl apply -f k8s/ml-service.yaml
+                        kubectl rollout restart deployment/ml-api
+                        kubectl rollout status deployment/ml-api --timeout=180s
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'ml_service/reports/junit.xml'
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'ml_service/coverage/**'
+            recordCoverage(
+                tools: [[parser: 'COBERTURA', pattern: 'ml_service/coverage/coverage.xml']],
+                sourceCodeRetention: 'EVERY_BUILD'
+            )
+        }
+        success {
+            echo "✅ CI+CD ML — ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+        }
+        failure {
+            echo "❌ Pipeline ML — échec : ${env.STAGE_NAME}"
+        }
+    }
+}
