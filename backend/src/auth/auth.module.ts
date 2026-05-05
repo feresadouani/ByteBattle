@@ -1,4 +1,4 @@
-import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { Global, Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthController } from './auth.controller';
@@ -19,6 +19,7 @@ function parseExpiresIn(value: string): number {
   return n * (multipliers[unit] ?? 1);
 }
 
+@Global()
 @Module({
   imports: [
     JwtModule.register({

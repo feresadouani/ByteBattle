@@ -150,18 +150,6 @@ export default function SoloArena() {
         }
     };
 
-    if (!user) {
-        return (
-            <div className="body_bg">
-                <Header />
-                <main className="container py-5 mt-5 text-center text-white" id="main-content">
-                    <h1 className="h3">Please log in to access solo challenges</h1>
-                </main>
-                <Footer />
-            </div>
-        );
-    }
-
     if (loading) {
         return (
             <div className="body_bg">
@@ -320,8 +308,8 @@ export default function SoloArena() {
                                     </div>
                                 )}
 
-                                <div className="mt-3 d-flex justify-content-between flex-wrap gap-2">
-                                    <div className="d-flex flex-wrap align-items-center gap-2">
+                                <div className="mt-3 d-flex justify-content-between flex-wrap gap-3">
+                                    <div className="d-flex flex-wrap align-items-center gap-4">
                                         <button type="button" className="btn btn_1" onClick={handleSubmit}>
                                             Submit Solution
                                         </button>

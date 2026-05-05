@@ -1,0 +1,104 @@
+/**
+ * CI — Frontend (Vite / React)
+ * - Build : obligatoire (vérifie que le projet compile).
+ * - Lint : exécuté après ; si des erreurs ESLint restent dans src/, le build reste vert
+ *   mais le stage est marqué UNSTABLE (voir console).
+ *
+ * Le déclenchement du job CD (cd-frontend) se configure dans Jenkins (paramètres du job,
+ * déclencheurs, ou plugin « build other projects »), pas dans ce script.
+ */
+pipeline {
+    agent any
+
+    environment {
+        CI_NODE_IMAGE = 'node:22-bookworm'
+        SONAR_SCANNER_HOME = tool 'SonarScanner'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds(abortPrevious: true)
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install + build') {
+            steps {
+                sh '''
+                    set -e
+                    docker run --rm \
+                      -v "$WORKSPACE:/workspace" \
+                      -w /workspace/frontend \
+                      "$CI_NODE_IMAGE" \
+                      bash -ce "npm ci --no-audit --no-fund && npm run build"
+                '''
+            }
+        }
+
+        stage('Unit tests') {
+            steps {
+                sh '''
+                    set -e
+                    docker run --rm \
+                      -v "$WORKSPACE:/workspace" \
+                      -w /workspace/frontend \
+                      "$CI_NODE_IMAGE" \
+                      bash -ce "npm ci --no-audit --no-fund && npm run test:ci"
+                '''
+            }
+        }
+
+        stage('ESLint (src)') {
+            steps {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    sh '''
+                        docker run --rm \
+                          -v "$WORKSPACE:/workspace" \
+                          -w /workspace/frontend \
+                          "$CI_NODE_IMAGE" \
+                          bash -ce "npm ci --no-audit --no-fund && npm run lint"
+                    '''
+                }
+            }
+        }
+
+        stage('SonarQube analysis (frontend)') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        "$SONAR_SCANNER_HOME/bin/sonar-scanner" \
+                          -Dsonar.projectKey=pi \
+                          -Dsonar.projectName=pi \
+                          -Dsonar.projectBaseDir=frontend \
+                          -Dsonar.sources=src \
+                          -Dsonar.tests=src \
+                          -Dsonar.test.inclusions=src/**/*.test.jsx,src/**/*.test.js \
+                          -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'frontend/reports/junit.xml'
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'frontend/coverage/**'
+            recordCoverage(
+                tools: [[parser: 'COBERTURA', pattern: 'frontend/coverage/cobertura-coverage.xml']],
+                sourceCodeRetention: 'EVERY_BUILD'
+            )
+        }
+        success {
+            echo '✅ CI frontend — build OK (voir stage ESLint si UNSTABLE)'
+        }
+        failure {
+            echo "❌ CI frontend — échec : ${env.STAGE_NAME}"
+        }
+    }
+}

@@ -288,8 +288,8 @@ export default function SoloStageArena() {
                   </div>
                 )}
 
-                <div className="mt-3 d-flex justify-content-between flex-wrap gap-2">
-                  <div className="d-flex flex-wrap align-items-center gap-2">
+                <div className="mt-3 d-flex justify-content-between flex-wrap gap-3">
+                  <div className="d-flex flex-wrap align-items-center gap-4">
                     <button type="button" className="btn btn_1" onClick={handleSubmit}>
                       Submit Solution
                     </button>

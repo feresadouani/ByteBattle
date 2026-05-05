@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
+import './CompetitionForm.css';
 
 const API = API_BASE_URL;
 
@@ -187,7 +188,7 @@ export default function CompetitionForm({ onClose, onSuccess }) {
                         </button>
                     </div>
                     <div className="modal-body">
-                        <p id="competition-form-desc" className="visually-hidden">
+                        <p id="competition-form-desc" className="sr-only">
                             Fill in the competition details. You can generate a problem with AI or write your own.
                         </p>
                         {error && (

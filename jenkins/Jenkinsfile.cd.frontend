@@ -1,0 +1,96 @@
+/**
+ * CD — Frontend : image Docker → Docker Hub
+ */
+pipeline {
+    agent any
+
+    environment {
+        DOCKERHUB_REPO = 'feresadouani/frontend'
+        IMAGE_TAG = "${env.BUILD_NUMBER}"
+        DOCKERHUB_CRED_ID = 'dockerhub'
+        /** Même IP que le navigateur + NodePort backend (30007). À adapter si besoin. */
+        BACKEND_PUBLIC_URL = 'http://192.168.1.194:30007'
+        VAGRANT_NODE_IP = '192.168.1.194'
+        PROMETHEUS_NODEPORT = '31443'
+        GRAFANA_NODEPORT = '31272'
+        PROMETHEUS_URL = "http://${VAGRANT_NODE_IP}:${PROMETHEUS_NODEPORT}"
+        GRAFANA_URL = "http://${VAGRANT_NODE_IP}:${GRAFANA_NODEPORT}"
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Docker build') {
+            steps {
+                dir('frontend') {
+                    sh """
+                        docker build \\
+                          --build-arg BACKEND_URL='${BACKEND_PUBLIC_URL}' \\
+                          -t ${DOCKERHUB_REPO}:${IMAGE_TAG} .
+                    """
+                }
+            }
+        }
+
+        stage('Login Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: "${DOCKERHUB_CRED_ID}",
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
+                }
+            }
+        }
+
+        stage('Push image') {
+            steps {
+                sh "docker push ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+                sh "docker tag ${DOCKERHUB_REPO}:${IMAGE_TAG} ${DOCKERHUB_REPO}:latest"
+                sh "docker push ${DOCKERHUB_REPO}:latest"
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                /** Secret file Jenkins, ID : kubeconfig (voir doc kubeconfig pour 192.168.1.195:6443) */
+                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                    sh '''
+                        kubectl apply -f k8s/
+                        kubectl rollout restart deployment/frontend
+                        kubectl rollout status deployment/frontend --timeout=180s
+                    '''
+                }
+            }
+        }
+
+        stage('Monitoring endpoints') {
+            steps {
+                echo "Prometheus: ${PROMETHEUS_URL}"
+                echo "Grafana: ${GRAFANA_URL}"
+                echo "Déploiement: kubectl apply -f k8s/ (Services annotés pour scrape). ServiceMonitor: monitoring/servicemonitor-pi-apps.yaml via pipeline backend/ML si CRD présent."
+                echo "Dashboard: monitoring/grafana-pi-apps-dashboard.json"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "✅ CD frontend — ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+        }
+        failure {
+            echo "❌ CD frontend — ${env.STAGE_NAME}"
+        }
+    }
+}

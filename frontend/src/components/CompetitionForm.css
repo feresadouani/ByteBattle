@@ -1,0 +1,133 @@
+.competition-form-overlay {
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.competition-form-modal {
+  border: 1px solid rgba(108, 99, 255, 0.25);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+}
+
+.competition-form-close {
+  font-size: 1.5rem;
+  opacity: 0.7;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.competition-form-close:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.competition-form-close:focus-visible {
+  outline: 2px solid rgba(108, 99, 255, 0.85);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Modal Footer Actions */
+.competition-form-modal .modal-footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+}
+
+/* Cancel Button */
+.competition-form-modal .modal-footer .btn-secondary {
+  min-width: 140px;
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e9effa;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.competition-form-modal .modal-footer .btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.competition-form-modal .modal-footer .btn-secondary:focus-visible {
+  outline: 2px solid rgba(108, 99, 255, 0.85);
+  outline-offset: 3px;
+}
+
+.competition-form-modal .modal-footer .btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Create Competition Button */
+.competition-form-modal .modal-footer .btn_1 {
+  min-width: 190px;
+  min-height: 56px;
+  padding: 0 32px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  color: #fff;
+  background: linear-gradient(to right, #ff0015, #d2008f);
+  transition: all 0.2s ease;
+  box-shadow: 0 8px 24px rgba(255, 0, 85, 0.25);
+}
+
+.competition-form-modal .modal-footer .btn_1:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(255, 0, 85, 0.4);
+  background: linear-gradient(to right, #ff1a2b, #e6009d);
+}
+
+.competition-form-modal .modal-footer .btn_1:focus-visible {
+  outline: 2px solid rgba(255, 0, 85, 0.85);
+  outline-offset: 3px;
+}
+
+.competition-form-modal .modal-footer .btn_1:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Mobile Responsive */
+@media (max-width: 576px) {
+  .competition-form-modal .modal-footer {
+    gap: 10px;
+  }
+
+  .competition-form-modal .modal-footer .btn-secondary,
+  .competition-form-modal .modal-footer .btn_1 {
+    flex: 1 1 calc(50% - 5px);
+    min-width: unset;
+    min-height: 48px;
+  }
+
+  .competition-form-modal .modal-dialog {
+    margin: 10px;
+  }
+}

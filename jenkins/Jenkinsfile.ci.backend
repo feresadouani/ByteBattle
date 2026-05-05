@@ -1,0 +1,76 @@
+/**
+ * CI — Backend (NestJS)
+ * agent any + docker run (pas besoin du plugin "Docker Pipeline" pour le bloc agent).
+ * Prérequis : Docker installé sur l’agent, utilisateur Jenkins autorisé à lancer docker.
+ *
+ * Le déclenchement du job CD (cd-backend) se configure dans Jenkins (paramètres du job,
+ * déclencheurs, ou plugin « build other projects »), pas dans ce script.
+ */
+pipeline {
+    agent any
+
+    environment {
+        CI_NODE_IMAGE = 'node:22-bookworm'
+        SONAR_SCANNER_HOME = tool 'SonarScanner'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds(abortPrevious: true)
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('CI backend (Node dans Docker)') {
+            steps {
+                sh '''
+                    set -e
+                    docker run --rm \
+                      -v "$WORKSPACE:/workspace" \
+                      -w /workspace/backend \
+                      "$CI_NODE_IMAGE" \
+                      bash -ce "npm ci --no-audit --no-fund && npm run build && JEST_JUNIT_OUTPUT_DIR=reports JEST_JUNIT_OUTPUT_NAME=junit.xml npm run test:ci -- --silent"
+                '''
+            }
+        }
+
+        stage('SonarQube analysis (backend)') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        "$SONAR_SCANNER_HOME/bin/sonar-scanner" \
+                          -Dsonar.projectKey=pi \
+                          -Dsonar.projectName=pi \
+                          -Dsonar.projectBaseDir=backend \
+                          -Dsonar.sources=src \
+                          -Dsonar.tests=src \
+                          -Dsonar.test.inclusions=src/**/*.spec.ts \
+                          -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'backend/reports/junit.xml'
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'backend/coverage/**'
+            recordCoverage(
+                tools: [[parser: 'COBERTURA', pattern: 'backend/coverage/cobertura-coverage.xml']],
+                sourceCodeRetention: 'EVERY_BUILD'
+            )
+        }
+        success {
+            echo '✅ CI backend — OK'
+        }
+        failure {
+            echo "❌ CI backend — échec : ${env.STAGE_NAME}"
+        }
+    }
+}

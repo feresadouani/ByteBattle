@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { Request } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as multer from 'multer';
 import { MongoRepository } from 'typeorm';
@@ -13,6 +14,12 @@ export class UserController {
     async getAllUsers() {
         const users = await this.userService.findAll();
         return users;
+    }
+
+    @Public()
+    @Get('/leaderboard')
+    async getLeaderboardUsers() {
+        return this.userService.findAllForLeaderboard();
     }
 
     @Public()
@@ -40,6 +47,13 @@ export class UserController {
     async deleteUser(@Param('id') id: string) {
         const result = await this.userService.deleteUser(id);
         return result;
+    }
+
+    @Delete("/me")
+    async deleteMe(@Req() req: Request & { user?: { sub?: string } }) {
+        const sub = req.user?.sub;
+        if (!sub) return { message: 'Non authentifié' };
+        return this.userService.deleteUser(sub);
     }
     @Patch("/enable/:id")
     async enableUser(@Param('id') id: string) {

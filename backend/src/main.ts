@@ -4,6 +4,8 @@ import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { resolve } from 'path';
 import { AppModule } from './app.module';
+import type { NextFunction, Request, Response } from 'express';
+import { recordHttpRequest } from './metrics/metrics.registry';
 
 // Load .env only in development
 if (process.env.NODE_ENV !== 'production') {
@@ -14,7 +16,17 @@ function collectCorsOrigins(): string[] {
   const origins = new Set<string>([
     'https://leagueofcode.vercel.app',
     'http://localhost:5173',
+    'http://192.168.1.194:30008',
+    'http://192.168.1.195:30008',
   ]);
+
+  if (process.env.NODE_ENV !== 'production') {
+    origins.add('http://localhost:5173');
+    origins.add('http://127.0.0.1:5173');
+    origins.add('http://localhost:3000');
+    origins.add('http://127.0.0.1:3000');
+  }
+
   const single = process.env.FRONTEND_URL?.trim();
   if (single) origins.add(single);
   for (const part of process.env.CORS_ORIGINS?.split(',') ?? []) {
@@ -26,6 +38,21 @@ function collectCorsOrigins(): string[] {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  const expressApp = app.getHttpAdapter().getInstance() as {
+    use: (fn: (req: Request, res: Response, next: NextFunction) => void) => void;
+  };
+  expressApp.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/metrics' || req.path.startsWith('/socket.io')) {
+      next();
+      return;
+    }
+    const start = process.hrtime.bigint();
+    res.on('finish', () => {
+      recordHttpRequest(req.method, req.path, res.statusCode, start);
+    });
+    next();
+  });
 
   app.use(cookieParser());
 
@@ -50,7 +77,7 @@ async function bootstrap() {
     });
   }
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 
   console.log(`Application is running on: ${await app.getUrl()}`);
 }

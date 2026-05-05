@@ -38,7 +38,7 @@ function Particles() {
 }
 
 export default function ProfilePage() {
-  const { user, loading: authLoading, refetch } = useAuth();
+  const { user, loading: authLoading, refetch, logout } = useAuth();
   const navigate = useNavigate();
 
   const [profileForm, setProfileForm] = useState({ firstname: '', lastname: '', email: '', profilePicture: '' });
@@ -54,6 +54,10 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = useState(null);
   const [passwordSuccess, setPasswordSuccess] = useState(null);
   const [verificationCountdown, setVerificationCountdown] = useState(0);
+
+  // ── Delete account state ──
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
 
   // ── 2FA enable state (popup) ──
   const [twoFaOpen, setTwoFaOpen] = useState(false);
@@ -77,6 +81,11 @@ export default function ProfilePage() {
   const [backupError, setBackupError] = useState(null);
   const [backupSuccess, setBackupSuccess] = useState(null);
 
+  // ── Coder Type (ML clustering) ──
+  const [coderType, setCoderType] = useState(null);
+  const [coderTypeLoading, setCoderTypeLoading] = useState(false);
+  const [coderTypeError, setCoderTypeError] = useState(null);
+
   // ── Badges (gamification) ──
   const [earnedBadges, setEarnedBadges] = useState([]);
   const [badgesLoading, setBadgesLoading] = useState(false);
@@ -93,10 +102,6 @@ export default function ProfilePage() {
   const xpToNextLevel = level * 1000;
   const currentLevelXp = xpToNextLevel ? xp % xpToNextLevel : 0;
   const levelProgress = xpToNextLevel ? Math.min(100, Math.round((currentLevelXp / xpToNextLevel) * 100)) : 0;
-
-  useEffect(() => {
-    if (!authLoading && !user) navigate('/login', { replace: true });
-  }, [user, authLoading, navigate]);
 
   useEffect(() => {
     if (user) {
@@ -129,6 +134,20 @@ export default function ProfilePage() {
     }
   };
 
+  const fetchCoderType = async () => {
+    if (!user?._id) return;
+    setCoderTypeLoading(true);
+    setCoderTypeError(null);
+    try {
+      const { data } = await axios.get(`${API}/ml/coder-type`, { withCredentials: true });
+      setCoderType(data);
+    } catch {
+      setCoderTypeError('Could not load coder type. Make sure the ML service is running.');
+    } finally {
+      setCoderTypeLoading(false);
+    }
+  };
+
   const openBadgePopup = (badge) => {
     setSelectedBadge(badge || null);
     setBadgeOpen(true);
@@ -141,6 +160,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     fetchBadges();
+    fetchCoderType();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?._id]);
 
@@ -441,6 +461,27 @@ export default function ProfilePage() {
     if (toStep === 2) setPasswordForm(prev => ({ ...prev, newPassword: '', confirmPassword: '' }));
   };
 
+  const handleDeleteAccount = async () => {
+    setDeleteError(null);
+    if (!user?._id) return;
+
+    const ok = window.confirm(
+      'This will permanently delete your account and you will be logged out.\n\nDo you want to continue?'
+    );
+    if (!ok) return;
+
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API}/user/me`, { withCredentials: true });
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || 'Error deleting account.');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   /* ── Loading screen ──────────────────────────────────────────── */
   if (authLoading || !user) {
     return (
@@ -495,10 +536,10 @@ export default function ProfilePage() {
           <div className="profile-hero-info">
             <div className="profile-hero-name-row">
               <h2 className="profile-hero-name">{displayName}</h2>
-              
+
             </div>
 
-            
+
 
             <div className="profile-xp-header">
               <span>XP Progress</span>
@@ -540,6 +581,77 @@ export default function ProfilePage() {
             ))}
           </div>
         )}
+
+        {/* ── Coder Type (ML) ─────────────────────────────────────── */}
+        <div className="profile-card">
+          <div className="profile-card-header">
+            <div className="profile-card-icon">🤖</div>
+            <h3 className="profile-card-title">Coder Type</h3>
+          </div>
+
+          {coderTypeLoading && <div className="profile-hint">Analyzing your coding habits…</div>}
+
+          {coderTypeError && !coderTypeLoading && (
+            <div className="profile-hint profile-hint--warn">{coderTypeError}</div>
+          )}
+
+          {coderType && !coderTypeLoading && (
+            coderType.locked ? (
+              <div className="coder-type-locked">
+                <span className="coder-type-lock-icon">🔒</span>
+                <p className="coder-type-lock-title">Not unlocked yet</p>
+                <p className="coder-type-lock-sub">
+                  Play <strong>{coderType.matchesRequired - coderType.matchesPlayed}</strong> more match{coderType.matchesRequired - coderType.matchesPlayed !== 1 ? 'es' : ''} to reveal your Coder Type
+                </p>
+                <div className="coder-type-lock-bar-wrap">
+                  <div className="coder-type-lock-bar">
+                    <div
+                      className="coder-type-lock-fill"
+                      style={{ width: `${(coderType.matchesPlayed / coderType.matchesRequired) * 100}%` }}
+                    />
+                  </div>
+                  <span className="coder-type-lock-count">
+                    {coderType.matchesPlayed} / {coderType.matchesRequired} matches
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="coder-type-body">
+                <div className="coder-type-badge" style={{ borderColor: coderType.color }}>
+                  <span className="coder-type-icon">{coderType.icon}</span>
+                  <div>
+                    <span className="coder-type-label" style={{ color: coderType.color }}>
+                      {coderType.label}
+                    </span>
+                    <p className="coder-type-desc">{coderType.description}</p>
+                  </div>
+                </div>
+
+                <div className="coder-type-stats">
+                  <div className="coder-type-stat">
+                    <span className="coder-type-stat-val">{coderType.stats.activeDays}</span>
+                    <span className="coder-type-stat-lbl">Active Days</span>
+                  </div>
+                  <div className="coder-type-stat">
+                    <span className="coder-type-stat-val">{coderType.stats.problemsSolved}</span>
+                    <span className="coder-type-stat-lbl">Stages Solved</span>
+                  </div>
+                  <div className="coder-type-stat">
+                    <span className="coder-type-stat-val">
+                      {['Easy', 'Medium', 'Hard'][coderType.stats.avgDifficultyLevel - 1] ?? 'Easy'}
+                    </span>
+                    <span className="coder-type-stat-lbl">Avg Difficulty</span>
+                  </div>
+                </div>
+
+                <div className="coder-type-tip">
+                  <span className="coder-type-tip-label">Tip</span>
+                  {coderType.tip}
+                </div>
+              </div>
+            )
+          )}
+        </div>
 
         {/* ── Earned badges (gamification) ───────────────────────── */}
         <div className="profile-card">
@@ -937,6 +1049,33 @@ export default function ProfilePage() {
               </div>
             </>
           )}
+        </div>
+
+        {/* ── Danger Zone ───────────────────────────────────────────── */}
+        <div className="profile-card">
+          <div className="profile-card-header">
+            <div className="profile-card-icon">🗑️</div>
+            <h3 className="profile-card-title">Danger Zone</h3>
+          </div>
+
+          <div className="profile-hint" style={{ marginBottom: 12 }}>
+            Deleting your account is permanent. Your profile and progress will be removed.
+          </div>
+
+          {deleteError && (
+            <div className="profile-alert profile-alert--error" style={{ marginBottom: 12 }}>
+              ⚠️ {deleteError}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="profile-back-btn profile-back-btn--danger"
+            onClick={handleDeleteAccount}
+            disabled={deleteLoading}
+          >
+            {deleteLoading ? 'Deleting…' : 'Delete my account'}
+          </button>
         </div>
 
         {/* Footer */}

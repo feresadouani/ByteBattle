@@ -34,6 +34,28 @@ export class UserService {
       throw new InternalServerErrorException('Error');
     }
   }
+
+  /**
+   * Public leaderboard: active users only, no secrets (password, 2FA backup material).
+   */
+  async findAllForLeaderboard(): Promise<Partial<User>[]> {
+    try {
+      const users = await this.userRepository.find();
+      const active = users.filter((u) => u.active !== false);
+      return active.map((u) => {
+        const {
+          password: _pw,
+          twoFactorBackupCodes: _codes,
+          twoFactorEmail: _2faEmail,
+          ...rest
+        } = u;
+        return rest;
+      });
+    } catch (error) {
+      console.error(error);
+      throw new InternalServerErrorException('Error');
+    }
+  }
   async updatePassword(id: string, newPassword: string) {
     try {
       const user = await this.findById(id);

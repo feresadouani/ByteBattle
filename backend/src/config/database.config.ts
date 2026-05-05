@@ -11,6 +11,11 @@ import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 export function buildTypeOrmMongoConfig(
   entities: NonNullable<TypeOrmModuleOptions['entities']>,
 ): TypeOrmModuleOptions {
+  const mongoUri =
+    process.env.MONGODB_URI?.trim() ||
+    process.env.DATABASE_URL?.trim() ||
+    '';
+
   const isProd = process.env.NODE_ENV === 'production';
 
   const synchronize =
@@ -20,15 +25,26 @@ export function buildTypeOrmMongoConfig(
         ? false
         : !isProd;
 
+
   const logging =
     process.env.TYPEORM_LOGGING === 'true' ||
     (!isProd && process.env.TYPEORM_LOGGING !== 'false');
 
+  if (mongoUri) {
+    return {
+      type: 'mongodb',
+      url: mongoUri,
+      entities,
+      synchronize,
+      logging,
+    };
+  }
+
   return {
     type: 'mongodb',
-    host: 'localhost',
-    port: 27017,
-    database: 'LeagueOfCodes',
+    host: process.env.MONGO_HOST ?? 'localhost',
+    port: parseInt(process.env.MONGO_PORT ?? '27017', 10),
+    database: process.env.MONGO_DATABASE ?? 'LeagueOfCodes',
     entities,
     synchronize,
     logging,

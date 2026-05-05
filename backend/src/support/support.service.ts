@@ -8,6 +8,7 @@ import { CreateSupportTicketDto } from './dto/create-ticket.dto';
 import { AddSupportMessageDto } from './dto/add-message.dto';
 import { SupportTicket, SupportTicketMessage, SupportTicketStatus } from './support-ticket.entity';
 import { SupportRealtimeService } from './support-realtime.service';
+import { AiService } from '../ai/ai.service';
 
 type Requester = {
   sub: string;
@@ -22,6 +23,7 @@ export class SupportService {
     private readonly ticketRepo: MongoRepository<SupportTicket>,
     private readonly userService: UserService,
     private readonly realtime: SupportRealtimeService,
+    private readonly aiService: AiService,
   ) { }
 
   private isAdmin(requester: Requester): boolean {
@@ -73,7 +75,39 @@ export class SupportService {
 
     const saved = await this.ticketRepo.save(ticket as any);
     this.realtime.emitTicketUpdated(saved);
+    this.realtime.emitNewIncomingTicket(saved);
+
+    // Fire-and-forget AI triage — never blocks the user response
+    this.runTriageAsync(saved);
+
     return saved;
+  }
+
+private runTriageAsync(ticket: SupportTicket): void {
+    if (!Array.isArray(ticket.messages) || ticket.messages.length === 0) {
+      console.warn('[SupportService] No messages to triage');
+      return;
+    }
+
+    const messageContext = ticket.messages.map((msg) => ({
+      senderRole: msg.senderRole,
+      senderName: msg.senderName,
+      message: msg.message,
+    }));
+
+    this.aiService
+      .triageTicket(ticket.subject, messageContext)
+      .then(async (triage) => {
+        const updated = await this.ticketRepo.findOne({ where: { _id: ticket._id } } as any);
+        if (!updated) return;
+        updated.triageCategory = triage.category;
+        updated.triageSuggestedReply = triage.suggestedReply;
+        await this.ticketRepo.save(updated as any);
+        this.realtime.emitTicketUpdated(updated);
+      })
+      .catch((err: Error) => {
+        console.warn('[SupportService] Triage async failed:', err?.message);
+      });
   }
 
   async listMyTickets(requester: Requester): Promise<SupportTicket[]> {
@@ -151,6 +185,10 @@ export class SupportService {
 
     const saved = await this.ticketRepo.save(ticket as any);
     this.realtime.emitTicketUpdated(saved);
+
+    // Re-triage with updated conversation context
+    this.runTriageAsync(saved);
+
     return saved;
   }
 
@@ -242,6 +280,31 @@ export class SupportService {
     // If the ticket is claimed, it goes back to IN_PROGRESS, otherwise OPEN.
     ticket.status = ticket.assignedAdminId ? SupportTicketStatus.IN_PROGRESS : SupportTicketStatus.OPEN;
     ticket.updatedAt = now;
+    const saved = await this.ticketRepo.save(ticket as any);
+    this.realtime.emitTicketUpdated(saved);
+    return saved;
+  }
+
+  async retriageTicket(id: string, requester: Requester): Promise<SupportTicket> {
+    if (!this.isAdmin(requester)) {
+      throw new ForbiddenException('Admin access required');
+    }
+    const ticket = await this.getTicket(id, requester);
+
+    if (!Array.isArray(ticket.messages) || ticket.messages.length === 0) {
+      throw new ConflictException('Ticket has no messages to triage');
+    }
+
+    const messageContext = ticket.messages.map((msg) => ({
+      senderRole: msg.senderRole,
+      senderName: msg.senderName,
+      message: msg.message,
+    }));
+
+    const triage = await this.aiService.triageTicket(ticket.subject, messageContext);
+    ticket.triageCategory = triage.category;
+    ticket.triageSuggestedReply = triage.suggestedReply;
+    ticket.updatedAt = new Date().toISOString();
     const saved = await this.ticketRepo.save(ticket as any);
     this.realtime.emitTicketUpdated(saved);
     return saved;

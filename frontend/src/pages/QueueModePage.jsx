@@ -86,6 +86,7 @@ export default function QueueModePage() {
     const offerOpponentRef = useRef(null); // { name, avatarUrl }
 
     const [offerModal, setOfferModal] = useState(null);
+    const [winPrediction, setWinPrediction] = useState(null);
     const [queueCount, setQueueCount] = useState({ count: 0, required: 2 }); // live player count in queue
     const acceptancesRef = useRef({});
     const validOfferIdsRef = useRef(new Set());
@@ -227,7 +228,13 @@ export default function QueueModePage() {
         try {
             const chatEl = queueChatListRef.current;
             if (!chatEl) return;
-            chatEl.scrollTop = chatEl.scrollHeight;
+
+            const distanceFromBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+            const shouldAutoScroll = distanceFromBottom < 120;
+
+            if (shouldAutoScroll) {
+                chatEl.scrollTop = chatEl.scrollHeight;
+            }
         } catch {
             /* ignore */
         }
@@ -254,8 +261,15 @@ export default function QueueModePage() {
     // ── Socket setup ──────────────────────────────────────────────
     useEffect(() => {
         try {
+            const rawUserId = user?.id ?? user?._id;
             const socket = io(`${API_BASE_URL}/match`, {
-                query: { clientId, userId: user?.id || user?._id || '', name: user?.firstname || user?.email },
+                query: {
+                    clientId,
+                    ...(rawUserId != null && rawUserId !== ''
+                        ? { userId: String(rawUserId) }
+                        : {}),
+                    name: user?.firstname || user?.email || '',
+                },
             });
             socketRef.current = socket;
 
@@ -290,6 +304,20 @@ export default function QueueModePage() {
                     offerOpponentRef.current = { name: oppName, avatarUrl: oppAvatarUrl };
                     stateRef.current.offerOpponentName = oppName;
                     stateRef.current.offerOpponentAvatarUrl = oppAvatarUrl;
+
+                    // Fetch win prediction from ML service
+                    const myId = user?._id || user?.id;
+                    const oppId = oppUser?.id || oppUser?._id;
+                    setWinPrediction(null);
+                    if (myId && oppId) {
+                        axios.get(`${API}/ml/predict-winner`, {
+                            params: { p1: String(myId), p2: String(oppId) },
+                            withCredentials: true,
+                        })
+                            .then(({ data }) => setWinPrediction(data))
+                            .catch(() => { /* silently skip if ML service is down */ });
+                    }
+
                     showOfferModal({
                         offerId: payload.offerId,
                         mode: '1v1',
@@ -379,7 +407,7 @@ export default function QueueModePage() {
             try { socket.disconnect(); } catch (e) { }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [clientId, user?.id, user?.email]);
+    }, [clientId, user?.id, user?._id, user?.email]);
 
     // ── BroadcastChannel setup ────────────────────────────────────
     useEffect(() => {
@@ -633,6 +661,7 @@ export default function QueueModePage() {
     const OFFER_COUNTDOWN_MS = OFFER_COUNTDOWN * 1000;
 
     function showOfferModal(offer) {
+        setWinPrediction(null);
         // Always clear any previous running timer before showing a new offer
         clearOfferTimer();
 
@@ -1140,6 +1169,78 @@ export default function QueueModePage() {
                                     {' '}wants to battle&nbsp;—&nbsp;
                                     {offerModal.opponent?.language || '?'} &bull; {offerModal.opponent?.difficulty || '?'}
                                 </p>
+
+                                {/* ── Win Prediction Bar ── */}
+                                {winPrediction ? (
+                                    (winPrediction.player1IsNew || winPrediction.player2IsNew) ? (
+                                        <div className="q-win-prediction q-win-prediction--new">
+                                            <span className="q-win-vs-label" style={{ display: 'block', marginBottom: 10 }}>Win Prediction</span>
+                                            <div className="q-win-new-row">
+                                                <div className={`q-win-new-player ${winPrediction.player1IsNew ? 'q-win-new-player--new' : ''}`}>
+                                                    <span className="q-win-new-name">{myDisplayName}</span>
+                                                    {winPrediction.player1IsNew ? (
+                                                        <>
+                                                            <span className="q-win-new-badge">🆕 New Player</span>
+                                                            <span className="q-win-new-hint">
+                                                                {winPrediction.matchesRequired - winPrediction.player1MatchesPlayed} match{winPrediction.matchesRequired - winPrediction.player1MatchesPlayed !== 1 ? 'es' : ''} to unlock
+                                                            </span>
+                                                        </>
+                                                    ) : (
+                                                        <span className="q-win-pct q-win-pct--me">
+                                                            {winPrediction.player1WinProbability}%
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <span className="q-win-new-vs">VS</span>
+                                                <div className={`q-win-new-player ${winPrediction.player2IsNew ? 'q-win-new-player--new' : ''}`}>
+                                                    <span className="q-win-new-name">{offerModal.opponent?.name || 'Opponent'}</span>
+                                                    {winPrediction.player2IsNew ? (
+                                                        <>
+                                                            <span className="q-win-new-badge">🆕 New Player</span>
+                                                            <span className="q-win-new-hint">
+                                                                {winPrediction.matchesRequired - winPrediction.player2MatchesPlayed} match{winPrediction.matchesRequired - winPrediction.player2MatchesPlayed !== 1 ? 'es' : ''} to unlock
+                                                            </span>
+                                                        </>
+                                                    ) : (
+                                                        <span className="q-win-pct q-win-pct--opp">
+                                                            {winPrediction.player2WinProbability}%
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="q-win-prediction">
+                                            <div className="q-win-names">
+                                                <span>{myDisplayName}</span>
+                                                <span className="q-win-vs-label">Win Prediction</span>
+                                                <span>{offerModal.opponent?.name || 'Opponent'}</span>
+                                            </div>
+                                            <div className="q-win-bar-track">
+                                                <div
+                                                    className="q-win-bar-fill q-win-bar-fill--me"
+                                                    style={{ width: `${winPrediction.player1WinProbability}%` }}
+                                                />
+                                                <div
+                                                    className="q-win-bar-fill q-win-bar-fill--opp"
+                                                    style={{ width: `${winPrediction.player2WinProbability}%` }}
+                                                />
+                                            </div>
+                                            <div className="q-win-pcts">
+                                                <span className="q-win-pct q-win-pct--me">
+                                                    {winPrediction.player1WinProbability}%
+                                                </span>
+                                                <span className="q-win-pct q-win-pct--opp">
+                                                    {winPrediction.player2WinProbability}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )
+                                ) : (
+                                    <div className="q-win-prediction q-win-prediction--loading">
+                                        Analyzing players…
+                                    </div>
+                                )}
                             </>
                         )}
 

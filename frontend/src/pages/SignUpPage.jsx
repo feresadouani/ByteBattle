@@ -1,10 +1,11 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config/api';
+import { resolvePostLoginRedirect } from '../utils/postLoginRedirect';
 import './AuthGame.css';
-import logo from '../assets/img/logo.png';
+import logo from '../assets/img/logo-optimized.webp';
 
 const PARTICLES = [
   { symbol: '</>', left: '5%', duration: '20s', delay: '0s', size: 13 },
@@ -23,6 +24,7 @@ const API = API_BASE_URL;
 
 export default function SignUpPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refetch } = useAuth();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -141,7 +143,8 @@ export default function SignUpPage() {
         { withCredentials: true }
       );
       await refetch();
-      navigate('/');
+      const { data: me } = await axios.get(`${API}/auth/me`, { withCredentials: true });
+      navigate(resolvePostLoginRedirect(me, location.state?.from), { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid or expired code.');
     } finally {
@@ -230,31 +233,46 @@ export default function SignUpPage() {
 
 
 
-              <form onSubmit={handleFormSubmit} autoComplete="on" noValidate>
+              <form onSubmit={handleFormSubmit} autoComplete="on" noValidate aria-describedby={error ? "signup-error" : undefined}>
+                {error && !error.toLowerCase().includes('name') && !error.toLowerCase().includes('email') && !error.toLowerCase().includes('password') && (
+                  <div id="signup-error" className="alert alert-danger py-2 mb-3" role="alert" aria-live="assertive" style={{ fontSize: '0.85rem' }}>
+                    {error}
+                  </div>
+                )}
                 <div className="game-auth-row">
                   <div className="game-auth-field">
                     <label className="game-auth-label" htmlFor="signup-firstname">First Name</label>
-                    {error && error.toLowerCase().includes('firstname') && <span className="game-auth-error-text">{error}</span>}
+                    {error && error.toLowerCase().includes('first name') && (
+                      <span id="firstname-error" className="game-auth-error-text" role="alert">{error}</span>
+                    )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">👤</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">👤</span>
                       <input
                         type="text" id="signup-firstname" name="firstname"
                         className="game-auth-input" placeholder="First name"
                         value={formData.firstname} onChange={handleChange}
                         autoComplete="given-name" required
+                        aria-required="true"
+                        aria-invalid={error && error.toLowerCase().includes('first name') ? "true" : "false"}
+                        aria-describedby={error && error.toLowerCase().includes('first name') ? "firstname-error" : undefined}
                       />
                     </div>
                   </div>
                   <div className="game-auth-field">
                     <label className="game-auth-label" htmlFor="signup-lastname">Last Name</label>
-                    {error && error.toLowerCase().includes('lastname') && <span className="game-auth-error-text">{error}</span>}
+                    {error && error.toLowerCase().includes('last name') && (
+                      <span id="lastname-error" className="game-auth-error-text" role="alert">{error}</span>
+                    )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">👤</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">👤</span>
                       <input
                         type="text" id="signup-lastname" name="lastname"
                         className="game-auth-input" placeholder="Last name"
                         value={formData.lastname} onChange={handleChange}
                         autoComplete="family-name" required
+                        aria-required="true"
+                        aria-invalid={error && error.toLowerCase().includes('last name') ? "true" : "false"}
+                        aria-describedby={error && error.toLowerCase().includes('last name') ? "lastname-error" : undefined}
                       />
                     </div>
                   </div>
@@ -262,14 +280,19 @@ export default function SignUpPage() {
 
                 <div className="game-auth-field">
                   <label className="game-auth-label" htmlFor="signup-email">Email</label>
-                  {error && error.toLowerCase().includes('email') && <span className="game-auth-error-text">{error}</span>}
+                  {error && error.toLowerCase().includes('email') && (
+                    <span id="email-error" className="game-auth-error-text" role="alert">{error}</span>
+                  )}
                   <div className="game-auth-input-wrap">
-                    <span className="game-auth-input-icon">✉️</span>
+                    <span className="game-auth-input-icon" aria-hidden="true">✉️</span>
                     <input
                       type="email" id="signup-email" name="email"
-                      className="game-auth-input" placeholder="your@email.com"
+                      className="game-auth-input" placeholder="warrior@email.com"
                       value={formData.email} onChange={handleChange}
                       autoComplete="email" required
+                      aria-required="true"
+                      aria-invalid={error && error.toLowerCase().includes('email') ? "true" : "false"}
+                      aria-describedby={error && error.toLowerCase().includes('email') ? "email-error" : undefined}
                     />
                   </div>
                 </div>
@@ -277,29 +300,37 @@ export default function SignUpPage() {
                 <div className="game-auth-field">
                   <label className="game-auth-label" htmlFor="signup-password">Password</label>
                   {error && error.toLowerCase().includes('password') && !error.toLowerCase().includes('match') && (
-                    <span className="game-auth-error-text">{error}</span>
+                    <span id="password-error" className="game-auth-error-text" role="alert">{error}</span>
                   )}
                   <div className="game-auth-input-wrap">
-                    <span className="game-auth-input-icon">🔑</span>
+                    <span className="game-auth-input-icon" aria-hidden="true">🔒</span>
                     <input
                       type="password" id="signup-password" name="password"
-                      className="game-auth-input" placeholder="6+ chars, A-z, 0-9, @$!..."
+                      className="game-auth-input" placeholder="Create secret key"
                       value={formData.password} onChange={handleChange}
                       autoComplete="new-password" required
+                      aria-required="true"
+                      aria-invalid={error && error.toLowerCase().includes('password') && !error.toLowerCase().includes('match') ? "true" : "false"}
+                      aria-describedby={error && error.toLowerCase().includes('password') && !error.toLowerCase().includes('match') ? "password-error" : undefined}
                     />
                   </div>
                 </div>
 
                 <div className="game-auth-field">
                   <label className="game-auth-label" htmlFor="signup-confirm">Confirm Password</label>
-                  {error && error.toLowerCase().includes('match') && <span className="game-auth-error-text">{error}</span>}
+                  {error && error.toLowerCase().includes('match') && (
+                    <span id="confirm-error" className="game-auth-error-text" role="alert">{error}</span>
+                  )}
                   <div className="game-auth-input-wrap">
-                    <span className="game-auth-input-icon">🔐</span>
+                    <span className="game-auth-input-icon" aria-hidden="true">🛡️</span>
                     <input
                       type="password" id="signup-confirm" name="confirmPassword"
-                      className="game-auth-input" placeholder="Repeat password"
+                      className="game-auth-input" placeholder="Repeat secret key"
                       value={formData.confirmPassword} onChange={handleChange}
                       autoComplete="new-password" required
+                      aria-required="true"
+                      aria-invalid={error && error.toLowerCase().includes('match') ? "true" : "false"}
+                      aria-describedby={error && error.toLowerCase().includes('match') ? "confirm-error" : undefined}
                     />
                   </div>
                 </div>
@@ -320,7 +351,14 @@ export default function SignUpPage() {
                 <div className="game-auth-or-line" />
               </div>
               <p className="game-auth-footer">
-                Already have an account? <Link to="/login" id="signup-login-link">Sign in →</Link>
+                Already have an account?{' '}
+                <Link
+                  to="/login"
+                  id="signup-login-link"
+                  state={location.state?.from ? { from: location.state.from } : undefined}
+                >
+                  Sign in →
+                </Link>
               </p>
             </div>
           )}

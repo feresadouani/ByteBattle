@@ -9,6 +9,7 @@ import { User } from '../user/User.entity';
 import { Competition, CompetitionStatus } from '../competition/competition.entity';
 import { QuizResult } from '../quiz/quiz-result.entity';
 import { ProjectReview } from '../project-review/project-review.entity';
+import { SoloStageProgress } from '../solo-stage/solo-stage-progress.entity';
 import { CreateSmartBadgeDto } from './dto/create-smart-badge.dto';
 
 export const BADGE_KEYS = {
@@ -35,6 +36,8 @@ export class BadgeService {
     private readonly quizResultRepository: MongoRepository<QuizResult>,
     @InjectRepository(ProjectReview)
     private readonly projectReviewRepository: MongoRepository<ProjectReview>,
+    @InjectRepository(SoloStageProgress)
+    private readonly soloStageProgressRepository: MongoRepository<SoloStageProgress>,
   ) {}
 
   private normalizeKey(input: string): string {
@@ -228,6 +231,22 @@ export class BadgeService {
     } as any);
   }
 
+  private async getUserPathLevelsFinished(userId: string): Promise<number> {
+    const user = await this.userRepository.findOne({
+      where: { _id: new (require('mongodb').ObjectId)(userId) } as any,
+    });
+    return user?.level || 1;
+  }
+
+  private async getUserSoloStagesFinished(userId: string): Promise<number> {
+    return this.soloStageProgressRepository.count({
+      where: {
+        userId,
+        completed: true,
+      } as any,
+    } as any);
+  }
+
   private async shouldAwardRuleBadge(
     badge: Badge,
     userId: string,
@@ -261,12 +280,28 @@ export class BadgeService {
       return submissions >= badge.ruleThreshold;
     }
 
+    if (badge.ruleType === BadgeRuleType.PATH_LEVELS_FINISHED) {
+      const levels = await this.getUserPathLevelsFinished(userId);
+      return levels >= badge.ruleThreshold;
+    }
+
+    if (badge.ruleType === BadgeRuleType.SOLO_STAGES_FINISHED) {
+      const stages = await this.getUserSoloStagesFinished(userId);
+      return stages >= badge.ruleThreshold;
+    }
+
+    if (badge.ruleType === BadgeRuleType.CHALLENGES_COMPLETED) {
+      // Challenges aren't currently tracked in the database for completion, 
+      // but if a system is added later this will prevent crashes and return false.
+      return false;
+    }
+
     return false;
   }
 
   async evaluateAndAwardSmartBadges(
     userId: string,
-    trigger: 'competition_win' | 'quiz_submitted' | 'hackathon_submitted',
+    trigger: 'competition_win' | 'quiz_submitted' | 'hackathon_submitted' | 'path_level_completed' | 'solo_stage_completed' | 'challenge_completed',
     context?: { quizScorePercent?: number },
   ): Promise<void> {
     const badges = await this.badgeRepository.find({
@@ -276,6 +311,9 @@ export class BadgeService {
             BadgeRuleType.COMPETITION_WINS,
             BadgeRuleType.QUIZ_SCORE,
             BadgeRuleType.HACKATHON_SUBMISSIONS,
+            BadgeRuleType.PATH_LEVELS_FINISHED,
+            BadgeRuleType.SOLO_STAGES_FINISHED,
+            BadgeRuleType.CHALLENGES_COMPLETED,
           ],
         } as any,
       } as any,
@@ -284,6 +322,9 @@ export class BadgeService {
     const relevant = badges.filter((b) => {
       if (trigger === 'competition_win') return b.ruleType === BadgeRuleType.COMPETITION_WINS;
       if (trigger === 'quiz_submitted') return b.ruleType === BadgeRuleType.QUIZ_SCORE;
+      if (trigger === 'path_level_completed') return b.ruleType === BadgeRuleType.PATH_LEVELS_FINISHED;
+      if (trigger === 'solo_stage_completed') return b.ruleType === BadgeRuleType.SOLO_STAGES_FINISHED;
+      if (trigger === 'challenge_completed') return b.ruleType === BadgeRuleType.CHALLENGES_COMPLETED;
       return b.ruleType === BadgeRuleType.HACKATHON_SUBMISSIONS;
     });
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -22,7 +22,6 @@ export default function SupportCreateTicketPage() {
   const [error, setError] = useState(null);
 
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -113,11 +112,11 @@ export default function SupportCreateTicketPage() {
                       />
                     </div>
 
-                    <div className="d-flex gap-2">
-                      <button className="btn_1" type="submit" disabled={submitting}>
+                    <div className="support-form-actions">
+                      <button className="btn_1 support-form-btn support-form-btn-primary" type="submit" disabled={submitting}>
                         {submitting ? 'Submitting...' : 'Submit Ticket'}
                       </button>
-                      <Link to="/support" className="btn_2">Back</Link>
+                      <Link to="/support" className="btn_2 support-form-btn support-form-btn-secondary">Back</Link>
                     </div>
                   </form>
                 </div>

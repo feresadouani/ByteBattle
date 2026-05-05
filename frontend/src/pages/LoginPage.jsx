@@ -1,10 +1,11 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config/api';
+import { resolvePostLoginRedirect } from '../utils/postLoginRedirect';
 import './AuthGame.css';
-import logo from '../assets/img/logo.png';
+import logo from '../assets/img/logo-optimized.webp';
 
 // Floating code particles config
 const PARTICLES = [
@@ -24,6 +25,7 @@ const API = API_BASE_URL;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refetch } = useAuth();
 
   // ── Login state ──
@@ -99,27 +101,22 @@ export default function LoginPage() {
 
       await refetch();
       const { data: me } = await axios.get(`${API}/auth/me`, { withCredentials: true });
-      if (me?.role === 'ADMIN') navigate('/dashboard');
-      else navigate('/');
+      navigate(resolvePostLoginRedirect(me, location.state?.from), { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Incorrect email or password.';
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDevLogin = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      await axios.post('http://localhost:3000/auth/dev-login', {}, { withCredentials: true });
-      await refetch();
-      const { data: me } = await axios.get('http://localhost:3000/auth/me', { withCredentials: true });
-      if (me?.role === 'ADMIN') navigate('/dashboard');
-      else navigate('/');
-    } catch (err) {
-      setError('Dev login failed. Is the backend running?');
+      const rawErrorData = err.response?.data;
+      const apiMessage = String(
+        typeof rawErrorData === 'string'
+          ? rawErrorData
+          : rawErrorData?.message || ''
+      ).trim();
+      const isDisabledAccount =
+        apiMessage.toLowerCase().includes('account is disabled') ||
+        apiMessage.toLowerCase().includes('account disabled');
+      setError(
+        isDisabledAccount
+          ? 'Your account is disabled. Please contact support.'
+          : apiMessage || 'Incorrect email or password.'
+      );
     } finally {
       setLoading(false);
     }
@@ -189,8 +186,7 @@ export default function LoginPage() {
       );
       await refetch();
       const { data } = await axios.get(`${API}/auth/me`, { withCredentials: true });
-      if (data?.role === 'ADMIN') navigate('/dashboard');
-      else navigate('/');
+      navigate(resolvePostLoginRedirect(data, location.state?.from), { replace: true });
     } catch (err) {
       setTwoFaError(err.response?.data?.message || 'Invalid or expired code.');
       if (useBackupCode) {
@@ -453,20 +449,30 @@ export default function LoginPage() {
                   <p className="game-auth-card-subtitle">Sign in to resume your journey</p>
                 </div>
 
-                <form onSubmit={handleSubmit} autoComplete="on" noValidate>
+                <form onSubmit={handleSubmit} autoComplete="on" noValidate aria-describedby={error ? "login-error" : undefined}>
+                  {error && !error.toLowerCase().includes('email') && !error.toLowerCase().includes('password') && (
+                    <div id="login-error" className="alert alert-danger py-2 mb-3" role="alert" aria-live="assertive" style={{ fontSize: '0.85rem' }}>
+                      {error}
+                    </div>
+                  )}
                   <div className="game-auth-field">
                     <label className="game-auth-label" htmlFor="login-email">Email</label>
-                    {error && error.toLowerCase().includes('email') && <span className="game-auth-error-text">{error}</span>}
+                    {error && error.toLowerCase().includes('email') && (
+                      <span id="email-error" className="game-auth-error-text" role="alert">{error}</span>
+                    )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">✉️</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">✉️</span>
                       <input
-                        type="text"
+                        type="email"
                         id="login-email"
                         name="email"
                         className="game-auth-input"
                         placeholder="your@email.com"
-                        autoComplete="username"
+                        autoComplete="email"
                         required
+                        aria-required="true"
+                        aria-invalid={error && error.toLowerCase().includes('email') ? "true" : "false"}
+                        aria-describedby={error && error.toLowerCase().includes('email') ? "email-error" : undefined}
                       />
                     </div>
                   </div>
@@ -478,6 +484,7 @@ export default function LoginPage() {
                         type="button"
                         id="forgot-password-link"
                         onClick={() => { setFpEmail(''); setFpError(''); setFpSuccess(''); setForgotStep('email'); }}
+                        aria-label="Forgot your password? Click here to reset it"
                         style={{
                           background: 'none',
                           border: 'none',
@@ -494,11 +501,11 @@ export default function LoginPage() {
                         Forgot password?
                       </button>
                     </div>
-                    {error && (error.toLowerCase().includes('password') || !error.toLowerCase().includes('email')) && (
-                      <span className="game-auth-error-text">{error}</span>
+                    {error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) && (
+                      <span id="password-error" className="game-auth-error-text" role="alert">{error}</span>
                     )}
                     <div className="game-auth-input-wrap">
-                      <span className="game-auth-input-icon">🔑</span>
+                      <span className="game-auth-input-icon" aria-hidden="true">🔒</span>
                       <input
                         type="password"
                         id="login-password"
@@ -507,6 +514,9 @@ export default function LoginPage() {
                         placeholder="••••••••"
                         autoComplete="current-password"
                         required
+                        aria-required="true"
+                        aria-invalid={error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) ? "true" : "false"}
+                        aria-describedby={error && (error.toLowerCase().includes('password') || (!error.toLowerCase().includes('email') && error.length > 0)) ? "password-error" : undefined}
                       />
                     </div>
                   </div>
@@ -527,16 +537,6 @@ export default function LoginPage() {
                       <>⚔️ ENTER THE ARENA</>
                     )}
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={handleDevLogin}
-                    className="game-auth-submit"
-                    style={{ marginTop: '10px', backgroundColor: '#4a5568' }}
-                    id="dev-login-btn"
-                  >
-                    🚀 DEV LOGIN (AUTO-ADMIN)
-                  </button>
                 </form>
 
                 <div className="game-auth-or">
@@ -547,7 +547,13 @@ export default function LoginPage() {
 
                 <p className="game-auth-footer">
                   Don't have an account?{' '}
-                  <Link to="/signup" id="login-signup-link">Create one →</Link>
+                  <Link
+                    to="/signup"
+                    id="login-signup-link"
+                    state={location.state?.from ? { from: location.state.from } : undefined}
+                  >
+                    Create one →
+                  </Link>
                 </p>
               </>
             )}

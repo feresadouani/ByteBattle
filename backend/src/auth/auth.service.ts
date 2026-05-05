@@ -86,6 +86,9 @@ export class AuthService {
 
     async validateUser(email: string, password: string): Promise<{ status: boolean, payload?: User, message?: string } | null> {
         const user = await this.userService.findByEmail(email);
+        if (user && user.active === false) {
+            return { status: false, message: 'Account is disabled. Please contact support.' };
+        }
         if (user && await bcrypt.compare(password, user.password)) {
             return { "status": true, "payload": user };
         } else {
@@ -119,32 +122,6 @@ export class AuthService {
 
         await this.issueJwtCookie(user.payload, res);
         res.status(200).send({ message: 'Login successful!' });
-    }
-
-    async devLogin(res: Response) {
-        const devEmail = 'saif@saif.saif';
-        let user = await this.userService.findByEmail(devEmail);
-
-        if (!user) {
-            const hashedPassword = await bcrypt.hash('saifsaif123', 10);
-            user = await this.userService.create({
-                firstname: 'Saif',
-                lastname: 'Dev',
-                email: devEmail,
-                password: hashedPassword,
-                active: true,
-                role: UserRole.ADMIN,
-            });
-            this.logger.log(`[DEV BYPASS] Created new dev admin: ${devEmail}`);
-        } else {
-            // ALWAYS ensure dev user is admin
-            await this.userService.updateProfile(String(user._id), { role: UserRole.ADMIN });
-            user.role = UserRole.ADMIN;
-            this.logger.log(`[DEV BYPASS] Ensured dev user is admin: ${devEmail}`);
-        }
-
-        await this.issueJwtCookie(user, res);
-        res.status(200).send({ message: 'Dev login successful!' });
     }
 
     async verifyTwoFactorLogin(dto: VerifyTwoFactorLoginDto, res: Response) {

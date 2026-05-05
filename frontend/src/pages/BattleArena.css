@@ -155,6 +155,32 @@
   outline-offset: 2px;
 }
 
+.battle-action-btn {
+  min-width: 190px;
+  min-height: 60px;
+  padding: 0.95rem 1.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex: 0 0 190px;
+}
+
+.battle-action-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.9rem;
+}
+
+@media (max-width: 576px) {
+  .battle-action-btn {
+    width: 100%;
+    min-width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
 .battle-header-card .badge {
   color: #fff;
 }
@@ -531,6 +557,27 @@
 .battle-chat-send:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+
+.battle-chat-unread {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  background: rgba(92, 124, 250, 0.2);
+  border: 1px solid rgba(92, 124, 250, 0.5);
+  border-radius: 6px;
+  color: #a0b4ff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.battle-chat-unread:hover {
+  background: rgba(92, 124, 250, 0.35);
+  color: #fff;
 }
 
 /* Rank Result Display */

@@ -84,24 +84,59 @@
 }
 
 /* Participant cards */
+.lobby-share-actions .lobby-btn-share {
+    flex: 1 1 170px;
+    min-width: 170px;
+    min-height: 52px;
+    padding: 12px 18px;
 .lobby-participant-card {
     background-color: #2a2a3e;
     border-radius: 8px;
     border: 1px solid #4a4a6e;
 }
 
+    width: 100%;
 .lobby-participant-card.is-host {
     border: 2px solid #FFD700;
 }
 
 .lobby-participant-actions {
     position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100%;
+    width: 100%;
     top: 8px;
     right: 8px;
 }
 
-.lobby-dropdown-trigger {
-    background-color: transparent;
+    min-height: 56px;
+    padding: 14px 28px;
+}
+
+.lobby-btn-ready {
+    min-height: 56px;
+    padding: 14px 28px;
+}
+
+.lobby-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    align-items: stretch;
+}
+
+.lobby-actions .btn {
+    flex: 1 1 200px;
+    min-width: 200px;
+}
+
+.lobby-actions .lobby-btn-ready,
+.lobby-actions .lobby-btn-start,
+.lobby-actions .lobby-btn-leave {
+    width: 100%;
     color: #ccc;
     border: none;
     padding: 8px 12px;
@@ -180,4 +215,21 @@
     background-color: #2a2a3e;
     border-radius: 8px;
     border: 2px dashed #4a4a6e;
+}
+.lobby-slot-placeholder {
+    background-color: #2a2a3e;
+    border-radius: 8px;
+    border: 2px dashed #4a4a6e;
+}
+
+@media (max-width: 576px) {
+    .lobby-share-actions .lobby-btn-share,
+    .lobby-actions .btn {
+        flex: 1 1 100%;
+        min-width: 100%;
+    }
+
+    .lobby-actions {
+        gap: 10px;
+    }
 }

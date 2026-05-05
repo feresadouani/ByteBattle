@@ -175,7 +175,7 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                 >
                                     {comp.joinCode}
                                 </div>
-                                <div className="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                                <div className="d-flex flex-wrap justify-content-center gap-2 mb-3 lobby-share-actions">
                                     <button
                                         type="button"
                                         className={`btn btn-sm lobby-btn-share ${copiedCode ? 'lobby-btn-share-copied' : 'lobby-btn-share-default'}`}
@@ -235,11 +235,11 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                             {/* Participants + ready */}
                             <section className="mb-4" aria-labelledby="participants-heading">
                                 <h2 id="participants-heading" className="h6">In lobby</h2>
-                                <div className="row">
+                                <div className="row g-3 align-items-stretch lobby-participants-grid">
                                     {participants.length > 0 ? (
                                         participants.map((p) => (
-                                            <div key={p.userId} className="col-md-6 col-lg-4 mb-2">
-                                                <div className={`p-3 text-center position-relative lobby-participant-card ${p.isHost ? 'is-host' : ''}`}>
+                                            <div key={p.userId} className="col-md-6 col-lg-4 d-flex">
+                                                <div className={`p-3 text-center position-relative lobby-participant-card h-100 ${p.isHost ? 'is-host' : ''}`}>
                                                     {isHost && !p.isHost && (
                                                         <div className="position-absolute lobby-participant-actions">
                                                             <button
@@ -286,15 +286,15 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                             </div>
                                         ))
                                     ) : (
-                                        <div className="col-12">
-                                            <div className="p-3 text-center lobby-slot-placeholder">
+                                        <div className="col-12 d-flex">
+                                            <div className="p-3 text-center lobby-slot-placeholder h-100 w-100">
                                                 Loading…
                                             </div>
                                         </div>
                                     )}
                                     {maxP > 0 && (comp.participants?.length ?? 0) < maxP && (
-                                        <div className="col-md-6 col-lg-4 mb-2">
-                                            <div className="p-3 text-center lobby-slot-placeholder">
+                                        <div className="col-md-6 col-lg-4 d-flex">
+                                            <div className="p-3 text-center lobby-slot-placeholder h-100 w-100">
                                                 <strong>Waiting for players…</strong>
                                                 <br />
                                                 <small className="text-muted">Share code or link</small>
@@ -304,12 +304,12 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                 </div>
                             </section>
 
-                            {/* Ready button (for current user) */}
-                            {myParticipant && (
-                                <div className="text-center mb-3">
+                            {/* Actions */}
+                            <div className="lobby-actions">
+                                {myParticipant && (
                                     <button
                                         type="button"
-                                        className={amReady ? 'btn btn-secondary' : 'btn btn-success lobby-btn-ready'}
+                                        className={amReady ? 'btn btn-secondary lobby-btn-ready' : 'btn btn-success lobby-btn-ready'}
                                         onClick={handleSetReady}
                                         disabled={readyLoading}
                                         aria-pressed={amReady}
@@ -318,11 +318,8 @@ export default function CompetitionLobby({ competition: initialCompetition, curr
                                     >
                                         {readyLoading ? '…' : amReady ? "I'm not ready" : "I'm ready"}
                                     </button>
-                                </div>
-                            )}
+                                )}
 
-                            {/* Actions */}
-                            <div className="text-center lobby-actions">
                                 {isHost && (
                                     <button
                                         type="button"

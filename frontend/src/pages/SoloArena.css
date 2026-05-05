@@ -45,3 +45,119 @@
   }
 }
 
+/* ===== BUTTON STYLES – matching site design system ===== */
+
+/* Shared size token for all footer buttons */
+.solo-footer .btn_1,
+.solo-footer .btn-success,
+.solo-footer .btn-outline-info,
+.solo-footer .btn-outline-light {
+  height: 46px;
+  min-width: 140px;
+  padding: 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Aclonica", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: 0.4px;
+  border-radius: 0;
+  text-transform: capitalize;
+  transition: background-position 0.4s ease-in-out, background-color 0.3s ease,
+    box-shadow 0.3s ease, transform 0.2s ease, color 0.2s ease;
+}
+
+/* Submit Solution - site's signature red→magenta gradient */
+.solo-footer .btn_1 {
+  background-image: linear-gradient(to left, #ff0000 0%, #c6019a 51%, #ff0000 100%);
+  background-size: 200% auto;
+  border: 1px solid transparent;
+  color: #fff !important;
+  box-shadow: 0 4px 18px rgba(198, 1, 154, 0.3);
+}
+
+.solo-footer .btn_1:hover {
+  background-position: right center;
+  color: #fff !important;
+  box-shadow: 0 6px 28px rgba(198, 1, 154, 0.5);
+  transform: translateY(-2px);
+}
+
+.solo-footer .btn_1:active { transform: translateY(0); box-shadow: 0 2px 10px rgba(198, 1, 154, 0.4); }
+.solo-footer .btn_1:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* Run Button - site cyan accent */
+.solo-footer .btn-success {
+  background: transparent;
+  border: 2px solid #00cfd5;
+  color: #00cfd5;
+}
+
+.solo-footer .btn-success:hover {
+  background: #00cfd5;
+  color: #0a0a0f !important;
+  box-shadow: 0 0 18px rgba(0, 207, 213, 0.45);
+  transform: translateY(-2px);
+}
+
+.solo-footer .btn-success:active { transform: translateY(0); }
+.solo-footer .btn-success:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* Get Hint Button - magenta outline */
+.solo-footer .btn-outline-info {
+  background: transparent;
+  border: 2px solid #c6019a;
+  color: #c6019a;
+}
+
+.solo-footer .btn-outline-info:hover {
+  background: #c6019a;
+  color: #fff !important;
+  box-shadow: 0 0 18px rgba(198, 1, 154, 0.45);
+  transform: translateY(-2px);
+}
+
+.solo-footer .btn-outline-info:active { transform: translateY(0); }
+.solo-footer .btn-outline-info:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* Back to Solo Mode - muted outline */
+.solo-footer .btn-outline-light {
+  background: transparent;
+  border: 1px solid rgba(200, 205, 220, 0.3);
+  color: rgba(200, 205, 220, 0.75);
+}
+
+.solo-footer .btn-outline-light:hover {
+  border-color: rgba(200, 205, 220, 0.65);
+  color: #fff;
+  background: rgba(200, 205, 220, 0.08);
+  transform: translateY(-2px);
+}
+
+.solo-footer .btn-outline-light:active { transform: translateY(0); }
+
+/* Button group spacing */
+.solo-footer .d-flex.justify-content-between {
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.solo-footer .d-flex.align-items-center.gap-4 {
+  gap: 20px !important;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .solo-footer .btn_1,
+  .solo-footer .btn-success,
+  .solo-footer .btn-outline-info,
+  .solo-footer .btn-outline-light {
+    height: 42px;
+    min-width: unset;
+    width: 100%;
+    padding: 0 20px;
+    font-size: 13px;
+  }
+}

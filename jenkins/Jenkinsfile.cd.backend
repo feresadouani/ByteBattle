@@ -1,0 +1,95 @@
+/**
+ * CD — Backend : image Docker → Docker Hub
+ */
+pipeline {
+    agent any
+
+    environment {
+        DOCKERHUB_REPO = 'feresadouani/backend'
+        IMAGE_TAG = "${env.BUILD_NUMBER}"
+        DOCKERHUB_CRED_ID = 'dockerhub'
+        VAGRANT_NODE_IP = '192.168.1.194'
+        PROMETHEUS_NODEPORT = '31443'
+        GRAFANA_NODEPORT = '31272'
+        PROMETHEUS_URL = "http://${VAGRANT_NODE_IP}:${PROMETHEUS_NODEPORT}"
+        GRAFANA_URL = "http://${VAGRANT_NODE_IP}:${GRAFANA_NODEPORT}"
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Docker build') {
+            steps {
+                dir('backend') {
+                    sh "docker build -t ${DOCKERHUB_REPO}:${IMAGE_TAG} ."
+                }
+            }
+        }
+
+        stage('Login Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: "${DOCKERHUB_CRED_ID}",
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
+                }
+            }
+        }
+
+        stage('Push image') {
+            steps {
+                sh "docker push ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+                sh "docker tag ${DOCKERHUB_REPO}:${IMAGE_TAG} ${DOCKERHUB_REPO}:latest"
+                sh "docker push ${DOCKERHUB_REPO}:latest"
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                /** Secret file Jenkins, ID : kubeconfig (voir doc kubeconfig pour 192.168.1.195:6443) */
+                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                    sh '''
+                        kubectl apply -f k8s/frontend-deployment.yaml -f k8s/frontend-service.yaml -f k8s/backend-deployment.yaml -f k8s/backend-service.yaml -f k8s/ml-deployment.yaml -f k8s/ml-service.yaml
+                        if kubectl get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then
+                          kubectl apply -f monitoring/servicemonitor-pi-apps.yaml
+                        else
+                          echo "CRD ServiceMonitor absent — configurez le scrape Prometheus vers backend-service:3000/metrics et ml-api-service:8000/metrics (voir annotations prometheus.io sur les Services)."
+                        fi
+                        kubectl rollout restart deployment/backend
+                        kubectl rollout status deployment/backend --timeout=180s
+                    '''
+                }
+            }
+        }
+
+        stage('Monitoring endpoints') {
+            steps {
+                echo "Prometheus: ${PROMETHEUS_URL}"
+                echo "Grafana: ${GRAFANA_URL}"
+                echo "Métriques app: GET http://<node>:30007/metrics (backend), :30009/metrics (ML) — scrape via ServiceMonitor ou job Prometheus."
+                echo "Dashboard: importer monitoring/grafana-pi-apps-dashboard.json dans Grafana (datasource Prometheus)."
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "✅ CD backend — ${DOCKERHUB_REPO}:${IMAGE_TAG}"
+        }
+        failure {
+            echo "❌ CD backend — ${env.STAGE_NAME}"
+        }
+    }
+}

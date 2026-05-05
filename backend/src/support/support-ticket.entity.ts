@@ -72,4 +72,10 @@ export class SupportTicket {
 
   @Column({ nullable: true })
   lastMessageAt?: string;
+
+  @Column({ nullable: true })
+  triageCategory?: string | null;
+
+  @Column({ nullable: true })
+  triageSuggestedReply?: string | null;
 }

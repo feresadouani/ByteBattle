@@ -1,0 +1,33 @@
+# Nécessite prometheus-operator (CRD ServiceMonitor).
+# Si kubectl apply échoue, configurez un job scrape vers
+# backend-service:3000/metrics et ml-api-service:8000/metrics
+# ou utilisez les annotations prometheus.io sur les Services.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pi-backend-metrics
+  labels:
+    app.kubernetes.io/name: pi-backend
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pi-ml-metrics
+  labels:
+    app.kubernetes.io/name: pi-ml
+spec:
+  selector:
+    matchLabels:
+      app: ml-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

@@ -88,22 +88,6 @@ export default function CompetitionPage() {
     setJoinCode(["", "", "", ""]);
   };
 
-  if (!user) {
-    return (
-      <div className="body_bg">
-        <Header />
-        <main className="container py-5 mt-5" id="main-content">
-          <div className="row justify-content-center">
-            <div className="col-md-8 text-center text-white">
-              <h1 className="h2">Please log in to access competitions</h1>
-            </div>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
   if (currentLobby) {
     return (
       <div className="body_bg">
