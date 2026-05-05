@@ -223,8 +223,10 @@ export default function Header() {
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "8px",
-                        borderRadius: "50px"
+                        gap: "6px",
+                        borderRadius: "10px",
+                        padding: "10px 22px",
+                        fontSize: "14px"
                       }}
                     >
                       <img
@@ -286,10 +288,15 @@ export default function Header() {
                     <Link
                       to="/signup"
                       className="btn_2 d-none d-sm-inline-block mr-2"
+                      style={{ borderRadius: "10px", padding: "10px 22px", fontSize: "14px" }}
                     >
                       Sign up
                     </Link>
-                    <Link to="/login" className="btn_1 d-none d-sm-block">
+                    <Link
+                      to="/login"
+                      className="btn_1 d-none d-sm-block"
+                      style={{ borderRadius: "10px", padding: "10px 22px", fontSize: "14px" }}
+                    >
                       Login
                     </Link>
                   </>

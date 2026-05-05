@@ -60,7 +60,9 @@ export default function BattleArena() {
     const [emoteCooldownMs, setEmoteCooldownMs] = useState(0);
     const [battleChatMessages, setBattleChatMessages] = useState([]);
     const [battleChatInput, setBattleChatInput] = useState('');
+    const [unreadChat, setUnreadChat] = useState(0);
     const battleChatEndRef = useRef(null);
+    const battleChatMsgsRef = useRef(null);
 
     const EMOTE_OPTIONS = useMemo(
         () => ['GOOD LUCK', 'I WILL WIN', 'NICE TRY', 'GG', 'WELL PLAYED', 'WOW', 'LOL', 'HURRY UP', 'RESPECT'],
@@ -188,12 +190,22 @@ export default function BattleArena() {
 
     useEffect(() => {
         if (battleChatMessages.length === 0) return;
-        try {
-            battleChatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-        } catch {
-            /* ignore */
+        const el = battleChatMsgsRef.current;
+        if (!el) return;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        if (atBottom) {
+            el.scrollTop = el.scrollHeight;
+        } else {
+            setUnreadChat((n) => n + 1);
         }
     }, [battleChatMessages]);
+
+    const handleChatScroll = useCallback(() => {
+        const el = battleChatMsgsRef.current;
+        if (!el) return;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        if (atBottom) setUnreadChat(0);
+    }, []);
 
     useEffect(() => {
         if (emoteCooldownMs <= 0) return;
@@ -1126,7 +1138,7 @@ export default function BattleArena() {
                                             In 1v1 both see the same messages.
                                         </span>
                                     </div>
-                                    <div className="battle-chat-msgs" role="log" aria-live="polite" aria-relevant="additions">
+                                    <div className="battle-chat-msgs" role="log" aria-live="polite" aria-relevant="additions" ref={battleChatMsgsRef} onScroll={handleChatScroll}>
                                         {battleChatMessages.length === 0 && (
                                             <p className="battle-chat-empty">No messages yet.</p>
                                         )}
@@ -1156,6 +1168,19 @@ export default function BattleArena() {
                                         })}
                                         <div ref={battleChatEndRef} />
                                     </div>
+                                    {unreadChat > 0 && (
+                                        <button
+                                            type="button"
+                                            className="battle-chat-unread"
+                                            onClick={() => {
+                                                const el = battleChatMsgsRef.current;
+                                                if (el) el.scrollTop = el.scrollHeight;
+                                                setUnreadChat(0);
+                                            }}
+                                        >
+                                            ↓ {unreadChat} new message{unreadChat > 1 ? 's' : ''}
+                                        </button>
+                                    )}
                                     <div className="battle-chat-compose">
                                         <input
                                             type="text"

@@ -559,6 +559,27 @@
   outline-offset: 2px;
 }
 
+.battle-chat-unread {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  background: rgba(92, 124, 250, 0.2);
+  border: 1px solid rgba(92, 124, 250, 0.5);
+  border-radius: 6px;
+  color: #a0b4ff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.battle-chat-unread:hover {
+  background: rgba(92, 124, 250, 0.35);
+  color: #fff;
+}
+
 /* Rank Result Display */
 .battle-rank-result {
   animation: rankResultAppear 0.6s ease-out;
