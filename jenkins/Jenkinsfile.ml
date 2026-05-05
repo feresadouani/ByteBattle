@@ -75,7 +75,7 @@ pipeline {
                 sh "docker push ${DOCKERHUB_REPO}:latest"
             }
         }
-
+/*
         stage('CD — Déploiement Kubernetes') {
             steps {
                 withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
@@ -93,7 +93,7 @@ pipeline {
                 }
             }
         }
-
+*/
         stage('Monitoring endpoints') {
             steps {
                 echo "Prometheus: ${PROMETHEUS_URL}"
