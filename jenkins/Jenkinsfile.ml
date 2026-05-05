@@ -14,6 +14,11 @@ pipeline {
         DOCKERHUB_REPO = 'feresadouani/ml-service'
         IMAGE_TAG = "${env.BUILD_NUMBER}"
         DOCKERHUB_CRED_ID = 'dockerhub'
+        VAGRANT_NODE_IP = '192.168.1.194'
+        PROMETHEUS_NODEPORT = '31443'
+        GRAFANA_NODEPORT = '31272'
+        PROMETHEUS_URL = "http://${VAGRANT_NODE_IP}:${PROMETHEUS_NODEPORT}"
+        GRAFANA_URL = "http://${VAGRANT_NODE_IP}:${GRAFANA_NODEPORT}"
     }
 
     options {
@@ -81,6 +86,13 @@ pipeline {
                         kubectl rollout status deployment/ml-api --timeout=180s
                     '''
                 }
+            }
+        }
+
+        stage('Monitoring endpoints') {
+            steps {
+                echo "Prometheus: ${PROMETHEUS_URL}"
+                echo "Grafana: ${GRAFANA_URL}"
             }
         }
     }
