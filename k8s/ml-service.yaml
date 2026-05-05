@@ -4,11 +4,16 @@ metadata:
   name: ml-api-service
   labels:
     app: ml-api
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8000"
+    prometheus.io/path: "/metrics"
 spec:
   type: NodePort
   selector:
     app: ml-api
   ports:
-    - port: 8000
+    - name: http
+      port: 8000
       targetPort: 8000
       nodePort: 30009

@@ -4,6 +4,7 @@ import joblib
 import numpy as np
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel
 
 app = FastAPI(title="LeagueOfCode ML Service")
@@ -14,6 +15,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+Instrumentator(
+    should_group_status_codes=True,
+    should_ignore_untemplated=True,
+    should_instrument_requests_inprogress=True,
+).instrument(app).expose(app, include_in_schema=False)
 
 MODELS_DIR = Path(__file__).parent / "models"
 scaler = joblib.load(MODELS_DIR / "scaler.pkl")

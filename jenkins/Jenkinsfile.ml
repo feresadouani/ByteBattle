@@ -82,6 +82,11 @@ pipeline {
                     sh '''
                         kubectl apply -f k8s/ml-deployment.yaml
                         kubectl apply -f k8s/ml-service.yaml
+                        if kubectl get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then
+                          kubectl apply -f monitoring/servicemonitor-pi-apps.yaml
+                        else
+                          echo "CRD ServiceMonitor absent — scrape manuel ml-api-service:8000/metrics"
+                        fi
                         kubectl rollout restart deployment/ml-api
                         kubectl rollout status deployment/ml-api --timeout=180s
                     '''
@@ -93,6 +98,8 @@ pipeline {
             steps {
                 echo "Prometheus: ${PROMETHEUS_URL}"
                 echo "Grafana: ${GRAFANA_URL}"
+                echo "Métriques ML: GET /metrics sur le service ml-api (NodePort 30009)."
+                echo "Dashboard: monitoring/grafana-pi-apps-dashboard.json"
             }
         }
     }

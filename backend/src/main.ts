@@ -4,6 +4,8 @@ import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { resolve } from 'path';
 import { AppModule } from './app.module';
+import type { NextFunction, Request, Response } from 'express';
+import { recordHttpRequest } from './metrics/metrics.registry';
 
 // Load .env only in development
 if (process.env.NODE_ENV !== 'production') {
@@ -36,6 +38,21 @@ function collectCorsOrigins(): string[] {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  const expressApp = app.getHttpAdapter().getInstance() as {
+    use: (fn: (req: Request, res: Response, next: NextFunction) => void) => void;
+  };
+  expressApp.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/metrics' || req.path.startsWith('/socket.io')) {
+      next();
+      return;
+    }
+    const start = process.hrtime.bigint();
+    res.on('finish', () => {
+      recordHttpRequest(req.method, req.path, res.statusCode, start);
+    });
+    next();
+  });
 
   app.use(cookieParser());
 

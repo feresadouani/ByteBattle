@@ -79,6 +79,8 @@ pipeline {
             steps {
                 echo "Prometheus: ${PROMETHEUS_URL}"
                 echo "Grafana: ${GRAFANA_URL}"
+                echo "Déploiement: kubectl apply -f k8s/ (Services annotés pour scrape). ServiceMonitor: monitoring/servicemonitor-pi-apps.yaml via pipeline backend/ML si CRD présent."
+                echo "Dashboard: monitoring/grafana-pi-apps-dashboard.json"
             }
         }
     }
