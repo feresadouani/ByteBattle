@@ -61,7 +61,7 @@ pipeline {
                 sh "docker push ${DOCKERHUB_REPO}:latest"
             }
         }
-
+/*
         stage('Deploy to Kubernetes') {
             steps {
                 /** Secret file Jenkins, ID : kubeconfig (voir doc kubeconfig pour 192.168.1.195:6443) */
@@ -74,7 +74,7 @@ pipeline {
                 }
             }
         }
-
+*/
         stage('Monitoring endpoints') {
             steps {
                 echo "Prometheus: ${PROMETHEUS_URL}"
