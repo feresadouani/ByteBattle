@@ -64,7 +64,7 @@ pipeline {
 /*
         stage('Deploy to Kubernetes') {
             steps {
-                /** Secret file Jenkins, ID : kubeconfig (voir doc kubeconfig pour 192.168.1.195:6443) */
+                // Secret file Jenkins, ID : kubeconfig (voir doc kubeconfig pour 192.168.1.195:6443) 
                 withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
                     sh '''
                         kubectl apply -f k8s/
